@@ -38,6 +38,13 @@ PUBLISH="$ROOT/src/Unpark/bin/publish"
 rm -rf "$PUBLISH"
 dotnet publish src/Unpark/Unpark.csproj -c Release -o "$PUBLISH" --nologo -v quiet
 
+# Parties du runtime retirées volontairement (voir Unpark.csproj) : elles ne doivent pas revenir dans l'exe.
+# La table des fichiers d'un exe unique n'est pas compressée : leurs noms y sont lisibles. PresentationFramework sert de témoin.
+grep -a -q -F "PresentationFramework.dll" "$PUBLISH/Unpark.exe" || { echo "✗ Vérification du contenu de l'exe impossible (témoin introuvable)."; exit 1; }
+for f in System.Windows.Forms.dll System.Windows.Forms.Primitives.dll WindowsFormsIntegration.dll System.Windows.Controls.Ribbon.dll; do
+  if grep -a -q -F "$f" "$PUBLISH/Unpark.exe"; then echo "✗ $f est revenu dans l'exe (voir UnparkUnusedRuntimeFiles dans Unpark.csproj)."; exit 1; fi
+done
+
 mkdir -p releases
 cp "$PUBLISH/Unpark.exe" "$OUT"
 

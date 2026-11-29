@@ -35,4 +35,26 @@
   <ItemGroup>
     <ProjectReference Include="..\Unpark.Core\Unpark.Core.csproj" />
   </ItemGroup>
+
+  <!--
+    Parties du runtime Windows Desktop qu'Unpark n'utilise pas (environ 9 Mo compressés) : WinForms (plus utilisé depuis le
+    retrait de l'icône du mode dynamique), intégration WinForms/WPF, ruban WPF, lecteur de symboles de débogage, et leurs
+    traductions. Retirées à la source (RuntimePackAsset) pour qu'elles disparaissent aussi de Unpark.deps.json :
+    un fichier listé mais absent empêcherait l'appli de démarrer. build.sh vérifie qu'elles ne reviennent pas.
+  -->
+  <PropertyGroup>
+    <UnparkUnusedRuntimeFiles>;System.Windows.Forms.dll;System.Windows.Forms.Design.dll;System.Windows.Forms.Design.Editors.dll;System.Windows.Forms.Primitives.dll;System.Design.dll;System.Drawing.Design.dll;WindowsFormsIntegration.dll;Microsoft.VisualBasic.Forms.dll;System.Windows.Controls.Ribbon.dll;Microsoft.DiaSymReader.Native.amd64.dll;System.Windows.Forms.resources.dll;System.Windows.Forms.Design.resources.dll;System.Windows.Forms.Primitives.resources.dll;WindowsFormsIntegration.resources.dll;Microsoft.VisualBasic.Forms.resources.dll;System.Windows.Controls.Ribbon.resources.dll;</UnparkUnusedRuntimeFiles>
+  </PropertyGroup>
+  <Target Name="UnparkRemoveUnusedRuntimeFiles" AfterTargets="ResolveRuntimePackAssets">
+    <ItemGroup>
+      <RuntimePackAsset Remove="@(RuntimePackAsset)"
+                        Condition="$(UnparkUnusedRuntimeFiles.Contains(';%(RuntimePackAsset.Filename)%(RuntimePackAsset.Extension);'))" />
+    </ItemGroup>
+  </Target>
+  <Target Name="UnparkRemoveUnusedPublishFiles" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="$(UnparkUnusedRuntimeFiles.Contains(';%(ResolvedFileToPublish.Filename)%(ResolvedFileToPublish.Extension);'))" />
+    </ItemGroup>
+  </Target>
 </Project>
