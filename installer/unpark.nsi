@@ -24,7 +24,7 @@ SetCompressor /SOLID lzma
 !define APP "Unpark"
 !define PUBLISHER "Unpark"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Unpark"
-!define SITE "https://unpark.vespa.workers.dev"
+!define SITE "https://unpark.fr"
 !define DISCORD "https://discord.gg/7HBemp572d"
 
 Name "${APP}"

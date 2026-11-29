@@ -8,7 +8,7 @@ Fonctionne sur **Windows 10 (22H2)** et **Windows 11**. Rien à installer : c'es
 
 ## 1. Télécharger et installer
 
-Deux façons, au choix (sur le site : https://unpark.vespa.workers.dev) :
+Deux façons, au choix (sur le site : https://unpark.fr) :
 
 **Installateur (conseillé)** : `Unpark-Setup-vX.Y.Z.exe`
 1. Double-clique dessus. **Windows SmartScreen bloque ?** C'est normal : l'appli n'a pas de signature Windows (elle coûte cher pour une appli entre potes). Clique sur **« Informations complémentaires »**, puis sur **« Exécuter quand même »**, puis **Oui** à la demande d'autorisation.
@@ -254,6 +254,7 @@ python3 scripts/make-icons.py      # régénère les icônes (exe, favicon) à p
 - `scripts/release.conf` : le dépôt GitHub des releases (`pseudo/depot`).
 - `prepare-release.sh` ne publie rien : il signe l'exe et l'installateur, met à jour le site, puis affiche la commande `gh release create` (installateur, exe portable et leurs `.sig`).
 - Le site se déploie tout seul quand `main` est poussé (Worker Cloudflare relié au dépôt GitHub) : ne pousser une modification du site qu'au moment de publier.
+- Adresse du site : **https://unpark.fr** (et www.unpark.fr), domaine acheté chez LWS, serveurs DNS confiés à Cloudflare, relié au Worker comme domaine personnalisé (tableau de bord Cloudflare). L'ancienne adresse https://unpark.vespa.workers.dev reste en ligne (`workers_dev: true` dans `wrangler.jsonc`) ; la page indique unpark.fr comme adresse principale (`canonical`).
 
 ### Installateur (NSIS)
 
