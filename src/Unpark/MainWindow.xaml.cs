@@ -1,5 +1,8 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using Unpark.Core.Ui;
 using Unpark.Interop;
 using Unpark.Services;
 using Unpark.ViewModels;
@@ -11,10 +14,26 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        // Barre de titre sombre (Windows 10 20H1+ et Windows 11), sans effet ailleurs.
-        SourceInitialized += (_, _) => DarkTitleBar.Apply(this);
+        SourceInitialized += (_, _) =>
+        {
+            // Barre de titre sombre (Windows 10 20H1+ et Windows 11), sans effet ailleurs.
+            DarkTitleBar.Apply(this);
+            // Mica derrière le menu de gauche et la barre de titre (Windows 11 22H2+) ; les pages gardent le fond sombre d'Unpark.
+            if (WindowBackdrop.TryMica(this))
+            {
+                Sidebar.Background = (Brush)FindResource("SidebarMicaBrush");
+                AppServices.Current.Log.Info("Interface : fond Mica actif");
+            }
+        };
         // Recherche de mise à jour une fois la fenêtre affichée, en arrière-plan.
         ContentRendered += (_, _) => _ = ((MainViewModel)DataContext).Update.StartAsync();
+    }
+
+    private void OnToastLoaded(object sender, RoutedEventArgs e) => Motion.FadeIn((UIElement)sender);
+
+    private void OnToastClicked(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ToastItem item }) Toasts.Dismiss(item);
     }
 
     protected override void OnClosing(CancelEventArgs e)

@@ -4,7 +4,7 @@
     <StackPanel>
         <TextBlock Text="{Binding Welcome}" Style="{StaticResource TitleText}" />
         <TextBlock Text="Optimise ton PC pour le jeu, sans rien casser : chaque réglage s'annule en un clic."
-                   Style="{StaticResource DimText}" Margin="0,6,0,0" />
+                   Style="{StaticResource DimText}" Margin="0,8,0,0" />
 
         <Border Style="{StaticResource Card}" Margin="0,24,0,0">
             <Grid>
@@ -34,29 +34,29 @@
         </Border>
 
         <!-- Sécurité -->
-        <TextBlock Text="Sécurité" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,28,0,0" />
+        <TextBlock Text="Sécurité" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,28,0,0" />
         <Border Style="{StaticResource Card}" Margin="0,12,0,0">
             <StackPanel>
                 <TextBlock Text="{Binding RestorePointText}" Style="{StaticResource BodyText}" />
                 <TextBlock Style="{StaticResource DimText}" Margin="0,4,0,0"
                            Text="Un point de restauration permet de remettre Windows dans l'état d'avant, même si Unpark ne s'ouvre plus." />
                 <Button Content="Créer un point de restauration" Command="{Binding CreateRestorePointCommand}"
-                        HorizontalAlignment="Left" Margin="0,14,0,0" />
+                        HorizontalAlignment="Left" Margin="0,16,0,0" />
             </StackPanel>
         </Border>
         <Border Style="{StaticResource Card}" Margin="0,12,0,0">
             <StackPanel>
                 <TextBlock Text="{Binding ActiveChangesText}" Style="{StaticResource BodyText}" />
-                <WrapPanel Margin="0,14,0,0">
-                    <Button Content="Tout annuler" Command="{Binding RevertAllCommand}" Margin="0,0,10,0" />
-                    <Button Content="Ouvrir les journaux" Command="{Binding OpenLogsCommand}" Margin="0,0,10,0" />
+                <WrapPanel Margin="0,16,0,0">
+                    <Button Content="Tout annuler" Command="{Binding RevertAllCommand}" Margin="0,0,12,0" />
+                    <Button Content="Ouvrir les journaux" Command="{Binding OpenLogsCommand}" Margin="0,0,12,0" />
                     <Button Content="Ouvrir le dossier de sauvegarde" Command="{Binding OpenBackupFolderCommand}" />
                 </WrapPanel>
             </StackPanel>
         </Border>
 
         <!-- Mises à jour -->
-        <TextBlock Text="Mises à jour" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,28,0,0" />
+        <TextBlock Text="Mises à jour" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,28,0,0" />
         <Border Style="{StaticResource Card}" Margin="0,12,0,0">
             <StackPanel>
                 <CheckBox IsChecked="{Binding AutoUpdate}">

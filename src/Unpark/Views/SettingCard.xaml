@@ -10,8 +10,8 @@
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0" Margin="0,0,20,0">
                 <WrapPanel>
-                    <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,0,10,0" />
-                    <Border Background="{StaticResource WarnBrush}" CornerRadius="4" Padding="6,1" Margin="0,2,6,0"
+                    <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,0,12,0" />
+                    <Border Background="{StaticResource WarnBrush}" CornerRadius="4" Padding="8,1" Margin="0,2,8,0"
                             Visibility="{Binding RequiresRestart, Converter={StaticResource BoolToVis}}">
                         <TextBlock Text="Redémarrage requis" FontSize="11" FontWeight="SemiBold" Foreground="#1A1200" />
                     </Border>
@@ -36,9 +36,9 @@
                     </TextBlock.Style>
                 </TextBlock>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Content="Appliquer" Style="{StaticResource AccentButton}" Command="{Binding ApplyCommand}" Padding="14,8" Margin="0,0,8,0"
+                    <Button Content="Appliquer" Style="{StaticResource AccentButton}" Command="{Binding ApplyCommand}" Padding="16,8" Margin="0,0,8,0"
                             IsEnabled="{Binding IsAvailable}" />
-                    <Button Content="Annuler" Command="{Binding RevertCommand}" Padding="14,8" IsEnabled="{Binding HasBackup}" />
+                    <Button Content="Annuler" Command="{Binding RevertCommand}" Padding="16,8" IsEnabled="{Binding HasBackup}" />
                 </StackPanel>
             </StackPanel>
         </Grid>

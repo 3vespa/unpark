@@ -11,6 +11,17 @@ public static class Dialogs
     public static void Warn(string message) => Show(message, DialogKind.Warning, DialogButtons.Ok);
     public static void Error(string message) => Show(message, DialogKind.Error, DialogButtons.Ok);
 
+    /// <summary>
+    /// Succès simple (« Rapport copié… ») : petite notification en bas de la fenêtre, qui disparaît seule.
+    /// Même texte qu'avant. Sans fenêtre principale visible (démarrage), fenêtre habituelle.
+    /// Réservé aux succès sans suite à donner : erreurs, avertissements et redémarrage nécessaire restent des fenêtres.
+    /// </summary>
+    public static void Success(string message)
+    {
+        if (Application.Current?.MainWindow is MainWindow { IsLoaded: true, IsVisible: true }) Toasts.Show(message);
+        else Info(message);
+    }
+
     /// <summary>Oui / Non. <paramref name="danger"/> : action risquée ou définitive, bouton « Oui » en rouge.</summary>
     public static bool Confirm(string message, bool danger = false) =>
         Show(message, danger ? DialogKind.Warning : DialogKind.Question, DialogButtons.YesNo, danger) == DialogChoice.Yes;

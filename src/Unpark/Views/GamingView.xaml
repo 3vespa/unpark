@@ -8,7 +8,7 @@
                     Command="{Binding ApplyAllCommand}" VerticalAlignment="Center" />
             <TextBlock Text="Gaming" Style="{StaticResource TitleText}" />
         </DockPanel>
-        <TextBlock Style="{StaticResource DimText}" Margin="0,6,0,20"
+        <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,20"
                    Text="Seulement des réglages à l'effet reconnu, chacun optionnel, avec ce qu'il apporte vraiment. Chaque réglage s'annule séparément, ou tous ensemble avec « Tout annuler » sur l'accueil." />
         <ItemsControl ItemsSource="{Binding Items}">
             <ItemsControl.ItemTemplate>

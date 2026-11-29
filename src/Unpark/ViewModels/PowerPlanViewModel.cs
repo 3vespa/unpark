@@ -66,7 +66,7 @@ public sealed partial class PowerPlanViewModel : PageViewModel
                 "Sur batterie, le plan garde les réglages économes du plan Équilibré, pour ne pas vider la batterie.\n\nContinuer ?"))
             return;
         await SafetyFlow.ApplyAsync(S.PowerPlan);
-        if (S.PowerPlan.IsApplied()) Dialogs.Info("Unpark Performance est installé et actif. Pas besoin de redémarrer.");
+        if (await Task.Run(S.PowerPlan.IsApplied)) Dialogs.Success("Unpark Performance est installé et actif. Pas besoin de redémarrer.");
     }
 
     [RelayCommand]
@@ -75,7 +75,7 @@ public sealed partial class PowerPlanViewModel : PageViewModel
         try
         {
             var name = await S.RunBusyAsync("Retour à ton ancien plan…", S.PowerPlan.SwitchToPrevious);
-            Dialogs.Info($"Plan « {name} » réactivé. Unpark Performance reste installé : tu peux le réactiver quand tu veux.");
+            Dialogs.Success($"Plan « {name} » réactivé. Unpark Performance reste installé : tu peux le réactiver quand tu veux.");
         }
         catch (Exception e)
         {
@@ -90,6 +90,6 @@ public sealed partial class PowerPlanViewModel : PageViewModel
     {
         if (!Dialogs.Confirm("Supprimer le plan Unpark Performance ?\n\nTon ancien plan sera réactivé et les paramètres rendus visibles seront de nouveau cachés.")) return;
         await SafetyFlow.RevertAsync(S.PowerPlan);
-        if (!S.PowerPlan.IsInstalled()) Dialogs.Info("Plan Unpark Performance supprimé. Ton ancien plan est actif.");
+        if (!await Task.Run(S.PowerPlan.IsInstalled)) Dialogs.Success("Plan Unpark Performance supprimé. Ton ancien plan est actif.");
     }
 }

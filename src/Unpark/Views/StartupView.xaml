@@ -6,7 +6,7 @@
             <Button DockPanel.Dock="Right" Content="Actualiser" Command="{Binding RefreshCommand}" VerticalAlignment="Center" />
             <TextBlock Text="Démarrage" Style="{StaticResource TitleText}" />
         </DockPanel>
-        <TextBlock Style="{StaticResource DimText}" Margin="0,6,0,0"
+        <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0"
                    Text="Windows démarre plus vite. En jeu, utile seulement si ces programmes consomment en fond (logiciels RGB, lanceurs…). Désactiver ne supprime rien : comme dans le Gestionnaire des tâches, le programme ne se lance simplement plus tout seul." />
         <TextBlock Text="{Binding Summary}" Style="{StaticResource BodyText}" Margin="0,16,0,12" />
         <ItemsControl ItemsSource="{Binding Rows}">
@@ -20,7 +20,7 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Margin="0,0,16,0">
-                                <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                                <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
                                 <TextBlock Text="{Binding Source}" Style="{StaticResource DimText}" FontSize="12" />
                                 <TextBlock Text="{Binding Command}" Style="{StaticResource DimText}" FontSize="11" TextTrimming="CharacterEllipsis"
                                            TextWrapping="NoWrap" ToolTip="{Binding Command}" />

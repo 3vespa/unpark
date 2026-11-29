@@ -39,11 +39,16 @@ public sealed partial class GamingViewModel : PageViewModel
     /// HAGS seulement sur RTX 40/50. Jamais la souris (confort) ni l'Intégrité de la mémoire (sécurité).
     /// </summary>
     [RelayCommand]
-    private Task ApplyAllAsync() =>
-        SafetyFlow.ApplyManyAsync(S.Gaming
+    private async Task ApplyAllAsync()
+    {
+        var hags = _hagsRecommended;
+        // États lus hors du fil de l'interface (registre, WMI) : l'interface ne se fige pas au clic.
+        var todo = await Task.Run(() => S.Gaming
             .Where(s => s.Id is GamingSettings.GameModeId or GamingSettings.GameDvrId or GamingSettings.WindowedGamesId
-                        || (s.Id == GamingSettings.HagsId && _hagsRecommended))
+                        || (s.Id == GamingSettings.HagsId && hags))
             .Where(s => s is not IConditionalSetting c || c.UnavailableReason() is null)
             .Where(s => !s.IsApplied())
             .ToList());
+        await SafetyFlow.ApplyManyAsync(todo);
+    }
 }

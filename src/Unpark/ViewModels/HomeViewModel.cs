@@ -17,7 +17,7 @@ public sealed partial class HomeViewModel : PageViewModel
     public HomeViewModel() : base("Accueil", "")
     {
         IsAdmin = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
-        WindowsVersion = ReadWindowsVersion();
+        _ = LoadWindowsVersionAsync();
         BackupWarning = S.Backup.LoadWarning;
         S.StateChanged += Refresh;
         Refresh();
@@ -27,7 +27,9 @@ public sealed partial class HomeViewModel : PageViewModel
     public string Welcome => $"Bienvenue dans {AppInfo.Name} {AppInfo.DisplayVersion}";
     public bool IsAdmin { get; }
     public string AdminText => IsAdmin ? "Oui, l'appli tourne en administrateur." : "Non : relance l'appli (clic droit → Exécuter en tant qu'administrateur).";
-    public string WindowsVersion { get; }
+    [ObservableProperty] private string _windowsVersion = "Lecture…";
+
+    private async Task LoadWindowsVersionAsync() => WindowsVersion = await Task.Run(ReadWindowsVersion);
     public string? BackupWarning { get; }
     public bool HasBackupWarning => BackupWarning is not null;
 

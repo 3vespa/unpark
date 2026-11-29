@@ -82,7 +82,8 @@ public sealed partial class CleanupViewModel : PageViewModel
         ResultText = $"Espace gagné : {Format.Bytes(freed)}." +
                      (skipped > 0 ? $" {skipped} fichier(s) en cours d'utilisation ignoré(s)." : "") +
                      (errors.Count > 0 ? "\n" + string.Join("\n", errors) : "");
-        Dialogs.Info(ResultText);
+        if (errors.Count == 0) Dialogs.Success(ResultText);
+        else Dialogs.Info(ResultText); // avec des erreurs : fenêtre, comme avant
         await AnalyzeAsync();
         ResultText = $"Espace gagné : {Format.Bytes(freed)}." + (skipped > 0 ? $" {skipped} fichier(s) en cours d'utilisation ignoré(s)." : "");
     }

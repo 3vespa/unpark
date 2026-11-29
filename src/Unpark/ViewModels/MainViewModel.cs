@@ -3,6 +3,7 @@ using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Unpark.Core;
+using Unpark.Core.Ui;
 using Unpark.Services;
 
 namespace Unpark.ViewModels;
@@ -11,23 +12,25 @@ public sealed partial class MainViewModel : ObservableObject
 {
     public MainViewModel()
     {
+        // Titre et icône tout de suite ; chaque page n'est construite qu'à sa première ouverture (démarrage plus rapide).
         Pages =
         [
-            new HomeViewModel(),
-            new DiagnosticViewModel(),
-            new OneClickViewModel(),
-            new PowerPlanViewModel(),
-            new GamingViewModel(),
-            new StartupViewModel(),
-            new CleanupViewModel(),
-            new DebloatViewModel(),
-            new InfoViewModel(),
+            Page<HomeViewModel>("Accueil", "\uE80F"),
+            Page<DiagnosticViewModel>("Diagnostic", "\uE9D9"),
+            Page<OneClickViewModel>("Gaming en 1 clic", "\uE768"),
+            Page<PowerPlanViewModel>("Plan d'alimentation", "\uE945"),
+            Page<GamingViewModel>("Gaming", "\uE7FC"),
+            Page<StartupViewModel>("Démarrage", "\uE7E8"),
+            Page<CleanupViewModel>("Nettoyage", "\uE74D"),
+            Page<DebloatViewModel>("Debloat", "\uE71D"),
+            Page<InfoViewModel>("Infos système", "\uE946"),
         ];
         _selectedPage = Pages[0];
+        _currentPage = Pages[0].Value;
 
         var s = AppServices.Current;
         s.StateChanged += RefreshRestart;
-        s.NavigateRequested += type => SelectedPage = Pages.FirstOrDefault(p => p.GetType() == type) ?? SelectedPage;
+        s.NavigateRequested += type => SelectedPage = Pages.FirstOrDefault(p => p.Key == type) ?? SelectedPage;
         s.BusyChanged += text => System.Windows.Application.Current.Dispatcher.Invoke(() => BusyText = text);
         RefreshRestart();
     }
@@ -65,8 +68,18 @@ public sealed partial class MainViewModel : ObservableObject
     public string Version => $"Version {AppInfo.Version}";
     public string WindowTitle => $"{AppInfo.Name} {AppInfo.DisplayVersion} — {AppInfo.Subtitle}";
 
-    public ObservableCollection<PageViewModel> Pages { get; }
+    public ObservableCollection<LazyPage<PageViewModel>> Pages { get; }
 
+    private static LazyPage<PageViewModel> Page<T>(string title, string icon) where T : PageViewModel, new() =>
+        new(title, icon, typeof(T), () => new T());
+
+    /// <summary>Entrée choisie dans le menu.</summary>
     [ObservableProperty]
-    private PageViewModel _selectedPage;
+    private LazyPage<PageViewModel> _selectedPage;
+
+    /// <summary>Page affichée (construite à la première ouverture, puis gardée).</summary>
+    [ObservableProperty]
+    private PageViewModel _currentPage;
+
+    partial void OnSelectedPageChanged(LazyPage<PageViewModel> value) => CurrentPage = value.Value;
 }

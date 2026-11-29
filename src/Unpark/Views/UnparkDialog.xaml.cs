@@ -42,7 +42,7 @@ public partial class UnparkDialog : Window
             {
                 Content = spec.Label,
                 MinWidth = 104,
-                Margin = new Thickness(10, 0, 0, 0),
+                Margin = new Thickness(12, 0, 0, 0),
                 IsDefault = spec.IsPrimary,
                 IsCancel = spec.IsCancel,
             };
@@ -62,6 +62,11 @@ public partial class UnparkDialog : Window
             if (spec.IsCancel) _cancelButton = (button, spec.Label);
         }
         Loaded += (_, _) => primary?.Focus();
+        SourceInitialized += (_, _) =>
+        {
+            Interop.DarkTitleBar.Apply(this);
+            Interop.WindowBackdrop.RoundCorners(this);
+        };
     }
 
     private readonly (Button Button, string Label)? _cancelButton;

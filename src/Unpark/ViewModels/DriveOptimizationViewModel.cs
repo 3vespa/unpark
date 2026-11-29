@@ -112,16 +112,26 @@ public sealed partial class DriveOptimizationViewModel : ObservableObject
         Running = value ? this : null;
     }
 
-    private void RefreshScheduled()
+    private int _scheduledVersion;
+
+    /// <summary>État de l'optimisation planifiée, lu hors du fil de l'interface (Planificateur de tâches).</summary>
+    private void RefreshScheduled() => _ = RefreshScheduledAsync();
+
+    private async Task RefreshScheduledAsync()
     {
+        var version = ++_scheduledVersion;
         Scheduled.Refresh();
+        if (ScheduledText.Length == 0) ScheduledText = "Lecture…";
         try
         {
-            ScheduledText = S.ScheduledOptimization.StatusText();
-            ScheduledEnabled = S.ScheduledOptimization.IsApplied();
+            var (text, enabled) = await Task.Run(() => (S.ScheduledOptimization.StatusText(), S.ScheduledOptimization.IsApplied()));
+            if (version != _scheduledVersion) return;
+            ScheduledText = text;
+            ScheduledEnabled = enabled;
         }
         catch (Exception e)
         {
+            if (version != _scheduledVersion) return;
             S.Log.Error("Lecture de l'optimisation planifiée impossible", e);
             ScheduledText = "État illisible";
             ScheduledEnabled = false;

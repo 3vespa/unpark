@@ -63,7 +63,7 @@ public sealed partial class InfoViewModel : PageViewModel
         try
         {
             Clipboard.SetText(_report.ToText());
-            Dialogs.Info("Résumé copié : tu peux le coller sur Discord (Ctrl+V).");
+            Dialogs.Success("Résumé copié : tu peux le coller sur Discord (Ctrl+V).");
         }
         catch (Exception e)
         {

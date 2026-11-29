@@ -39,6 +39,11 @@ public sealed partial class DebloatViewModel : PageViewModel
     public ObservableCollection<DebloatRowViewModel> Rows { get; } = [];
     public ObservableCollection<RemovedAppRowViewModel> History { get; } = [];
     [ObservableProperty] private bool _loaded;
+    /// <summary>Lecture de la liste en cours : indicateur dans la page (l'appli reste utilisable).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    private bool _isLoading;
+    public bool IsIdle => !IsLoading;
     [ObservableProperty] private bool _hasHistory;
     [ObservableProperty] private string _summary = "Clique sur « Lister les applis » pour voir les applis préinstallées.";
 
@@ -54,7 +59,8 @@ public sealed partial class DebloatViewModel : PageViewModel
     {
         try
         {
-            var candidates = await S.RunBusyAsync("Lecture des applis installées…", S.Debloat.Candidates);
+            IsLoading = true;
+            var candidates = await Task.Run(S.Debloat.Candidates);
             Rows.Clear();
             foreach (var c in candidates) Rows.Add(new DebloatRowViewModel(c));
             Loaded = true;
@@ -65,6 +71,10 @@ public sealed partial class DebloatViewModel : PageViewModel
         {
             S.Log.Error("Lecture des applis impossible", e);
             Dialogs.Error($"Lecture des applis impossible : {e.Message}");
+        }
+        finally
+        {
+            IsLoading = false;
         }
     }
 
@@ -85,7 +95,7 @@ public sealed partial class DebloatViewModel : PageViewModel
 
         var results = await S.RunBusyAsync($"Retrait de {selected.Count} appli(s)…", () => S.Debloat.Remove(selected.Select(r => r.App)));
         var failed = results.Where(r => !r.Success).ToList();
-        if (failed.Count == 0) Dialogs.Info($"{results.Count} appli(s) retirée(s).");
+        if (failed.Count == 0) Dialogs.Success($"{results.Count} appli(s) retirée(s).");
         else Dialogs.Warn($"{results.Count - failed.Count} appli(s) retirée(s), {failed.Count} en échec :\n\n" +
                           string.Join("\n", failed.Select(f => $"• {f.App.DisplayName} : {f.Error}")));
         LoadHistory();

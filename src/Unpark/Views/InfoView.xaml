@@ -4,7 +4,7 @@
     <StackPanel>
         <DockPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Content="Copier le résumé" Command="{Binding CopyCommand}" Margin="0,0,10,0" />
+                <Button Content="Copier le résumé" Command="{Binding CopyCommand}" Margin="0,0,12,0" />
                 <Button Content="Actualiser" Command="{Binding RefreshCommand}" />
             </StackPanel>
             <TextBlock Text="Infos système" Style="{StaticResource TitleText}" />
@@ -16,7 +16,7 @@
             <ItemsControl ItemsSource="{Binding Lines}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Grid Margin="0,6">
+                        <Grid Margin="0,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="190" />
                                 <ColumnDefinition Width="*" />
@@ -29,7 +29,7 @@
             </ItemsControl>
         </Border>
 
-        <TextBlock Text="Espace disque" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,28,0,12" />
+        <TextBlock Text="Espace disque" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,28,0,12" />
         <ItemsControl ItemsSource="{Binding Volumes}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>

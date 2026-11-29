@@ -58,7 +58,7 @@ public static class SafetyFlow
         switch (result.Outcome)
         {
             case RestorePointOutcome.Created:
-                Dialogs.Info(result.Message);
+                Dialogs.Success(result.Message);
                 return true;
             case RestorePointOutcome.NotCreated:
                 Dialogs.Warn(result.Message);
@@ -70,9 +70,11 @@ public static class SafetyFlow
     }
 
     /// <summary>Réglage indisponible sur ce PC, ou avertissement refusé : false = ne rien faire.</summary>
-    private static bool CanApply(ISetting setting)
+    private static async Task<bool> CanApplyAsync(ISetting setting)
     {
-        if (setting is IConditionalSetting c && c.UnavailableReason() is { } reason)
+        // Disponibilité lue hors du fil de l'interface ; les fenêtres, elles, restent sur le fil de l'interface.
+        var reason = setting is IConditionalSetting c ? await Task.Run(c.UnavailableReason) : null;
+        if (reason is not null)
         {
             Dialogs.Info($"« {setting.Name} » : {reason}");
             return false;
@@ -82,7 +84,7 @@ public static class SafetyFlow
 
     public static async Task ApplyAsync(ISetting setting)
     {
-        if (!CanApply(setting)) return;
+        if (!await CanApplyAsync(setting)) return;
         if (!await BeforeFirstChangeAsync()) return;
         var result = await S.RunBusyAsync($"Application : {setting.Name}…", () => S.Engine.Apply(setting));
         S.NotifyChanged();
@@ -92,7 +94,10 @@ public static class SafetyFlow
     /// <summary>Applique plusieurs réglages à la suite (point de restauration proposé une seule fois), puis affiche un récapitulatif.</summary>
     public static async Task<IReadOnlyList<OperationResult>> ApplyManyAsync(IReadOnlyList<ISetting> settings, bool showSummary = true)
     {
-        settings = settings.Where(CanApply).ToList();
+        var allowed = new List<ISetting>();
+        foreach (var s in settings)
+            if (await CanApplyAsync(s)) allowed.Add(s); // un par un, dans le même ordre (une fenêtre à la fois)
+        settings = allowed;
         if (settings.Count == 0 || !await BeforeFirstChangeAsync()) return [];
         var results = await S.RunBusyAsync($"Application de {settings.Count} réglage(s)…",
             () => settings.Select(s => S.Engine.Apply(s)).ToList());
@@ -101,7 +106,8 @@ public static class SafetyFlow
         {
             var failed = results.Where(r => !r.Success).ToList();
             var restart = results.Any(r => r.Success && r.RestartRequired) ? "\n\nRedémarre le PC pour terminer." : "";
-            if (failed.Count == 0) Dialogs.Info($"{results.Count} réglage(s) appliqué(s).{restart}");
+            if (failed.Count == 0 && restart.Length == 0) Dialogs.Success($"{results.Count} réglage(s) appliqué(s).");
+            else if (failed.Count == 0) Dialogs.Info($"{results.Count} réglage(s) appliqué(s).{restart}");
             else Dialogs.Warn($"{results.Count - failed.Count} réglage(s) appliqué(s), {failed.Count} en échec :\n\n{string.Join("\n", failed.Select(f => "• " + f.Message))}{restart}");
         }
         return results;
@@ -129,7 +135,8 @@ public static class SafetyFlow
         S.NotifyChanged();
         var failed = results.Where(r => !r.Success).ToList();
         var restart = results.Any(r => r.RestartRequired) ? "\n\nRedémarre le PC pour terminer." : "";
-        if (failed.Count == 0) Dialogs.Info($"Tout est annulé : état d'origine remis ({results.Count} réglage(s)).{restart}");
+        if (failed.Count == 0 && restart.Length == 0) Dialogs.Success($"Tout est annulé : état d'origine remis ({results.Count} réglage(s)).");
+        else if (failed.Count == 0) Dialogs.Info($"Tout est annulé : état d'origine remis ({results.Count} réglage(s)).{restart}");
         else Dialogs.Warn($"{results.Count - failed.Count} réglage(s) annulé(s), {failed.Count} en échec :\n\n{string.Join("\n", failed.Select(f => "• " + f.Message))}\n\nDétails dans le journal.{restart}");
     }
 

@@ -50,6 +50,7 @@ public sealed class AppServices
         Engine = new SettingsEngine(Context, [PowerPlan, .. Gaming, .. legacy, ScheduledOptimization], SettingsEngine.SystemLastBootUtc,
             id => id == LegacyDynamicAutostart.SettingId ? legacyDynamic : RefreshRate.Resolve(id) ?? Startup.Resolve(id));
         Preferences = new PreferencesStore(Paths.PreferencesFile, Log);
+        LastDiagnostic = new DiagnosticStore(Paths.DiagnosticFile, Log);
         Updates = new UpdateService(new HttpUpdateClient(AppInfo.Version), Log, Paths.UpdatesDir, AppInfo.Version);
         UpdateInstaller = new UpdateInstaller(Log);
         SystemInfo = new SystemInfoService(new WmiHardwareInfoApi(), Registry, Power, Startup);
@@ -82,6 +83,8 @@ public sealed class AppServices
     public WindowsDiagnostics Diagnostics { get; }
     public RefreshRateChanger RefreshRate { get; }
     public PreferencesStore Preferences { get; }
+    /// <summary>Dernier diagnostic, réaffiché au lancement suivant.</summary>
+    public DiagnosticStore LastDiagnostic { get; }
     public UpdateService Updates { get; }
     public UpdateInstaller UpdateInstaller { get; }
 

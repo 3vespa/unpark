@@ -153,7 +153,43 @@ public sealed partial class DiagnosticViewModel : PageViewModel
     private static AppServices S => AppServices.Current;
     private string? _report;
 
-    public DiagnosticViewModel() : base("Diagnostic", "") { }
+    public DiagnosticViewModel() : base("Diagnostic", "")
+    {
+        _ = LoadSavedAsync();
+    }
+
+    /// <summary>« Résultat du … : relance le diagnostic pour l'actualiser. » quand le résultat affiché vient d'un lancement précédent.</summary>
+    [ObservableProperty] private string? _savedInfo;
+
+    /// <summary>Réaffiche le dernier diagnostic (lu et analysé hors du fil de l'interface).</summary>
+    private async Task LoadSavedAsync()
+    {
+        try
+        {
+            var r = await Task.Run(() => S.LastDiagnostic.Load() is { } saved
+                ? new LoadedDiagnostic(saved.SavedUtc, saved.Data, DiagnosticAnalyzer.Analyze(saved.Data))
+                : null);
+            if (r is null || HasResult) return; // un diagnostic lancé entre-temps a priorité
+            Show(r.Data, r.Sections);
+            SavedInfo = DiagnosticStore.SavedText(r.SavedUtc);
+        }
+        catch (Exception e)
+        {
+            S.Log.Warn($"Dernier diagnostic non réaffiché : {e.Message}");
+        }
+    }
+
+    private sealed record LoadedDiagnostic(DateTime SavedUtc, DiagnosticData Data, IReadOnlyList<DiagSection> Sections);
+
+    private void Show(DiagnosticData data, IReadOnlyList<DiagSection> sections)
+    {
+        _report = DiagnosticAnalyzer.Report(data, sections);
+        Sections.Clear();
+        foreach (var section in sections)
+            Sections.Add(new DiagSectionViewModel(section.Title, section.Checks.Select(c => new DiagCheckViewModel(c, Recount)).ToList()));
+        Recount();
+        HasResult = true;
+    }
 
     public ObservableCollection<DiagSectionViewModel> Sections { get; } = [];
     [ObservableProperty] private bool _hasResult;
@@ -169,13 +205,10 @@ public sealed partial class DiagnosticViewModel : PageViewModel
         {
             var data = await S.RunBusyAsync("Diagnostic en cours… (environ 40 secondes, rien n'est modifié)",
                 progress => S.Diagnostics.RunAsync(progress));
-            var sections = DiagnosticAnalyzer.Analyze(data);
-            _report = DiagnosticAnalyzer.Report(data, sections);
-            Sections.Clear();
-            foreach (var section in sections)
-                Sections.Add(new DiagSectionViewModel(section.Title, section.Checks.Select(c => new DiagCheckViewModel(c, Recount)).ToList()));
-            Recount();
-            HasResult = true;
+            var sections = await Task.Run(() => DiagnosticAnalyzer.Analyze(data));
+            Show(data, sections);
+            SavedInfo = null;
+            _ = Task.Run(() => S.LastDiagnostic.Save(data));
         }
         catch (Exception e)
         {
@@ -203,7 +236,7 @@ public sealed partial class DiagnosticViewModel : PageViewModel
         try
         {
             Clipboard.SetText(_report);
-            Dialogs.Info("Rapport copié : colle-le sur Discord (Ctrl+V) pour demander de l'aide.");
+            Dialogs.Success("Rapport copié : colle-le sur Discord (Ctrl+V) pour demander de l'aide.");
         }
         catch (Exception e)
         {

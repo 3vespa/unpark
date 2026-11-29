@@ -34,23 +34,42 @@ public sealed partial class SettingItemViewModel : ObservableObject
     [ObservableProperty] private bool _isApplied;
     [ObservableProperty] private bool _hasBackup;
 
-    public void Refresh()
+    /// <summary>Première lecture de l'état en cours (petit texte « Lecture… » à la place de l'état).</summary>
+    [ObservableProperty] private bool _isLoading = true;
+    private int _refreshVersion;
+
+    /// <summary>Relit l'état du réglage hors du fil de l'interface (registre, plan d'alimentation, WMI…), puis l'affiche.</summary>
+    public void Refresh() => _ = RefreshAsync();
+
+    public async Task RefreshAsync()
     {
+        var version = ++_refreshVersion;
+        if (IsLoading) StatusText = "Lecture…";
         try
         {
-            IsApplied = Setting.IsApplied();
-            HasBackup = S.Backup.Get(Setting.Id) is not null;
+            var state = await Task.Run(() => (
+                Applied: Setting.IsApplied(),
+                Backup: S.Backup.Get(Setting.Id) is not null,
+                Reason: (Setting as IConditionalSetting)?.UnavailableReason()));
+            if (version != _refreshVersion) return; // une lecture plus récente est en cours
+            IsApplied = state.Applied;
+            HasBackup = state.Backup;
             StatusText = IsApplied && HasBackup ? "Appliqué par Unpark"
                 : IsApplied ? "Déjà réglé ainsi sur ce PC"
                 : HasBackup ? "Modifié depuis (ré-appliquer ou annuler)"
                 : "Pas appliqué";
-            UnavailableReason = (Setting as IConditionalSetting)?.UnavailableReason();
+            UnavailableReason = state.Reason;
             if (UnavailableReason is not null && !HasBackup) StatusText = "Indisponible sur ce PC";
         }
         catch (Exception e)
         {
+            if (version != _refreshVersion) return;
             S.Log.Error($"Lecture de l'état de « {Setting.Name} » impossible", e);
             StatusText = "État illisible";
+        }
+        finally
+        {
+            if (version == _refreshVersion) IsLoading = false;
         }
     }
 

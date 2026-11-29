@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel>
         <TextBlock Text="Gaming en 1 clic" Style="{StaticResource TitleText}" />
-        <TextBlock Style="{StaticResource DimText}" Margin="0,6,0,0"
+        <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0"
                    Text="Applique d'un coup le plan Unpark Performance et les réglages Gaming à l'effet reconnu, puis propose un nettoyage (espace disque). Un récapitulatif s'affiche avant de valider." />
 
         <!-- Avertissement portable -->
@@ -29,7 +29,7 @@
         </Border>
 
         <!-- Récapitulatif -->
-        <TextBlock Text="Ce qui va être fait" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,28,0,12" />
+        <TextBlock Text="Ce qui va être fait" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,28,0,12" />
         <ItemsControl ItemsSource="{Binding Items}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
@@ -40,11 +40,11 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <CheckBox Grid.Column="0" IsChecked="{Binding IsChecked}" VerticalAlignment="Center" Margin="0,0,14,0" />
+                            <CheckBox Grid.Column="0" IsChecked="{Binding IsChecked}" VerticalAlignment="Center" Margin="0,0,16,0" />
                             <StackPanel Grid.Column="1" Margin="0,0,16,0">
                                 <WrapPanel>
-                                    <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,0,8,0" />
-                                    <Border Background="{StaticResource WarnBrush}" CornerRadius="4" Padding="6,1" Margin="0,2,0,0"
+                                    <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,0,8,0" />
+                                    <Border Background="{StaticResource WarnBrush}" CornerRadius="4" Padding="8,1" Margin="0,2,0,0"
                                             Visibility="{Binding RequiresRestart, Converter={StaticResource BoolToVis}}">
                                         <TextBlock Text="Redémarrage requis" FontSize="11" FontWeight="SemiBold" Foreground="#1A1200" />
                                     </Border>

@@ -30,10 +30,20 @@ public sealed partial class OneClickItemViewModel : ObservableObject
     [ObservableProperty] private bool _alreadyApplied;
     [ObservableProperty] private string _stateText = "";
 
-    public void Refresh()
+    private int _refreshVersion;
+
+    /// <summary>Relit l'état hors du fil de l'interface (« Lecture… » le temps de la première lecture).</summary>
+    public void Refresh() => _ = RefreshAsync();
+
+    public async Task RefreshAsync()
     {
-        try { AlreadyApplied = Setting.IsApplied(); }
-        catch { AlreadyApplied = false; }
+        var version = ++_refreshVersion;
+        if (StateText.Length == 0) StateText = "Lecture…";
+        bool applied;
+        try { applied = await Task.Run(Setting.IsApplied); }
+        catch { applied = false; }
+        if (version != _refreshVersion) return;
+        AlreadyApplied = applied;
         StateText = AlreadyApplied ? "Déjà en place" : "Sera appliqué";
     }
 }
@@ -49,22 +59,40 @@ public sealed partial class OneClickViewModel : PageViewModel
     public OneClickViewModel() : base("Gaming en 1 clic", "")
     {
         Items.Add(new OneClickItemViewModel(S.PowerPlan, true, null));
-        // Intégrité de la mémoire exclue (compromis de sécurité : seulement depuis la page Gaming, avec avertissement).
-        // HAGS jamais coché d'office : coché seulement sur RTX 40/50 (voir LoadHagsAdviceAsync). Souris décochée : confort, pas performances.
-        foreach (var s in S.Gaming.Where(s => s.Id != GamingSettings.MemoryIntegrityId)
-                                  .Where(s => s is not IConditionalSetting c || c.UnavailableReason() is null))
-            Items.Add(new OneClickItemViewModel(s, s.Id is not (GamingSettings.HagsId or GamingSettings.MouseId),
-                s.Id == GamingSettings.MouseId ? "Optionnel : aucun effet sur les FPS, rend seulement la visée constante." : null));
         S.StateChanged += Refresh;
         Refresh();
-        _ = DetectLaptopAsync();
-        _ = LoadHagsAdviceAsync();
+        _init = InitAsync();
+    }
+
+    /// <summary>Chargement de la liste (réglages disponibles sur ce PC, lus hors du fil de l'interface).</summary>
+    private readonly Task _init;
+
+    private async Task InitAsync()
+    {
+        try
+        {
+            // Intégrité de la mémoire exclue (compromis de sécurité : seulement depuis la page Gaming, avec avertissement).
+            // HAGS jamais coché d'office : coché seulement sur RTX 40/50 (voir LoadHagsAdviceAsync). Souris décochée : confort, pas performances.
+            var available = await Task.Run(() => S.Gaming
+                .Where(s => s.Id != GamingSettings.MemoryIntegrityId)
+                .Where(s => s is not IConditionalSetting c || c.UnavailableReason() is null)
+                .ToList());
+            foreach (var s in available)
+                Items.Add(new OneClickItemViewModel(s, s.Id is not (GamingSettings.HagsId or GamingSettings.MouseId),
+                    s.Id == GamingSettings.MouseId ? "Optionnel : aucun effet sur les FPS, rend seulement la visée constante." : null));
+        }
+        catch (Exception e)
+        {
+            S.Log.Error("Gaming en 1 clic : lecture des réglages disponibles impossible", e);
+        }
+        Refresh();
+        await Task.WhenAll(DetectLaptopAsync(), LoadHagsAdviceAsync());
     }
 
     private async Task LoadHagsAdviceAsync()
     {
         var advice = await S.HagsAdviceAsync();
-        var hags = Items.Single(i => i.Setting.Id == GamingSettings.HagsId);
+        if (Items.SingleOrDefault(i => i.Setting.Id == GamingSettings.HagsId) is not { } hags) return; // HAGS indisponible sur ce PC
         hags.Note = advice.Note;
         hags.IsChecked = advice.Recommended;
     }
@@ -92,6 +120,8 @@ public sealed partial class OneClickViewModel : PageViewModel
     [RelayCommand]
     private async Task ApplyAsync()
     {
+        await _init; // liste et états lus (quelques millisecondes après l'ouverture de la page)
+        foreach (var item in Items) await item.RefreshAsync();
         var todo = Items.Where(i => i.IsChecked && !i.AlreadyApplied).ToList();
         if (todo.Count == 0 && !ProposeCleanup)
         {
@@ -134,7 +164,7 @@ public sealed partial class OneClickViewModel : PageViewModel
             return;
         var results = await S.RunBusyAsync("Nettoyage en cours…", () => S.Cleanup.Clean(selected.Select(s => s.Target.Id)));
         var skipped = results.Sum(r => r.Skipped);
-        Dialogs.Info($"Espace gagné : {Format.Bytes(results.Sum(r => r.FreedBytes))}." +
+        Dialogs.Success($"Espace gagné : {Format.Bytes(results.Sum(r => r.FreedBytes))}." +
                      (skipped > 0 ? $"\n{skipped} fichier(s) en cours d'utilisation ignoré(s)." : ""));
     }
 

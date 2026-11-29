@@ -3,18 +3,21 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Unpark"
         Width="500" SizeToContent="Height"
-        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
-        ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStyle="SingleBorderWindow" ResizeMode="NoResize" ShowInTaskbar="False"
+        Background="{StaticResource SidebarBrush}"
         FontFamily="Segoe UI" UseLayoutRounding="True">
-    <!-- Marge transparente : laisse la place à l'ombre. -->
-    <Border x:Name="Root" Margin="16" Background="{StaticResource SidebarBrush}" BorderBrush="{StaticResource BorderBrush}"
-            BorderThickness="1" CornerRadius="12" MouseLeftButtonDown="OnDrag">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.55" Color="Black" />
-        </Border.Effect>
-        <DockPanel Margin="24,22,24,20">
+    <!--
+      Fenêtre normale sans barre de titre (WindowChrome) : l'ombre et les coins arrondis (Windows 11) sont dessinés par Windows.
+      Plus de fenêtre transparente ni d'ombre calculée par WPF, coûteuses à afficher.
+    -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="0" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+    <Border x:Name="Root" Background="{StaticResource SidebarBrush}" BorderBrush="{StaticResource BorderBrush}"
+            BorderThickness="1" MouseLeftButtonDown="OnDrag">
+        <DockPanel Margin="24,20,24,20">
             <!-- En-tête : icône + « Unpark » -->
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,14">
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,16">
                 <TextBlock x:Name="IconGlyph" FontFamily="{StaticResource IconFont}" FontSize="20" VerticalAlignment="Center" Margin="0,0,12,0" />
                 <TextBlock Text="Unpark" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" />
             </StackPanel>
