@@ -24,6 +24,12 @@ public sealed class FakePower : IPowerApi, ICommandRunner
     public HashSet<Guid> CannotDuplicate { get; } = [];
     public HashSet<Guid> MissingSettings { get; } = [];
     public List<string> Commands { get; } = [];
+    public List<int> Chassis { get; } = [];
+    public bool ModernStandby { get; set; }
+    public bool OnAc { get; set; } = true;
+    public List<Guid> AppliedOverlays { get; } = [];
+    /// <summary>Simule une lecture WMI qui échoue.</summary>
+    public bool FailChassis { get; set; }
 
     public FakePower()
     {
@@ -31,13 +37,13 @@ public sealed class FakePower : IPowerApi, ICommandRunner
         Schemes[PowerSettings.HighPerformance] = MakeScheme("Performances élevées", ac: 50, dc: 50);
         Templates[PowerSettings.Ultimate] = MakeScheme("Performances optimales", ac: 77, dc: 77);
         Active = PowerSettings.Balanced;
-        foreach (var d in PowerSettings.All.Where(d => d.HiddenByDefault)) Hidden.Add(d.Setting);
+        foreach (var d in PowerSettings.Every.Where(d => d.HiddenByDefault)) Hidden.Add(d.Setting);
     }
 
     public Scheme MakeScheme(string name, uint ac, uint dc)
     {
         var s = new Scheme { Name = name };
-        foreach (var d in PowerSettings.All)
+        foreach (var d in PowerSettings.Every)
             if (!MissingSettings.Contains(d.Setting)) s.Values[(d.SubGroup, d.Setting)] = (ac, dc);
         return s;
     }
@@ -52,6 +58,10 @@ public sealed class FakePower : IPowerApi, ICommandRunner
         Schemes.TryGetValue(scheme, out var s) && s.Values.TryGetValue((sub, setting), out var v) ? v.Dc : null;
     public bool IsHidden(Guid sub, Guid setting) => Hidden.Contains(setting);
     public bool HasBattery() => Battery;
+    public IReadOnlyList<int> GetChassisTypes() => FailChassis ? throw new InvalidOperationException("WMI indisponible (simulé)") : Chassis;
+    public bool IsModernStandby() => ModernStandby;
+    public bool IsOnAcPower() => OnAc;
+    public void ApplyOverlay(Guid overlay) => AppliedOverlays.Add(overlay);
 
     // ICommandRunner : faux powercfg
     public CommandResult Run(string program, string arguments)
@@ -110,7 +120,7 @@ public sealed class FakePower : IPowerApi, ICommandRunner
     private static Guid Resolve(string arg)
     {
         if (Guid.TryParse(arg, out var g)) return g;
-        foreach (var d in PowerSettings.All)
+        foreach (var d in PowerSettings.Every)
         {
             if (d.Alias == arg) return d.Setting;
             if (d.SubAlias == arg) return d.SubGroup;

@@ -58,7 +58,6 @@ public sealed partial class OneClickViewModel : PageViewModel
 
     public OneClickViewModel() : base("Gaming en 1 clic", "")
     {
-        Items.Add(new OneClickItemViewModel(S.PowerPlan, true, null));
         S.StateChanged += Refresh;
         Refresh();
         _init = InitAsync();
@@ -71,6 +70,8 @@ public sealed partial class OneClickViewModel : PageViewModel
     {
         try
         {
+            // Alimentation adaptée au PC : Unpark Performance (fixe), Unpark Portable, ou mode « Meilleures performances » (veille moderne).
+            Items.Add(new OneClickItemViewModel(await S.RecommendedPowerAsync(), true, null));
             // Intégrité de la mémoire exclue (compromis de sécurité : seulement depuis la page Gaming, avec avertissement).
             // HAGS jamais coché d'office : coché seulement sur RTX 40/50 (voir LoadHagsAdviceAsync). Souris décochée : confort, pas performances.
             var available = await Task.Run(() => S.Gaming
@@ -132,9 +133,11 @@ public sealed partial class OneClickViewModel : PageViewModel
         // Récapitulatif avant de valider.
         var lines = todo.Select(i => "• " + i.Name + (i.RequiresRestart ? " (redémarrage requis)" : "")).ToList();
         if (ProposeCleanup) lines.Add("• Puis : nettoyage proposé (tu verras l'espace récupérable avant de confirmer)");
-        var laptop = IsLaptop && todo.Any(i => i.Setting.Id == S.PowerPlan.Id)
-            ? "\n\nPortable : le plan Unpark chauffe davantage le PC sur secteur ; sur batterie, il garde les réglages économes du plan Équilibré."
-            : "";
+        var laptop = todo.Any(i => i.Setting.Id == S.PortablePlan.Id)
+            ? "\n\nPortable : Unpark Portable donne toute la puissance quand un jeu la demande et laisse le processeur se reposer le reste du temps ; sur batterie, il garde les réglages du plan Équilibré."
+            : IsLaptop && todo.Any(i => i.Setting.Id == S.PowerPlan.Id)
+                ? "\n\nPortable : le plan Unpark chauffe davantage le PC sur secteur ; sur batterie, il garde les réglages économes du plan Équilibré."
+                : "";
         var restart = todo.Any(i => i.RequiresRestart) ? "\n\nUn redémarrage sera nécessaire à la fin." : "";
         if (!Dialogs.Confirm($"Unpark va faire :\n\n{string.Join("\n", lines)}{laptop}{restart}\n\n" +
                              "Tout reste annulable avec « Tout annuler ». Continuer ?"))

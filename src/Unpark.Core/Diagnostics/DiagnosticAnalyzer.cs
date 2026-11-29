@@ -290,8 +290,13 @@ public static class DiagnosticAnalyzer
                    || plan.Contains("High performance", StringComparison.OrdinalIgnoreCase) || plan.Contains("Ultimate", StringComparison.OrdinalIgnoreCase);
         checks.Add(fast
             ? new("Plan d'alimentation", DiagStatus.Green, plan, "Plan orienté performances.")
-            : new("Plan d'alimentation", DiagStatus.Orange, plan,
-                "Plan économe : le processeur peut mettre plus de temps à monter en fréquence. Gain faible à modéré (surtout sur les 1 % low) avec Unpark Performance.", DiagFix.PowerPlan));
+            : w.IsLaptop
+                // Portable : Équilibré peut être le bon choix (veille moderne + mode « Meilleures performances ») : simple information.
+                ? new("Plan d'alimentation", DiagStatus.Info, plan,
+                    "Sur un portable, la page Plan d'alimentation propose Unpark Portable (compromis performances / chaleur), ou le mode " +
+                    "« Meilleures performances » de Windows si ton PC n'accepte que le plan Équilibré.", DiagFix.PowerPlan)
+                : new("Plan d'alimentation", DiagStatus.Orange, plan,
+                    "Plan économe : le processeur peut mettre plus de temps à monter en fréquence. Gain faible à modéré (surtout sur les 1 % low) avec Unpark Performance.", DiagFix.PowerPlan));
 
         checks.Add(w.GameMode == false
             ? new("Mode Jeu", DiagStatus.Orange, "Désactivé", "Le Mode Jeu évite que Windows Update et les notifications dérangent pendant la partie.", DiagFix.Gaming)

@@ -16,8 +16,15 @@ public sealed record PowerSettingDef(
     string ValueText,
     bool HiddenByDefault = false,
     bool Optional = false,
-    PowerValueKind Kind = PowerValueKind.Percent)
+    PowerValueKind Kind = PowerValueKind.Percent,
+    uint[]? AlsoAccepted = null)
 {
+    /// <summary>
+    /// Valeur considérée comme en place : la valeur Unpark, ou une valeur volontairement choisie par ailleurs
+    /// (ex. 99 % pour l'état maximal quand le Mode frais est activé). Une telle valeur n'est jamais écrasée.
+    /// </summary>
+    public bool Accepts(uint value) => value == Value || AlsoAccepted?.Contains(value) == true;
+
     /// <summary>Valeur lisible (« 100 % », « Jamais », « Agressif »…).</summary>
     public string Format(uint? value) => value is not { } v ? "—" : Kind switch
     {
@@ -42,6 +49,7 @@ public sealed record PowerSettingDef(
         {
             0 => "Performances maximales", 1 => "Économie faible", 2 => "Économie moyenne", 3 => "Économie maximale", _ => v.ToString(),
         },
+        PowerValueKind.Epp => v.ToString(),
         _ => v.ToString(),
     };
 
@@ -50,9 +58,22 @@ public sealed record PowerSettingDef(
     public string SettingArg => Alias ?? Setting.ToString();
 }
 
-public enum PowerValueKind { Percent, Seconds, Boost, OnOff, Aspm, Intervals, Milliseconds, ParkingPolicy, ProcessorIdle, Wireless }
+public enum PowerValueKind { Percent, Seconds, Boost, OnOff, Aspm, Intervals, Milliseconds, ParkingPolicy, ProcessorIdle, Wireless, Epp }
 
-/// <summary>Plans et paramètres utilisés par le plan « Unpark Performance ».</summary>
+/// <summary>
+/// Un plan Unpark : son GUID fixe, son identifiant de sauvegarde, ses paramètres et les plans Windows à copier.
+/// <paramref name="BalancedOnBattery"/> : sur batterie, valeurs du plan Équilibré même si le PC n'a pas de batterie détectée.
+/// </summary>
+public sealed record PowerPlanProfile(
+    Guid Scheme,
+    string SettingId,
+    string PlanName,
+    string PlanDescription,
+    IReadOnlyList<PowerSettingDef> Settings,
+    IReadOnlyList<Guid> Sources,
+    bool BalancedOnBattery);
+
+/// <summary>Plans et paramètres utilisés par les plans « Unpark Performance » (PC fixe) et « Unpark Portable ».</summary>
 public static class PowerSettings
 {
     // Plans fournis par Windows.
@@ -62,9 +83,19 @@ public static class PowerSettings
 
     /// <summary>GUID fixe du plan Unpark : on le retrouve sans lire la sortie de powercfg (qui dépend de la langue).</summary>
     public static readonly Guid Unpark = new("3f6a2b8e-9d41-4c7a-b5e2-6d1f0a9c8e47");
+    /// <summary>GUID fixe du plan Unpark Portable (même principe).</summary>
+    public static readonly Guid UnparkPortable = new("7c1e4f2a-3b5d-4e8f-9a6c-2d4b8e1f5a93");
 
     public const string UnparkName = "Unpark Performance";
     public const string UnparkDescription = "Plan d'alimentation gaming créé par Unpark (cœurs toujours actifs, processeur à 100 %).";
+    public const string PortableName = "Unpark Portable";
+    public const string PortableDescription = "Plan d'alimentation pour portable créé par Unpark (performances quand il faut, processeur au repos sinon).";
+
+    /// <summary>État maximal du processeur : seul paramètre que le Mode frais change (99 % coupe le turbo).</summary>
+    public static readonly Guid ProcThrottleMax = new("bc5038f7-23e0-4960-96da-33abaf5935ec");
+    /// <summary>Même paramètre pour les cœurs efficaces des processeurs Intel hybrides (absent ailleurs).</summary>
+    public static readonly Guid ProcThrottleMaxEfficient = new("bc5038f7-23e0-4960-96da-33abaf5935ed");
+    public static Guid ProcessorSubGroup => SubProcessor;
 
     private static readonly Guid SubProcessor = new("54533251-82be-4824-96c1-47b60b740d00");
     private static readonly Guid SubDisk = new("0012ee47-9041-4b5d-9b77-535fba8b1442");
@@ -128,4 +159,64 @@ public static class PowerSettings
         new("Mise en veille", SubSleep, "SUB_SLEEP",
             new("29f6c1db-86da-48c5-9fdb-f2b67b1f44da"), "STANDBYIDLE", 0, "Jamais", Kind: PowerValueKind.Seconds),
     ];
+
+    /// <summary>
+    /// « Unpark Portable », sur secteur : le meilleur compromis performances / chaleur. Sur batterie : valeurs du plan Équilibré.
+    /// Copie d'Équilibré (le plan réglé par le constructeur, et le seul toujours présent sur un portable) : tout ce qui
+    /// n'est pas listé ici garde la valeur d'Équilibré, notamment ASPM (la désactiver fait chauffer pour un gain quasi nul)
+    /// et la suspension sélective USB.
+    /// </summary>
+    public static IReadOnlyList<PowerSettingDef> Portable { get; } =
+    [
+        // 50 % : stationnement modéré. La moitié des cœurs reste toujours prête ; les autres dorment au repos (moins de
+        // chaleur) et se réveillent dès que la charge monte. Unpark Performance garde 100 % (tous toujours actifs).
+        new("Cœurs actifs minimum (stationnement modéré)", SubProcessor, "SUB_PROCESSOR",
+            new("0cc5b647-c1df-4637-891a-dec35c318583"), "CPMINCORES", 50, "50 %", HiddenByDefault: true),
+        // 100 % : tous les cœurs restent disponibles quand un jeu les demande.
+        new("Cœurs actifs maximum", SubProcessor, "SUB_PROCESSOR",
+            new("ea062031-0e34-4ff1-9b6d-eb1059334028"), null, 100, "100 %"),
+        // 1 intervalle : les cœurs stationnés se réveillent au plus vite (pas de saccade quand la charge monte).
+        new("Stationnement : délai avant de réveiller des cœurs", SubProcessor, "SUB_PROCESSOR",
+            new("2ddd5a84-5a71-437e-912a-db0b8c788732"), null, 1, "1 intervalle", Kind: PowerValueKind.Intervals),
+        // Activée : les états de repos sont indispensables pour que le processeur refroidisse entre deux charges.
+        new("Inactivité du processeur (états de repos)", SubProcessor, "SUB_PROCESSOR",
+            new("5d76a2ca-e8c0-402f-a133-2158492d58ad"), null, 0, "Activée", Kind: PowerValueKind.ProcessorIdle),
+        // 5 % (valeur d'Équilibré) : au repos, le processeur baisse fréquence et tension. C'est la plus grosse source de
+        // chaleur évitée ; Unpark Performance le garde à 100 %.
+        new("État minimal du processeur", SubProcessor, "SUB_PROCESSOR",
+            new("893dee8e-2bef-41e0-89c6-b55d0929964c"), "PROCTHROTTLEMIN", 5, "5 %"),
+        // 100 % : toute la puissance disponible en jeu. 99 % est accepté tel quel : c'est le Mode frais (turbo coupé).
+        new("État maximal du processeur", SubProcessor, "SUB_PROCESSOR",
+            ProcThrottleMax, "PROCTHROTTLEMAX", 100, "100 %", AlsoAccepted: [99]),
+        // Agressif : le turbo démarre tout de suite quand la charge monte. Il ne reste pas permanent, car l'état minimal
+        // à 5 % et la préférence énergétique laissent le processeur redescendre au repos.
+        new("Mode boost du processeur", SubProcessor, "SUB_PROCESSOR",
+            new("be337238-0d82-4146-a960-4f3749d470c7"), "PERFBOOSTMODE", 2, "Agressif", HiddenByDefault: true, Kind: PowerValueKind.Boost),
+        // 20 (0 = performances max, 100 = économie max) : sur les processeurs récents (Intel Speed Shift, AMD CPPC), c'est ce
+        // réglage qui pilote vraiment la fréquence. 20 favorise la réactivité tout en laissant ralentir quand rien ne tourne
+        // (Équilibré : environ 33 à 50 ; Performances élevées : 0, qui garde les fréquences hautes en permanence).
+        // Absent sur les processeurs plus anciens : ignoré.
+        new("Préférence performances / énergie (EPP)", SubProcessor, "SUB_PROCESSOR",
+            new("36687f9e-e3a5-4dbf-b1dc-15eb381c6863"), null, 20, "20 (réactif)", Optional: true, Kind: PowerValueKind.Epp),
+        // Jamais : pas de micro-gel quand un jeu recharge des données depuis un disque endormi.
+        new("Arrêt du disque dur", SubDisk, "SUB_DISK",
+            new("6738e2c4-e8a5-4a42-b16a-e040e769756e"), "DISKIDLE", 0, "Jamais", Kind: PowerValueKind.Seconds),
+        // Performances maximales (déjà la valeur d'Équilibré sur secteur) : latence plus stable en ligne.
+        new("Wi-Fi : mode d'économie d'énergie", SubWireless, null,
+            new("12bbebe6-58d6-4636-95bb-3217ef867c1a"), null, 0, "Performances maximales", Optional: true, Kind: PowerValueKind.Wireless),
+        // Jamais (sur secteur) : pas de mise en veille pendant une session de jeu.
+        new("Mise en veille", SubSleep, "SUB_SLEEP",
+            new("29f6c1db-86da-48c5-9fdb-f2b67b1f44da"), "STANDBYIDLE", 0, "Jamais", Kind: PowerValueKind.Seconds),
+    ];
+
+    /// <summary>Plan des PC fixes : copie de Performances élevées (base du plan Bitsum), sinon Performances optimales, sinon Équilibré.</summary>
+    public static PowerPlanProfile PerformanceProfile { get; } = new(
+        Unpark, "power.unpark", UnparkName, UnparkDescription, All, [HighPerformance, Ultimate, Balanced], BalancedOnBattery: false);
+
+    /// <summary>Plan des portables : copie d'Équilibré uniquement ; sur batterie, toujours les valeurs d'Équilibré.</summary>
+    public static PowerPlanProfile PortableProfile { get; } = new(
+        UnparkPortable, "power.portable", PortableName, PortableDescription, Portable, [Balanced], BalancedOnBattery: true);
+
+    /// <summary>Tous les paramètres connus d'Unpark (les deux plans), sans doublon.</summary>
+    public static IReadOnlyList<PowerSettingDef> Every { get; } = All.Concat(Portable).DistinctBy(d => d.Setting).ToList();
 }

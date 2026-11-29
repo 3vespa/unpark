@@ -17,4 +17,12 @@ public interface IPowerApi
     bool IsHidden(Guid subGroup, Guid setting);
     /// <summary>true si le PC a une batterie (portable).</summary>
     bool HasBattery();
+    /// <summary>Types de boîtier SMBIOS (Win32_SystemEnclosure.ChassisTypes) ; vide si illisible.</summary>
+    IReadOnlyList<int> GetChassisTypes();
+    /// <summary>true si le PC utilise la veille moderne (S0 low power idle, « AoAc »).</summary>
+    bool IsModernStandby();
+    /// <summary>true si le PC est branché sur secteur.</summary>
+    bool IsOnAcPower();
+    /// <summary>Applique tout de suite un mode d'alimentation de Windows (« Meilleures performances »…) pour la source actuelle.</summary>
+    void ApplyOverlay(Guid overlay);
 }

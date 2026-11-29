@@ -34,7 +34,9 @@ Unpark ne garde que des réglages à l'effet reconnu, et dit honnêtement ce que
 
 | Réglage | Ce qu'il apporte vraiment | Annulable ? |
 | --- | --- | --- |
-| **Plan d'alimentation Unpark Performance** | Gain réel mais modeste : surtout de meilleurs 1 % low dans les jeux limités par le processeur ; souvent nul si la carte graphique limite. Sur portable, seulement sur secteur. Réglages de performance alignés sur le plan « Bitsum Highest Performance » de ParkControl (détail ci-dessous). | ✅ « Revenir à mon ancien plan » ou « Supprimer le plan Unpark » |
+| **Plan d'alimentation Unpark Performance** (PC fixe) | Gain réel mais modeste : surtout de meilleurs 1 % low dans les jeux limités par le processeur ; souvent nul si la carte graphique limite. Réglages de performance alignés sur le plan « Bitsum Highest Performance » de ParkControl (détail ci-dessous). | ✅ « Revenir à mon ancien plan » ou « Supprimer le plan Unpark » |
+| **Unpark Portable** (portable) | Meilleur compromis performances / chaleur : toute la puissance quand un jeu la demande, processeur au repos sinon. Sur batterie, valeurs du plan Équilibré. Portable en veille moderne : mode « Meilleures performances » de Windows à la place (voir ci-dessous). | ✅ |
+| **Mode frais** (portable, désactivé par défaut) | Moins de chaleur et de bruit, mais moins de performances en jeu. Utile pour la bureautique ou si ton portable surchauffe. | ✅ |
 | **Mode Jeu** | Priorité au jeu, pas de mises à jour installées pendant la partie. Effet faible mais réel. | ✅ |
 | **Enregistrement en arrière-plan (Game Bar)** | Quelques % de FPS récupérés s'il était actif, rien sinon. | ✅ |
 | **Optimisations pour les jeux en fenêtre** (Windows 11) | Latence plus basse en fenêtre sans bordure, Auto HDR et VRR en fenêtré. | ✅ |
@@ -64,6 +66,39 @@ Avec 100 % de cœurs actifs minimum, aucun cœur n'est jamais stationné : les r
 Non modifiés (valeurs de Windows) : affichage, luminosité, multimédia, fond d'écran, batterie. Sur batterie, un portable garde les valeurs du plan Équilibré. Le plan s'appelle toujours « Unpark Performance », avec son propre identifiant.
 
 Plan déjà installé par une version précédente : la page **Plan d'alimentation** indique les réglages à mettre à jour ; **Installer et activer** les applique.
+
+### Portables : Unpark Portable, veille moderne et Mode frais
+
+Sur un **portable**, la page Plan d'alimentation propose **Unpark Portable** au lieu d'Unpark Performance (même page, pas de nouveau menu). Sur un PC fixe, rien ne change.
+
+**Détection** : type de boîtier déclaré par le PC (WMI). Boîtier de PC fixe = PC fixe, même avec une batterie (onduleur USB). Boîtier inconnu : présence d'une batterie.
+
+**Unpark Portable** est une copie du plan **Équilibré** (le plan réglé par le constructeur, et le seul toujours présent), réglée ainsi **sur secteur** :
+
+| Paramètre | Valeur | Pourquoi |
+| --- | --- | --- |
+| État minimal du processeur | 5 % | Au repos, le processeur baisse fréquence et tension : la plus grosse source de chaleur évitée (Unpark Performance : 100 %) |
+| État maximal du processeur | 100 % (99 % en Mode frais) | Toute la puissance quand un jeu la demande |
+| Mode boost | Agressif | Le turbo démarre tout de suite, sans rester permanent (le processeur redescend au repos) |
+| Préférence performances / énergie (EPP) | 20 | Sur les processeurs récents, c'est ce réglage qui pilote la fréquence : réactif, mais le processeur ralentit quand rien ne tourne (Équilibré : ~33 à 50 ; Performances élevées : 0). Absent sur les processeurs plus anciens |
+| Cœurs actifs minimum | 50 % | Stationnement modéré : la moitié des cœurs reste prête, les autres dorment au repos et se réveillent quand la charge monte |
+| Cœurs actifs maximum | 100 % | Tous les cœurs disponibles en jeu |
+| Délai avant de réveiller des cœurs | 1 intervalle | Pas de saccade quand la charge monte |
+| États de repos du processeur | Activés | Indispensables pour refroidir |
+| Mise en veille, arrêt du disque | Jamais | Pas de veille ni de micro-gel pendant une session de jeu |
+| Wi-Fi | Performances maximales | Latence plus stable (déjà la valeur d'Équilibré sur secteur) |
+
+Tout le reste garde la valeur d'Équilibré, notamment **ASPM** (le désactiver fait chauffer pour un gain quasi nul) et la suspension USB. **Sur batterie** : valeurs du plan Équilibré.
+
+Unpark Performance déjà installé sur un portable ? La page affiche **« Un plan plus adapté aux portables existe »** avec un bouton **Passer à Unpark Portable**. Rien ne change sans ce clic.
+
+**Veille moderne** : beaucoup de portables récents n'acceptent que le plan Équilibré. Dans ce cas, Unpark ne crée aucun plan : il règle le **mode d'alimentation de Windows** sur **« Meilleures performances » quand le PC est branché** (Paramètres → Système → Alimentation). Sur batterie, rien ne change.
+
+**Mode frais** (portables seulement, désactivé par défaut) : plafonne l'état maximal du processeur à **99 %**, sur secteur et sur batterie, ce qui coupe le turbo sur la plupart des processeurs. Moins de chaleur et de bruit, mais moins de performances en jeu. Utile pour la bureautique ou si ton portable surchauffe. Il s'applique au plan actif.
+
+**Logiciels du constructeur** (Armoury Crate, Lenovo Vantage, MSI Center, Omen Gaming Hub, Alienware Command Center, PredatorSense / NitroSense, Gigabyte Control Center) : ils gèrent souvent les ventilateurs et les profils de puissance. S'ils sont détectés, la page conseille de régler aussi le profil dans ce logiciel. Unpark ne lutte jamais contre eux : il ne réapplique rien dans ton dos, et si le logiciel change le plan ou le mode, son choix l'emporte.
+
+**Tout annuler** remet l'état d'origine : ancien plan, suppression d'Unpark Portable, mode d'alimentation d'origine, état maximal d'origine si le Mode frais l'avait changé.
 
 Ce qu'Unpark ne fait **jamais**, parce que c'est inutile ou risqué : désactiver Windows Defender, le pare-feu ou Windows Update, « nettoyer la RAM », réglages réseau du registre « anti-ping », désactivation de services au hasard, commandes bcdedit (HPET, dynamic tick…), résolution de la minuterie, effets visuels « performances » (aucun effet en jeu).
 

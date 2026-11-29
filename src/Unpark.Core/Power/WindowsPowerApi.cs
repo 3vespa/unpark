@@ -1,3 +1,4 @@
+using System.Management;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
@@ -58,6 +59,45 @@ public sealed class WindowsPowerApi : IPowerApi
         // 128 = pas de batterie, 255 = état inconnu.
         return status.BatteryFlag != 128 && status.BatteryFlag != 255;
     }
+
+    public IReadOnlyList<int> GetChassisTypes()
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher("SELECT ChassisTypes FROM Win32_SystemEnclosure");
+            using var results = searcher.Get();
+            return results.Cast<ManagementBaseObject>()
+                .SelectMany(o => o["ChassisTypes"] is ushort[] types ? types.Select(t => (int)t) : [])
+                .ToList();
+        }
+        catch { return []; }
+    }
+
+    /// <summary>
+    /// SYSTEM_POWER_CAPABILITIES (CallNtPowerInformation, niveau 4 = SystemPowerCapabilities, API documentée) :
+    /// le champ AoAc (« always on, always connected ») est l'octet 20 de la structure (76 octets).
+    /// </summary>
+    public bool IsModernStandby()
+    {
+        var buffer = new byte[76];
+        return CallNtPowerInformation(4, IntPtr.Zero, 0, buffer, (uint)buffer.Length) == 0 && buffer[20] != 0;
+    }
+
+    public bool IsOnAcPower() => GetSystemPowerStatus(out var status) && status.AcLineStatus == 1;
+
+    public void ApplyOverlay(Guid overlay)
+    {
+        var error = PowerSetActiveOverlayScheme(ref overlay);
+        if (error != 0) throw new InvalidOperationException($"Windows a refusé le mode d'alimentation (code {error}).");
+    }
+
+    [DllImport("powrprof.dll")]
+    private static extern uint CallNtPowerInformation(int informationLevel, IntPtr inputBuffer, uint inputBufferLength,
+        [Out] byte[] outputBuffer, uint outputBufferLength);
+
+    /// <summary>Fonction de powrprof.dll utilisée par Paramètres → Alimentation (non documentée officiellement).</summary>
+    [DllImport("powrprof.dll")]
+    private static extern uint PowerSetActiveOverlayScheme(ref Guid overlaySchemeGuid);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct SystemPowerStatus

@@ -36,6 +36,10 @@ public sealed class AppServices
         Commands = new ProcessCommandRunner();
         Power = new WindowsPowerApi();
         PowerPlan = new UnparkPowerPlan(Context, Power, Commands);
+        // Portables : plan Unpark Portable, ou mode d'alimentation de Windows en veille moderne ; Mode frais en option.
+        PortablePlan = new UnparkPowerPlan(Context, Power, Commands, PowerSettings.PortableProfile);
+        PowerMode = new PowerModeSetting(Context, Power);
+        CoolMode = new CoolModeSetting(Context, Power, Commands);
         var systemUi = new WindowsSystemUiApi();
         Gaming = GamingSettings.Create(Context, systemUi, WindowsVersionInfo.Read(Registry).Build);
         var legacy = GamingSettings.Legacy(Context, systemUi);
@@ -47,7 +51,7 @@ public sealed class AppServices
         Disks = new DiskOptimizer(new WindowsDiskSystem(), Log);
         ScheduledOptimization = new ScheduledOptimizationSetting(Context, new WindowsScheduledOptimizationApi());
         RefreshRate = new RefreshRateChanger(Context, new WindowsDisplayModeApi());
-        Engine = new SettingsEngine(Context, [PowerPlan, .. Gaming, .. legacy, ScheduledOptimization], SettingsEngine.SystemLastBootUtc,
+        Engine = new SettingsEngine(Context, [PowerPlan, PortablePlan, PowerMode, CoolMode, .. Gaming, .. legacy, ScheduledOptimization], SettingsEngine.SystemLastBootUtc,
             id => id == LegacyDynamicAutostart.SettingId ? legacyDynamic : RefreshRate.Resolve(id) ?? Startup.Resolve(id));
         Preferences = new PreferencesStore(Paths.PreferencesFile, Log);
         LastDiagnostic = new DiagnosticStore(Paths.DiagnosticFile, Log);
@@ -61,6 +65,16 @@ public sealed class AppServices
             catch { return HagsAdvice.For([]); }
         }));
         RestorePoints = new RestorePointService(new WmiRestorePointApi(), Registry, Log);
+        _device = new Lazy<Task<DeviceForm>>(() => Task.Run(() =>
+        {
+            IEnumerable<string> packages;
+            try { packages = new WindowsAppxApi().ListForCurrentUser().Select(p => p.Name).ToList(); }
+            catch { packages = []; }
+            var form = DeviceDetection.Read(Power, Registry, packages);
+            Log.Info($"Forme du PC : {(form.IsLaptop ? "portable" : "PC fixe")}" +
+                     (form.IsLaptop ? $", veille moderne : {(form.ModernStandby ? "oui" : "non")}, logiciel constructeur : {(form.OemSoftware.Count > 0 ? string.Join(", ", form.OemSoftware) : "aucun")}" : ""));
+            return form;
+        }));
     }
 
     public AppPaths Paths { get; }
@@ -73,6 +87,9 @@ public sealed class AppServices
     public ICommandRunner Commands { get; }
     public IPowerApi Power { get; }
     public UnparkPowerPlan PowerPlan { get; }
+    public UnparkPowerPlan PortablePlan { get; }
+    public PowerModeSetting PowerMode { get; }
+    public CoolModeSetting CoolMode { get; }
     public IReadOnlyList<ISetting> Gaming { get; }
     public StartupService Startup { get; }
     public CleanupService Cleanup { get; }
@@ -87,6 +104,18 @@ public sealed class AppServices
     public DiagnosticStore LastDiagnostic { get; }
     public UpdateService Updates { get; }
     public UpdateInstaller UpdateInstaller { get; }
+
+    private readonly Lazy<Task<DeviceForm>> _device;
+    /// <summary>Portable ou PC fixe, veille moderne, logiciels du constructeur (lu une seule fois, hors du fil de l'interface).</summary>
+    public Task<DeviceForm> DeviceFormAsync() => _device.Value;
+
+    /// <summary>Réglage d'alimentation adapté à ce PC : Unpark Performance, Unpark Portable, ou mode « Meilleures performances ».</summary>
+    public async Task<ISetting> RecommendedPowerAsync() => (await DeviceFormAsync()).Choice switch
+    {
+        PowerChoice.PortablePlan => PortablePlan,
+        PowerChoice.PowerMode => PowerMode,
+        _ => PowerPlan,
+    };
 
     private readonly Lazy<Task<HagsAdvice>> _hags;
     /// <summary>Conseil HAGS selon la carte graphique (lu une seule fois).</summary>

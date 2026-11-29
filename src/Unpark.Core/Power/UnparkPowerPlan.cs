@@ -8,7 +8,7 @@ namespace Unpark.Core.Power;
 public sealed record PowerSettingState(PowerSettingDef Def, uint? CurrentAc, uint? CurrentDc)
 {
     public bool Exists => CurrentAc is not null;
-    public bool Ok => CurrentAc == Def.Value;
+    public bool Ok => CurrentAc is { } v && Def.Accepts(v);
 }
 
 public sealed record PowerPlanStatus(
@@ -21,40 +21,49 @@ public sealed record PowerPlanStatus(
     IReadOnlyList<PowerSettingState> Settings);
 
 /// <summary>
+/// Plan Unpark, selon son profil (PowerSettings.PerformanceProfile par défaut, ou PortableProfile).
+///
 /// Plan « Unpark Performance » : copie de Performances élevées, comme le plan Bitsum Highest Performance de ParkControl
 /// (ou Performances optimales, ou Équilibré en dernier recours), renommée, puis réglée pour le jeu (valeurs alignées sur Bitsum). Sur portable, les valeurs agressives ne s'appliquent que sur secteur :
 /// sur batterie, le plan garde les valeurs du plan Équilibré.
 ///
-/// Sauvegarde (backup.json, réglage « power.unpark ») : le plan actif d'avant, si le plan Unpark existait déjà,
-/// et la visibilité d'origine des paramètres cachés qu'on rend visibles.
+/// Plan « Unpark Portable » : copie d'Équilibré, réglée pour le compromis performances / chaleur sur secteur ;
+/// sur batterie, toujours les valeurs d'Équilibré.
+///
+/// Sauvegarde (backup.json, réglage « power.unpark » ou « power.portable ») : le plan actif d'avant, si le plan Unpark
+/// existait déjà, et la visibilité d'origine des paramètres cachés qu'on rend visibles.
 /// </summary>
-public sealed class UnparkPowerPlan(SettingContext ctx, IPowerApi power, ICommandRunner commands) : ISetting
+public sealed class UnparkPowerPlan(SettingContext ctx, IPowerApi power, ICommandRunner commands, PowerPlanProfile? profile = null) : ISetting
 {
     public const string SettingId = "power.unpark";
+    private readonly PowerPlanProfile _p = profile ?? PowerSettings.PerformanceProfile;
+    public PowerPlanProfile Profile => _p;
     private const string PreviousKey = "text:power.previousScheme";
     private const string ExistedKey = "text:power.unparkExisted";
     private const string AttrPrefix = "text:power.hidden:";
 
-    public string Id => SettingId;
-    public string Name => "Plan d'alimentation Unpark Performance";
-    public string Description => "Gain réel mais modeste : surtout de meilleurs 1 % low dans les jeux limités par le processeur ; souvent nul si la carte graphique limite.";
+    public string Id => _p.SettingId;
+    public string Name => $"Plan d'alimentation {_p.PlanName}";
+    public string Description => _p.Scheme == PowerSettings.UnparkPortable
+        ? "Performances quand il faut, processeur au repos sinon : meilleur compromis performances / chaleur sur secteur. Sur batterie, valeurs du plan Équilibré."
+        : "Gain réel mais modeste : surtout de meilleurs 1 % low dans les jeux limités par le processeur ; souvent nul si la carte graphique limite.";
     public bool RequiresRestart => false;
 
-    private static Guid U => PowerSettings.Unpark;
+    private Guid U => _p.Scheme;
 
     public bool IsInstalled() => power.ListSchemes().Contains(U);
 
     /// <summary>Le plan Unpark est installé, actif, et tous ses réglages sont en place.</summary>
     public bool IsApplied() =>
         power.GetActiveScheme() == U &&
-        PowerSettings.All.All(d => power.ReadAc(U, d.SubGroup, d.Setting) is not { } v || v == d.Value);
+        _p.Settings.All(d => power.ReadAc(U, d.SubGroup, d.Setting) is not { } v || d.Accepts(v));
 
     public PowerPlanStatus GetStatus()
     {
         var active = power.GetActiveScheme();
         var installed = IsInstalled();
         var previous = ctx.Backup.GetOriginal(Id, PreviousKey)?.Text is { } p && Guid.TryParse(p, out var g) ? g : (Guid?)null;
-        var states = PowerSettings.All
+        var states = _p.Settings
             .Select(d => installed
                 ? new PowerSettingState(d, power.ReadAc(U, d.SubGroup, d.Setting), power.ReadDc(U, d.SubGroup, d.Setting))
                 : new PowerSettingState(d, null, null))
@@ -84,14 +93,14 @@ public sealed class UnparkPowerPlan(SettingContext ctx, IPowerApi power, IComman
         if (!installed)
         {
             var source = Duplicate();
-            Powercfg($"/changename {U} \"{PowerSettings.UnparkName}\" \"{PowerSettings.UnparkDescription}\"");
+            Powercfg($"/changename {U} \"{_p.PlanName}\" \"{_p.PlanDescription}\"");
             ctx.Log.Info($"[{Name}] plan créé à partir de « {power.GetSchemeName(source) ?? source.ToString()} »");
         }
 
         // 3. Réglages.
-        var laptop = power.HasBattery();
-        if (laptop) ctx.Log.Info($"[{Name}] portable détecté : réglages agressifs sur secteur seulement, valeurs du plan Équilibré sur batterie");
-        foreach (var def in PowerSettings.All)
+        var laptop = _p.BalancedOnBattery || power.HasBattery();
+        if (laptop) ctx.Log.Info($"[{Name}] réglages sur secteur seulement, valeurs du plan Équilibré sur batterie");
+        foreach (var def in _p.Settings)
         {
             if (power.ReadAc(U, def.SubGroup, def.Setting) is null)
             {
@@ -106,6 +115,13 @@ public sealed class UnparkPowerPlan(SettingContext ctx, IPowerApi power, IComman
                 Powercfg($"-attributes {def.SubArg} {def.SettingArg} -ATTRIB_HIDE");
             }
 
+            // Valeur choisie volontairement par ailleurs (ex. 99 % du Mode frais) : jamais écrasée, ni sur secteur ni sur batterie.
+            if (power.ReadAc(U, def.SubGroup, def.Setting) is { } currentAc && currentAc != def.Value && def.Accepts(currentAc))
+            {
+                ctx.Log.Info($"[{Name}] « {def.Label} » laissé à {def.Format(currentAc)} (Mode frais)");
+                continue;
+            }
+
             Powercfg($"/setacvalueindex {U} {def.SubArg} {def.SettingArg} {def.Value}");
             var dc = laptop ? power.ReadDc(PowerSettings.Balanced, def.SubGroup, def.Setting) : def.Value;
             if (dc is { } dcValue) Powercfg($"/setdcvalueindex {U} {def.SubArg} {def.SettingArg} {dcValue}");
@@ -113,7 +129,7 @@ public sealed class UnparkPowerPlan(SettingContext ctx, IPowerApi power, IComman
 
         // 4. Activation (nécessaire aussi pour que les nouvelles valeurs du plan actif soient prises en compte).
         Powercfg($"/setactive {U}");
-        if (power.GetActiveScheme() != U) throw new InvalidOperationException("Windows n'a pas activé le plan Unpark Performance.");
+        if (power.GetActiveScheme() != U) throw new InvalidOperationException($"Windows n'a pas activé le plan {_p.PlanName}.");
     }
 
     /// <summary>« Revenir à mon ancien plan » : réactive le plan d'avant, en gardant le plan Unpark installé.</summary>
@@ -138,7 +154,7 @@ public sealed class UnparkPowerPlan(SettingContext ctx, IPowerApi power, IComman
             ctx.Log.Info($"[{Name}] plan Unpark supprimé");
         }
 
-        foreach (var def in PowerSettings.All)
+        foreach (var def in _p.Settings)
         {
             if (ctx.Backup.GetOriginal(Id, AttrPrefix + $"{def.SubGroup}/{def.Setting}")?.Text == "caché")
                 Powercfg($"-attributes {def.SubArg} {def.SettingArg} +ATTRIB_HIDE");
@@ -160,14 +176,12 @@ public sealed class UnparkPowerPlan(SettingContext ctx, IPowerApi power, IComman
     }
 
     /// <summary>
-    /// Copie Performances élevées (base du plan Bitsum : les réglages cachés que l'on ne touche pas ont ainsi les mêmes valeurs),
-    /// sinon Performances optimales, sinon Équilibré (PC en veille moderne, où les deux premiers peuvent manquer).
+    /// Copie le premier plan possible du profil. Performance : Performances élevées (base du plan Bitsum), sinon Performances
+    /// optimales, sinon Équilibré (PC en veille moderne, où les deux premiers peuvent manquer). Portable : Équilibré.
     /// </summary>
-    internal static readonly Guid[] Sources = [PowerSettings.HighPerformance, PowerSettings.Ultimate, PowerSettings.Balanced];
-
     private Guid Duplicate()
     {
-        foreach (var source in Sources)
+        foreach (var source in _p.Sources)
         {
             var result = Run($"/duplicatescheme {source} {U}");
             if (result.Ok && IsInstalled()) return source;

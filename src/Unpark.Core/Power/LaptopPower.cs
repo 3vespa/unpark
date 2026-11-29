@@ -1,0 +1,254 @@
+using Unpark.Core.Backup;
+using Unpark.Core.Commands;
+using Unpark.Core.Registry;
+using Unpark.Core.Settings;
+
+namespace Unpark.Core.Power;
+
+/// <summary>Ce qu'Unpark propose sur la page Plan d'alimentation, selon le PC.</summary>
+public enum PowerChoice
+{
+    /// <summary>PC fixe : plan Unpark Performance (rien ne change par rapport aux versions précédentes).</summary>
+    Performance,
+    /// <summary>Portable : plan Unpark Portable.</summary>
+    PortablePlan,
+    /// <summary>Portable en veille moderne : aucun plan forcé, mode d'alimentation de Windows « Meilleures performances » sur secteur.</summary>
+    PowerMode,
+}
+
+/// <summary>Forme du PC, lue une fois (WMI, batterie, veille moderne, logiciels du constructeur).</summary>
+public sealed record DeviceForm(bool IsLaptop, bool ModernStandby, IReadOnlyList<string> OemSoftware)
+{
+    public static DeviceForm Desktop { get; } = new(false, false, []);
+
+    public PowerChoice Choice => !IsLaptop ? PowerChoice.Performance : ModernStandby ? PowerChoice.PowerMode : PowerChoice.PortablePlan;
+}
+
+public static class DeviceDetection
+{
+    /// <summary>
+    /// Types de boîtier SMBIOS (Win32_SystemEnclosure.ChassisTypes) d'un portable : 8 portable, 9 laptop, 10 notebook,
+    /// 11 appareil de poche, 12 station d'accueil, 14 sous-notebook, 18 extension, 21 périphérique, 30 tablette,
+    /// 31 convertible, 32 détachable.
+    /// </summary>
+    private static readonly HashSet<int> PortableChassis = [8, 9, 10, 11, 12, 14, 18, 21, 30, 31, 32];
+
+    /// <summary>
+    /// Types d'un PC fixe : 3 bureau, 4 bureau extra-plat, 5 boîte à pizza, 6 mini-tour, 7 tour, 13 tout-en-un,
+    /// 15 compact, 16 boîtier « lunch box », 17 châssis principal, 23 serveur en rack, 24 boîtier d'extension,
+    /// 34 système embarqué, 35 mini-PC, 36 clé PC.
+    /// </summary>
+    private static readonly HashSet<int> DesktopChassis = [3, 4, 5, 6, 7, 13, 15, 16, 17, 23, 24, 34, 35, 36];
+
+    /// <summary>
+    /// Portable si le boîtier le dit. Boîtier de PC fixe : jamais portable, même avec une batterie (onduleur USB).
+    /// Boîtier inconnu (1 « autre », 2 « inconnu », absent) : on se fie à la présence d'une batterie.
+    /// </summary>
+    public static bool IsLaptop(IReadOnlyList<int> chassisTypes, bool hasBattery)
+    {
+        if (chassisTypes.Any(PortableChassis.Contains)) return true;
+        if (chassisTypes.Any(DesktopChassis.Contains)) return false;
+        return hasBattery;
+    }
+
+    /// <summary>Lit la forme du PC. Une lecture qui échoue compte comme « non » (PC fixe : rien ne change).</summary>
+    public static DeviceForm Read(IPowerApi power, IRegistry registry, IEnumerable<string> packageNames)
+    {
+        bool Safe(Func<bool> read) { try { return read(); } catch { return false; } }
+        IReadOnlyList<int> chassis;
+        try { chassis = power.GetChassisTypes(); } catch { chassis = []; }
+        var laptop = IsLaptop(chassis, Safe(power.HasBattery));
+        if (!laptop) return DeviceForm.Desktop;
+        return new DeviceForm(true, Safe(power.IsModernStandby), OemPowerSoftware.Detect(registry, packageNames));
+    }
+}
+
+/// <summary>
+/// Logiciels du constructeur qui gèrent souvent les ventilateurs et les profils de puissance des portables.
+/// Unpark ne lutte jamais contre eux : s'ils sont détectés, la page conseille de régler le profil dans ce logiciel.
+/// Détection en lecture seule : service Windows (registre) ou appli du Store installée.
+/// Noms relevés à la main : à confirmer sur de vrais portables.
+/// </summary>
+public static class OemPowerSoftware
+{
+    private sealed record Known(string Name, string[] Services, string[] PackagePrefixes);
+
+    private static readonly Known[] All =
+    [
+        new("Armoury Crate (ASUS)", ["ArmouryCrateService", "ArmouryCrateControlInterface"], ["B9ECED6F.ArmouryCrate"]),
+        new("Lenovo Vantage", ["LenovoVantageService", "ImControllerService"], ["E046963F.LenovoCompanion", "E046963F.LenovoLegionToolkit"]),
+        new("MSI Center", ["MSI_Center_Service", "MSI_Central_Service"], ["9426MICRO-STARINTERNATION.MSICenter"]),
+        new("Omen Gaming Hub (HP)", ["HPOmenCap", "OmenCommandCenterBackground"], ["AD2F1837.OMENCommandCenter"]),
+        new("Alienware Command Center (Dell)", ["AWCCService"], ["DellInc.AlienwareCommandCenter"]),
+        new("PredatorSense / NitroSense (Acer)", ["PSSvc", "NitroSenseService"], ["AcerIncorporated.PredatorSense", "AcerIncorporated.NitroSense"]),
+        new("Gigabyte Control Center", ["GigabyteControlCenterService"], ["GIGABYTETECHNOLOGYCO.LTD.GIGABYTEControlCenter"]),
+    ];
+
+    public static IReadOnlyList<string> Detect(IRegistry registry, IEnumerable<string> packageNames)
+    {
+        var packages = packageNames.ToList();
+        bool ServiceExists(string name) =>
+            registry.Get(new RegPath(RegHive.LocalMachine, $@"SYSTEM\CurrentControlSet\Services\{name}", "ImagePath")) is not null ||
+            registry.Get(new RegPath(RegHive.LocalMachine, $@"SYSTEM\CurrentControlSet\Services\{name}", "Start")) is not null;
+        return All
+            .Where(k => k.Services.Any(ServiceExists) ||
+                        k.PackagePrefixes.Any(p => packages.Any(n => n.StartsWith(p, StringComparison.OrdinalIgnoreCase))))
+            .Select(k => k.Name)
+            .ToList();
+    }
+}
+
+/// <summary>
+/// Portable en veille moderne : Windows n'accepte souvent que le plan Équilibré. Unpark ne force aucun plan et règle
+/// plutôt le mode d'alimentation de Windows (Paramètres → Système → Alimentation) sur « Meilleures performances »
+/// quand le PC est sur secteur. La valeur d'origine est sauvegardée ; « Tout annuler » la remet.
+/// </summary>
+public sealed class PowerModeSetting(SettingContext ctx, IPowerApi power) : ISetting
+{
+    public const string SettingId = "power.mode";
+    /// <summary>Mode « Meilleures performances » (GUID de Windows).</summary>
+    public static readonly Guid BestPerformance = new("ded574b5-45a0-4f42-8737-46345c09c238");
+    /// <summary>Mode d'alimentation choisi pour le secteur (valeur texte : GUID ; absente = mode recommandé par défaut).</summary>
+    public static readonly RegPath AcOverlayPath = new(RegHive.LocalMachine,
+        @"SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes", "ActiveOverlayAcPowerScheme");
+
+    public string Id => SettingId;
+    public string Name => "Mode d'alimentation « Meilleures performances » sur secteur";
+    public string Description =>
+        "Ton portable est en veille moderne : Windows n'y accepte souvent que le plan Équilibré, donc Unpark ne force aucun plan. " +
+        "Il règle le mode d'alimentation de Windows sur « Meilleures performances » quand le PC est branché. Sur batterie, rien ne change.";
+    public bool RequiresRestart => false;
+
+    public bool IsApplied() => Guid.TryParse(ctx.Registry.Get(AcOverlayPath)?.Text, out var g) && g == BestPerformance;
+
+    public void Apply()
+    {
+        var current = ctx.Registry.Get(AcOverlayPath);
+        ctx.Backup.RecordOriginal(Id, Name, AcOverlayPath.BackupKey, BackupValue.Of(current));
+        var value = RegValue.String(BestPerformance.ToString());
+        ctx.Registry.Set(AcOverlayPath, value);
+        ctx.Log.Info($"[{Name}] {AcOverlayPath} : {current?.ToString() ?? "(absente)"} → {value}");
+        ApplyNowIfOnAc(BestPerformance);
+    }
+
+    public void Revert()
+    {
+        var original = ctx.Backup.GetOriginal(Id, AcOverlayPath.BackupKey);
+        RegistrySetting.RevertFromBackup(ctx, Id, Name);
+        if (original is null) return;
+        // Absente à l'origine = mode recommandé (GUID nul pour Windows).
+        ApplyNowIfOnAc(Guid.TryParse(original.Registry?.Text, out var g) ? g : Guid.Empty);
+    }
+
+    /// <summary>Le registre suffit pour la prochaine fois ; si le PC est branché, Windows applique aussi le mode tout de suite.</summary>
+    private void ApplyNowIfOnAc(Guid overlay)
+    {
+        try
+        {
+            if (!power.IsOnAcPower()) return;
+            power.ApplyOverlay(overlay);
+            ctx.Log.Info($"[{Name}] mode {overlay} appliqué tout de suite (PC sur secteur)");
+        }
+        catch (Exception e)
+        {
+            ctx.Log.Warn($"[{Name}] mode non appliqué tout de suite ({e.Message}) : il le sera au prochain branchement");
+        }
+    }
+}
+
+/// <summary>
+/// Mode frais (portables) : plafonne l'état maximal du processeur à 99 % sur secteur ET sur batterie, ce qui coupe le
+/// turbo sur la plupart des processeurs. Le PC chauffe nettement moins et fait moins de bruit, contre une perte de
+/// performances. S'applique au plan actif ; les valeurs d'origine de chaque plan modifié sont sauvegardées.
+/// </summary>
+public sealed class CoolModeSetting(SettingContext ctx, IPowerApi power, ICommandRunner commands) : ISetting
+{
+    public const string SettingId = "power.cool";
+    public const uint Cap = 99;
+    private const string Prefix = "text:power.cool:";
+
+    public string Id => SettingId;
+    public string Name => "Mode frais";
+    public string Description => "Moins de chaleur et de bruit, mais moins de performances en jeu. Utile pour la bureautique ou si ton portable surchauffe.";
+    public bool RequiresRestart => false;
+
+    private static readonly Guid Sub = PowerSettings.ProcessorSubGroup;
+    private static readonly Guid[] Targets = [PowerSettings.ProcThrottleMax, PowerSettings.ProcThrottleMaxEfficient];
+
+    public bool IsApplied()
+    {
+        var scheme = power.GetActiveScheme();
+        return power.ReadAc(scheme, Sub, PowerSettings.ProcThrottleMax) == Cap && power.ReadDc(scheme, Sub, PowerSettings.ProcThrottleMax) == Cap;
+    }
+
+    public void Apply()
+    {
+        var scheme = power.GetActiveScheme();
+        foreach (var setting in Targets)
+        {
+            if (power.ReadAc(scheme, Sub, setting) is not { } ac || power.ReadDc(scheme, Sub, setting) is not { } dc) continue; // cœurs efficaces absents
+            ctx.Backup.RecordOriginal(Id, Name, Key(scheme, setting), BackupValue.OfText($"{ac}/{dc}"));
+            Powercfg($"/setacvalueindex {scheme} {Sub} {setting} {Cap}");
+            Powercfg($"/setdcvalueindex {scheme} {Sub} {setting} {Cap}");
+        }
+        Powercfg($"/setactive {scheme}"); // prise en compte immédiate des nouvelles valeurs du plan actif
+        ctx.Log.Info($"[{Name}] état maximal du processeur plafonné à {Cap} % (secteur et batterie) sur « {power.GetSchemeName(scheme) ?? scheme.ToString()} »");
+    }
+
+    public void Revert()
+    {
+        var entry = ctx.Backup.Get(Id);
+        if (entry is null)
+        {
+            ctx.Log.Info($"[{Name}] rien à annuler (aucune sauvegarde)");
+            return;
+        }
+        var schemes = power.ListSchemes();
+        var restored = new HashSet<Guid>();
+        foreach (var (key, original) in entry.Originals)
+        {
+            if (!TryParseKey(key, out var scheme, out var setting) || original.Text?.Split('/') is not [var ac, var dc]) continue;
+            if (!schemes.Contains(scheme))
+            {
+                ctx.Log.Info($"[{Name}] plan {scheme} supprimé entre-temps : rien à remettre");
+                continue;
+            }
+            Powercfg($"/setacvalueindex {scheme} {Sub} {setting} {ac}");
+            Powercfg($"/setdcvalueindex {scheme} {Sub} {setting} {dc}");
+            restored.Add(scheme);
+            ctx.Log.Info($"[{Name}] « {power.GetSchemeName(scheme) ?? scheme.ToString()} » : état maximal remis à {ac} % / {dc} %");
+        }
+
+        // Plan Unpark créé pendant que le Mode frais était actif (copie d'Équilibré plafonné) : il a hérité du plafond.
+        // On le lève aussi : 100 % sur secteur, valeur d'Équilibré (qui vient d'être remise) sur batterie.
+        foreach (var unpark in new[] { PowerSettings.UnparkPortable, PowerSettings.Unpark }.Where(g => schemes.Contains(g) && !restored.Contains(g)))
+        {
+            foreach (var setting in Targets)
+            {
+                if (power.ReadAc(unpark, Sub, setting) != Cap) continue;
+                var dc = power.ReadDc(PowerSettings.Balanced, Sub, setting) ?? 100;
+                Powercfg($"/setacvalueindex {unpark} {Sub} {setting} 100");
+                Powercfg($"/setdcvalueindex {unpark} {Sub} {setting} {dc}");
+                ctx.Log.Info($"[{Name}] « {power.GetSchemeName(unpark) ?? unpark.ToString()} » : plafond hérité levé (100 % / {dc} %)");
+            }
+        }
+        Powercfg($"/setactive {power.GetActiveScheme()}");
+        ctx.Backup.RemoveEntry(Id);
+    }
+
+    private static string Key(Guid scheme, Guid setting) => $"{Prefix}{scheme}:{setting}";
+
+    private static bool TryParseKey(string key, out Guid scheme, out Guid setting)
+    {
+        scheme = setting = Guid.Empty;
+        return key.StartsWith(Prefix, StringComparison.Ordinal) && key[Prefix.Length..].Split(':') is [var s, var t]
+               && Guid.TryParse(s, out scheme) && Guid.TryParse(t, out setting);
+    }
+
+    private void Powercfg(string args)
+    {
+        var result = commands.Run("powercfg.exe", args);
+        ctx.Log.Info($"[{Name}] powercfg {args} → {(result.Ok ? "OK" : $"code {result.ExitCode} {result.Text}")}");
+        if (!result.Ok) throw new InvalidOperationException($"powercfg {args} a échoué : {result.Text}");
+    }
+}

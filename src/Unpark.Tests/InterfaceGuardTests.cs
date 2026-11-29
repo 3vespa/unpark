@@ -32,8 +32,8 @@ public class InterfaceGuardTests
     {
         string[] approved =
         [
-            "Rapport copié", "Résumé copié", "Unpark Performance est installé et actif", "Plan « {name} » réactivé",
-            "Plan Unpark Performance supprimé", "{results.Count} réglage(s) appliqué(s).", "Tout est annulé",
+            "Rapport copié", "Résumé copié", "{plan.Profile.PlanName} est installé et actif", "Plan « {name} » réactivé",
+            "Plan {plan.Profile.PlanName} supprimé", "{results.Count} réglage(s) appliqué(s).", "Tout est annulé",
             "{results.Count} appli(s) retirée(s).", "Espace gagné", "ResultText", "result.Message",
         ];
         var calls = Files("*.cs")
