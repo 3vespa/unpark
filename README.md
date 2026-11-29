@@ -201,7 +201,12 @@ Trois niveaux, du plus simple au plus radical :
 ```
 
 - La version se change dans `src/Directory.Build.props` (`<Version>`) ; elle s'affiche dans l'appli.
-- Il faut le **SDK .NET 8 officiel de Microsoft** dans `~/.dotnet` : celui d'Ubuntu (`apt install dotnet-sdk-8.0`) ne contient pas WPF.
+- Il faut le **SDK .NET 10 officiel de Microsoft** (LTS, maintenu jusqu'en novembre 2028) dans `~/.dotnet` : celui d'Ubuntu ne contient pas WPF. Le SDK est fixé par `global.json` (branche 10.0). Installation, **sans sudo** (script officiel, dans ton dossier personnel) :
+  ```bash
+  curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+  bash /tmp/dotnet-install.sh --channel 10.0 --install-dir ~/.dotnet --no-path
+  ```
+- `src/Unpark.Tests/Fixtures/v0.13.0/` : fichiers de `%AppData%\Unpark` écrits par la vraie v0.13.0 (.NET 8). Les tests vérifient que la version actuelle les relit sans perte (sauvegarde « Tout annuler » comprise). `Fixtures/signatures/` : vraies signatures de mise à jour, vérifiées par les tests.
 - Exe autonome (self-contained, single-file, win-x64, ~70 Mo), manifeste `requireAdministrator`.
 
 ```

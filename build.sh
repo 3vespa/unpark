@@ -14,8 +14,9 @@ if [ -x "$HOME/.dotnet/dotnet" ]; then
 fi
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 
-if ! dotnet --list-sdks | grep -q '^8\.'; then
-  echo "✗ SDK .NET 8 introuvable."; exit 1
+# SDK fixé par global.json (branche 10.0, LTS).
+if ! dotnet --list-sdks | grep -q '^10\.'; then
+  echo "✗ SDK .NET 10 introuvable. Installe-le dans ~/.dotnet (sans sudo) : voir README, « Pour le développeur »."; exit 1
 fi
 if [ ! -d "$(dirname "$(command -v dotnet)")/sdk/$(dotnet --version)/Sdks/Microsoft.NET.Sdk.WindowsDesktop" ]; then
   echo "✗ Ce SDK .NET ne contient pas WPF (SDK d'Ubuntu ?). Installe le SDK officiel dans ~/.dotnet."; exit 1

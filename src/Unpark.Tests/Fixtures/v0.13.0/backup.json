@@ -1,0 +1,159 @@
+{
+  "FormatVersion": 1,
+  "Entries": [
+    {
+      "SettingId": "gaming.gamemode",
+      "SettingName": "Mode Jeu",
+      "FirstAppliedUtc": "2026-11-29T18:00:00Z",
+      "Originals": {
+        "reg:HKCU\\Software\\Microsoft\\GameBar\\AutoGameModeEnabled": {
+          "Exists": false
+        }
+      }
+    },
+    {
+      "SettingId": "gaming.gamedvr",
+      "SettingName": "Enregistrement en arri\u00E8re-plan (Game Bar) d\u00E9sactiv\u00E9",
+      "FirstAppliedUtc": "2026-11-29T18:00:00Z",
+      "Originals": {
+        "reg:HKCU\\System\\GameConfigStore\\GameDVR_Enabled": {
+          "Exists": true,
+          "Registry": {
+            "Kind": "DWord",
+            "Number": 1
+          }
+        },
+        "reg:HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR\\AppCaptureEnabled": {
+          "Exists": false
+        }
+      }
+    },
+    {
+      "SettingId": "gaming.windowedgames",
+      "SettingName": "Optimisations pour les jeux en fen\u00EAtre",
+      "FirstAppliedUtc": "2026-11-29T18:00:00Z",
+      "Originals": {
+        "reg:HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences\\DirectXUserGlobalSettings": {
+          "Exists": false
+        }
+      }
+    },
+    {
+      "SettingId": "gaming.hags",
+      "SettingName": "Planification GPU \u00E0 acc\u00E9l\u00E9ration mat\u00E9rielle (HAGS)",
+      "FirstAppliedUtc": "2026-11-29T18:00:00Z",
+      "Originals": {
+        "reg:HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\HwSchMode": {
+          "Exists": false
+        }
+      }
+    },
+    {
+      "SettingId": "gaming.mouseaccel",
+      "SettingName": "Acc\u00E9l\u00E9ration de la souris d\u00E9sactiv\u00E9e",
+      "FirstAppliedUtc": "2026-11-29T18:00:00Z",
+      "Originals": {
+        "reg:HKCU\\Control Panel\\Mouse\\MouseThreshold1": {
+          "Exists": true,
+          "Registry": {
+            "Kind": "String",
+            "Number": 0,
+            "Text": "6"
+          }
+        },
+        "reg:HKCU\\Control Panel\\Mouse\\MouseThreshold2": {
+          "Exists": true,
+          "Registry": {
+            "Kind": "String",
+            "Number": 0,
+            "Text": "10"
+          }
+        },
+        "reg:HKCU\\Control Panel\\Mouse\\MouseSpeed": {
+          "Exists": true,
+          "Registry": {
+            "Kind": "String",
+            "Number": 0,
+            "Text": "1"
+          }
+        }
+      }
+    },
+    {
+      "SettingId": "gaming.memoryintegrity",
+      "SettingName": "Int\u00E9grit\u00E9 de la m\u00E9moire d\u00E9sactiv\u00E9e",
+      "FirstAppliedUtc": "2026-11-29T18:00:00Z",
+      "Originals": {
+        "reg:HKLM\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity\\Enabled": {
+          "Exists": true,
+          "Registry": {
+            "Kind": "DWord",
+            "Number": 1
+          }
+        }
+      }
+    },
+    {
+      "SettingId": "power.portable",
+      "SettingName": "Plan d\u0027alimentation Unpark Portable",
+      "FirstAppliedUtc": "2026-11-29T18:00:00Z",
+      "Originals": {
+        "text:power.previousScheme": {
+          "Exists": true,
+          "Text": "381b4222-f694-41f0-9685-ff5bb260df2e"
+        },
+        "text:power.unparkExisted": {
+          "Exists": true,
+          "Text": "non"
+        },
+        "text:power.hidden:54533251-82be-4824-96c1-47b60b740d00/0cc5b647-c1df-4637-891a-dec35c318583": {
+          "Exists": true,
+          "Text": "cach\u00E9"
+        },
+        "text:power.hidden:54533251-82be-4824-96c1-47b60b740d00/be337238-0d82-4146-a960-4f3749d470c7": {
+          "Exists": true,
+          "Text": "cach\u00E9"
+        }
+      }
+    },
+    {
+      "SettingId": "power.cool",
+      "SettingName": "Mode frais",
+      "FirstAppliedUtc": "2026-11-29T18:00:00Z",
+      "Originals": {
+        "text:power.cool:7c1e4f2a-3b5d-4e8f-9a6c-2d4b8e1f5a93:bc5038f7-23e0-4960-96da-33abaf5935ec": {
+          "Exists": true,
+          "Text": "100/5"
+        },
+        "text:power.cool:7c1e4f2a-3b5d-4e8f-9a6c-2d4b8e1f5a93:bc5038f7-23e0-4960-96da-33abaf5935ed": {
+          "Exists": true,
+          "Text": "5/5"
+        }
+      }
+    },
+    {
+      "SettingId": "power.mode",
+      "SettingName": "Mode d\u0027alimentation \u00AB Meilleures performances \u00BB sur secteur",
+      "FirstAppliedUtc": "2026-11-29T18:00:00Z",
+      "Originals": {
+        "reg:HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power\\User\\PowerSchemes\\ActiveOverlayAcPowerScheme": {
+          "Exists": false
+        }
+      }
+    },
+    {
+      "SettingId": "startup:RunUser:Steam",
+      "SettingName": "D\u00E9marrage : Steam",
+      "FirstAppliedUtc": "2026-11-29T18:00:00Z",
+      "Originals": {
+        "reg:HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run\\Steam": {
+          "Exists": false
+        }
+      }
+    }
+  ],
+  "PendingRestarts": {
+    "gaming.memoryintegrity": "2026-11-29T18:00:00Z"
+  },
+  "RestorePointOfferedUtc": "2026-11-29T18:00:00Z"
+}

@@ -1,22 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     Logique de l'appli (réglages, sauvegarde, journal, powercfg).
-    En net8.0 « simple » pour que les tests tournent aussi sous Linux : tout ce qui touche
+    En net10.0 « simple » pour que les tests tournent aussi sous Linux : tout ce qui touche
     Windows passe par de petites interfaces, remplacées par des fausses versions dans les tests.
   -->
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Unpark.Core</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <!-- WMI (points de restauration, infos système). Fonctionne seulement sous Windows. -->
-    <PackageReference Include="System.Management" Version="8.0.0" />
+    <PackageReference Include="System.Management" Version="10.0.15" />
     <!-- Arrêt/relance propre de Windows Update pendant le nettoyage. Fonctionne seulement sous Windows. -->
-    <PackageReference Include="System.ServiceProcess.ServiceController" Version="8.0.1" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.15" />
     <!-- Lecture de l'Observateur d'événements (diagnostic : WHEA, écrans bleus, Kernel-Power 41). -->
-    <PackageReference Include="System.Diagnostics.EventLog" Version="8.0.1" />
+    <PackageReference Include="System.Diagnostics.EventLog" Version="10.0.15" />
     <!-- Vérification des signatures Ed25519 des mises à jour (.NET 8 ne sait pas le faire seul). Code 100 % managé, licence MIT. -->
-    <PackageReference Include="BouncyCastle.Cryptography" Version="2.6.2" />
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Unpark.Tests" />

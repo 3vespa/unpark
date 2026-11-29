@@ -1,0 +1,16 @@
+[
+  {
+    "Name": "Microsoft.BingNews",
+    "FamilyName": "Microsoft.BingNews_8wekyb3d8bbwe",
+    "DisplayName": "Actualit\u00E9s",
+    "RemovedUtc": "2026-11-29T18:51:40.5070772Z",
+    "StoreUrl": "ms-windows-store://pdp/?PFN=Microsoft.BingNews_8wekyb3d8bbwe"
+  },
+  {
+    "Name": "Clipchamp.Clipchamp",
+    "FamilyName": "Clipchamp.Clipchamp_8wekyb3d8bbwe",
+    "DisplayName": "Clipchamp (montage vid\u00E9o)",
+    "RemovedUtc": "2026-11-29T18:51:40.5125639Z",
+    "StoreUrl": "ms-windows-store://pdp/?PFN=Clipchamp.Clipchamp_8wekyb3d8bbwe"
+  }
+]
