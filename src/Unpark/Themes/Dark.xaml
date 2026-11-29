@@ -32,6 +32,8 @@
     <!-- Bouton principal des confirmations risquées (Intégrité de la mémoire, suppression définitive…). -->
     <SolidColorBrush x:Key="DangerButtonBrush" Color="#FF4D4D" />
     <SolidColorBrush x:Key="DangerButtonTextBrush" Color="#1A0606" />
+    <!-- Fond de l'encadré d'un réglage déconseillé sur ce PC (ex. Riot Vanguard) : le rouge Danger à 15 %. -->
+    <SolidColorBrush x:Key="DangerSoftBrush" Color="#26F06A6A" />
 
     <!-- Fond du menu sur Mica (Windows 11 22H2+) : la teinte d'Unpark, légèrement transparente. -->
     <SolidColorBrush x:Key="SidebarMicaBrush" Color="#B3151821" />

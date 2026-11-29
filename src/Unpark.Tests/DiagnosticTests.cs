@@ -199,6 +199,36 @@ public class DiagnosticAnalyzerTests
     }
 
     [Fact]
+    public void Integrite_de_la_memoire_desactivee_avec_Riot_Vanguard_orange_et_bouton_Reactiver()
+    {
+        var w = new WindowsData("Unpark Performance", true, null, MemoryIntegrity: false, 3, 2, [], false, 0, RiotVanguard: true);
+        var check = DiagnosticAnalyzer.Windows(w, []).Single(c => c.Title == "Intégrité de la mémoire");
+        Assert.Equal(DiagStatus.Orange, check.Status);
+        Assert.Contains("Riot Vanguard", check.Value);
+        Assert.Contains("VAN: RESTRICTION", check.Explanation);
+        Assert.IsType<MemoryIntegrityReenableAction>(check.Action);
+        Assert.Equal(DiagFix.None, check.Fix); // jamais « Corriger dans Unpark » (qui mène au réglage qui la désactive)
+
+        // Le rapport à copier le signale aussi.
+        var data = new DiagnosticData(Now, "Windows 11", null, [], [], null, [], [], [], w, null);
+        var report = DiagnosticAnalyzer.Report(data, DiagnosticAnalyzer.Analyze(data));
+        Assert.Contains("Riot Vanguard", report);
+    }
+
+    [Theory]
+    [InlineData(true, true, DiagStatus.Green)]    // Vanguard + activée : tout va bien, pas de bouton pour la désactiver
+    [InlineData(true, false, DiagStatus.Info)]    // sans Vanguard : choix sécurité / FPS, comme avant
+    [InlineData(false, false, DiagStatus.Info)]
+    public void Integrite_de_la_memoire_sans_probleme_Vanguard(bool enabled, bool vanguard, DiagStatus expected)
+    {
+        var check = DiagnosticAnalyzer.MemoryIntegrity(enabled, vanguard);
+        Assert.Equal(expected, check.Status);
+        Assert.Null(check.Action);
+        if (vanguard) Assert.Equal(DiagFix.None, check.Fix);
+        if (enabled && !vanguard) Assert.Equal(DiagFix.Gaming, check.Fix);
+    }
+
+    [Fact]
     public void Windows_plan_HAGS_selon_la_carte_et_processeur_au_repos()
     {
         var w = new WindowsData("Utilisation normale", false, false, true, 14, 31, [new("Updater.exe", 22), new("Discord", 4)], false, 0);

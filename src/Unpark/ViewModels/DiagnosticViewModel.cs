@@ -35,12 +35,13 @@ public sealed partial class DiagCheckViewModel : ObservableObject
     private DiagAction? _action;
 
     /// <summary>Bouton sur la ligne : correction directe (fréquence, pilote) ou page qui corrige.</summary>
-    public bool HasFix => Action is RefreshRateAction or DriverPageAction || (Action is null && _check.Fix != DiagFix.None);
-    public bool IsAccentFix => Action is RefreshRateAction;
+    public bool HasFix => Action is RefreshRateAction or DriverPageAction or MemoryIntegrityReenableAction || (Action is null && _check.Fix != DiagFix.None);
+    public bool IsAccentFix => Action is RefreshRateAction or MemoryIntegrityReenableAction;
     public string FixText => Action switch
     {
         RefreshRateAction r => $"Passer à {r.TargetHz} Hz",
         DriverPageAction => "Mettre à jour",
+        MemoryIntegrityReenableAction => "Réactiver",
         _ => _check.Fix switch
         {
             DiagFix.DisplaySettings or DiagFix.GraphicsSettings or DiagFix.WindowsUpdate => "Ouvrir les paramètres",
@@ -68,6 +69,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
         {
             case RefreshRateAction r: ChangeRefreshRate(r); return;
             case DriverPageAction d: OpenWebPage(d.Url); return;
+            case MemoryIntegrityReenableAction: _ = ReenableMemoryIntegrityAsync(); return;
         }
         var s = AppServices.Current;
         switch (_check.Fix)
@@ -122,6 +124,38 @@ public sealed partial class DiagCheckViewModel : ObservableObject
             Dialogs.Error($"Le retour à {trial.PreviousHz} Hz a échoué : {e.Message}\n\nChange-la à la main : Paramètres → Affichage → Affichage avancé. « Tout annuler » sait aussi la remettre.");
         }
         s.NotifyChanged();
+    }
+
+    /// <summary>
+    /// Réactive l'Intégrité de la mémoire. Désactivée par Unpark : on annule son réglage (valeur d'origine remise,
+    /// avec le récapitulatif habituel). Désactivée ailleurs : Unpark n'a rien à annuler et n'écrit pas à l'aveugle,
+    /// il ouvre Sécurité Windows → Sécurité de l'appareil → Isolation du noyau.
+    /// </summary>
+    private async Task ReenableMemoryIntegrityAsync()
+    {
+        var s = AppServices.Current;
+        var setting = s.Gaming.Single(x => x.Id == Unpark.Core.Gaming.GamingSettings.MemoryIntegrityId);
+        if (s.Backup.Get(setting.Id) is null)
+        {
+            Dialogs.Info("L'Intégrité de la mémoire n'a pas été désactivée par Unpark : Sécurité Windows va s'ouvrir.\n\n" +
+                         "Active « Intégrité de la mémoire » dans Isolation du noyau, puis redémarre le PC.");
+            try { Open("windowsdefender://coreisolation"); }
+            catch (Exception e)
+            {
+                s.Log.Error("Ouverture de Sécurité Windows impossible", e);
+                Dialogs.Error("Sécurité Windows ne s'est pas ouverte. Ouvre-la à la main : Démarrer → Sécurité Windows → " +
+                              "Sécurité de l'appareil → Détails de l'isolation du noyau.");
+            }
+            return;
+        }
+
+        await SafetyFlow.RevertAsync(setting);
+        if (await Task.Run(setting.IsApplied)) return; // échec : le récapitulatif l'a déjà expliqué
+        Status = DiagStatus.Info;
+        Value = "Réactivée (après redémarrage)";
+        Explanation = "Réactivée par Unpark. Redémarre le PC pour qu'elle prenne effet, puis relance le jeu.";
+        Action = null;
+        _changed();
     }
 
     private static void Open(string uri) => Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });

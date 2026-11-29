@@ -35,7 +35,8 @@ public sealed record WindowsData(
     double? IdleCpuPercent,
     IReadOnlyList<ProcessUsage> TopProcesses,
     bool IsLaptop,
-    int AppsOnHighPerformanceGpu);
+    int AppsOnHighPerformanceGpu,
+    bool RiotVanguard = false);
 
 public sealed record NetworkData(string Target, int Sent, int Received, double? AverageMs, double? JitterMs, double? GatewayAverageMs, bool IsWifi);
 
@@ -77,5 +78,11 @@ public sealed record BiosGuideAction(BiosGuide Guide) : DiagAction;
 
 /// <summary>Bouton « Mettre à jour » : ouvre la page officielle des pilotes du fabricant. Unpark ne télécharge et n'installe rien.</summary>
 public sealed record DriverPageAction(string Vendor, string Url) : DiagAction;
+
+/// <summary>
+/// Bouton « Réactiver » de l'Intégrité de la mémoire (Riot Vanguard installé) : annule le réglage d'Unpark s'il l'a
+/// désactivée, sinon ouvre Sécurité Windows → Isolation du noyau (Unpark n'écrit rien qu'il ne sait pas annuler).
+/// </summary>
+public sealed record MemoryIntegrityReenableAction : DiagAction;
 
 public sealed record DiagSection(string Title, IReadOnlyList<DiagCheck> Checks);

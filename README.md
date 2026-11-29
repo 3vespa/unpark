@@ -40,7 +40,7 @@ Unpark ne garde que des réglages à l'effet reconnu, et dit honnêtement ce que
 | **Optimisations pour les jeux en fenêtre** (Windows 11) | Latence plus basse en fenêtre sans bordure, Auto HDR et VRR en fenêtré. | ✅ |
 | **HAGS** | Nécessaire pour DLSS Frame Generation (RTX 40/50, recommandé seulement là). Ailleurs, effet quasi nul et peut réserver de la mémoire vidéo sur les cartes de 6-8 Go. Redémarrage requis. | ✅ |
 | **Accélération de la souris désactivée** | Aucun gain de FPS : rend la visée constante. | ✅ |
-| **Intégrité de la mémoire désactivée** | 0 à ~10 % selon le processeur et le jeu, **mais moins de sécurité**. Jamais dans le profil 1 clic, avertissement avant. Redémarrage requis. | ✅ |
+| **Intégrité de la mémoire désactivée** | 0 à ~10 % selon le processeur et le jeu, **mais moins de sécurité**. Jamais dans le profil 1 clic, avertissement avant. Redémarrage requis. **Riot Vanguard installé** : avertissement rouge (voir ci-dessous). | ✅ |
 | **Démarrage** | Windows démarre plus vite ; en jeu, utile seulement si ces programmes consomment en fond. | ✅ réactiver remet l'état d'origine |
 | **Nettoyage** | Espace disque uniquement, aucun effet sur les FPS (corbeille décochée par défaut). | ❌ fichiers supprimés pour de bon |
 | **Optimisation des lecteurs** (page Nettoyage) | Entretien du disque : temps de chargement et longévité, aucun effet direct sur les FPS. TRIM pour un SSD, défragmentation pour un disque dur, jamais de défragmentation sur un SSD. | — entretien normal de Windows ; l'activation de l'optimisation planifiée, elle, est annulable ✅ |
@@ -86,6 +86,15 @@ Sur la ligne du problème, sans changer de page :
 - **Fréquence de l'écran** : si un écran tourne en dessous de sa fréquence maximale (à sa résolution actuelle), un bouton **« Passer à X Hz »**. Comme dans Windows, une fenêtre **« Garder cette fréquence ? »** s'affiche avec un compte à rebours de **15 secondes** : sans réponse (par exemple si l'écran devient noir), l'ancienne fréquence revient toute seule. Entrée ou Échap reviennent aussi en arrière : il faut cliquer sur **Garder**. Chaque écran a son bouton. **Tout annuler** remet la fréquence d'avant Unpark.
 - **XMP / EXPO désactivé** : impossible à changer depuis Windows. Le bouton **« Comment l'activer ? »** déplie un mini-guide selon ta carte mère (ASUS, MSI, Gigabyte, ASRock…) : touche pour entrer dans le BIOS, où trouver le réglage et son nom (XMP, EXPO, D.O.C.P., A-XMP). En cas d'instabilité, désactive-le. Sur un PC de marque (Dell, HP, Lenovo…) ou un portable, le guide indique que le réglage n'est souvent pas disponible.
 - **Pilote graphique ancien** : **« Mettre à jour »** ouvre la page officielle de NVIDIA, AMD ou Intel selon ta carte. Unpark ne télécharge et n'installe jamais de pilote.
+- **Intégrité de la mémoire désactivée alors que Riot Vanguard est installé** : ligne en **orange** avec un bouton **« Réactiver »**. Si c'est Unpark qui l'avait désactivée, le bouton annule ce réglage (valeur d'origine remise, redémarrage nécessaire). Sinon, Unpark n'y touche pas lui-même : il ouvre **Sécurité Windows → Isolation du noyau**, où tu la réactives. Le rapport copié le signale aussi. Si elle est activée, la ligne est verte et Unpark ne propose pas de la désactiver.
+
+### Riot Vanguard (Valorant, League of Legends)
+
+Unpark détecte Riot Vanguard (services Windows `vgc` ou `vgk`, lecture seule). S'il est installé, le réglage **« Intégrité de la mémoire désactivée »** affiche, sur sa ligne et en tête de la fenêtre de confirmation :
+
+> Riot Vanguard (Valorant, League of Legends) peut exiger l'Intégrité de la mémoire. La désactiver peut bloquer le lancement du jeu (erreur VAN: RESTRICTION). Déconseillé si tu joues aux jeux Riot.
+
+Le bouton **Appliquer** reste disponible mais passe en **rouge**. Si un jeu Riot refuse de se lancer : bouton **Annuler** du réglage (ou **« Réactiver »** dans le Diagnostic), puis redémarre.
 
 > Le mode dynamique a été retiré en v0.9.1. Si tu l'avais activé avec une ancienne version, **Tout annuler** supprime encore sa tâche de démarrage.
 

@@ -28,6 +28,26 @@ public static class DiagnosticAnalyzer
         return sections.Where(s => s.Checks.Count > 0).ToList();
     }
 
+    /// <summary>
+    /// Intégrité de la mémoire. Riot Vanguard installé : désactivée = orange avec bouton « Réactiver » (le jeu peut refuser
+    /// de se lancer) ; activée = on ne propose pas de la désactiver.
+    /// </summary>
+    public static DiagCheck MemoryIntegrity(bool enabled, bool riotVanguard)
+    {
+        const string title = "Intégrité de la mémoire";
+        if (riotVanguard && !enabled)
+            return new(title, DiagStatus.Orange, "Désactivée (Riot Vanguard installé)",
+                $"{Unpark.Core.Gaming.RiotVanguard.Warning} Réactive-la si tu joues à Valorant ou League of Legends (redémarrage nécessaire).")
+            { Action = new MemoryIntegrityReenableAction() };
+        if (riotVanguard)
+            return new(title, DiagStatus.Green, "Activée",
+                "Protection de sécurité active. Riot Vanguard (Valorant, League of Legends) est installé et peut l'exiger : garde-la activée si tu joues aux jeux Riot.");
+        return enabled
+            ? new(title, DiagStatus.Info, "Activée",
+                "Protection de sécurité active. Elle peut coûter quelques % de performances dans certains jeux ; à toi de choisir entre sécurité et FPS.", DiagFix.Gaming)
+            : new(title, DiagStatus.Info, "Désactivée", "Désactivée : un peu plus de performances, mais moins de protection contre les logiciels malveillants.");
+    }
+
     // ---------- RAM ----------
 
     public static IReadOnlyList<DiagCheck> Ram(RamData? ram, BoardData? board = null, bool isLaptop = false)
@@ -284,11 +304,7 @@ public static class DiagnosticAnalyzer
             : new("Planification GPU (HAGS)", DiagStatus.Info, hagsValue,
                 rtx is not null ? "Active : DLSS Frame Generation disponible." : "Effet quasi nul en FPS, utile seulement pour la génération d'images ; peut réserver de la mémoire vidéo sur les cartes de 6-8 Go."));
 
-        if (w.MemoryIntegrity is { } hvci)
-            checks.Add(new("Intégrité de la mémoire", DiagStatus.Info, hvci ? "Activée" : "Désactivée",
-                hvci ? "Protection de sécurité active. Elle peut coûter quelques % de performances dans certains jeux ; à toi de choisir entre sécurité et FPS."
-                     : "Désactivée : un peu plus de performances, mais moins de protection contre les logiciels malveillants.",
-                hvci ? DiagFix.Gaming : DiagFix.None));
+        if (w.MemoryIntegrity is { } hvci) checks.Add(MemoryIntegrity(hvci, w.RiotVanguard));
 
         checks.Add(w.StartupEnabled > 20
             ? new("Programmes au démarrage", DiagStatus.Red, $"{w.StartupEnabled} activés", "Beaucoup de programmes se lancent avec Windows et tournent en fond : désactive ceux dont tu n'as pas besoin.", DiagFix.Startup)

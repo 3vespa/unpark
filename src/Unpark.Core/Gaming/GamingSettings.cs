@@ -66,6 +66,16 @@ public interface IWarnedSetting
 }
 
 /// <summary>
+/// Réglage qui peut être déconseillé sur CE PC (ex. jeu installé qui en dépend) : avertissement rouge sur la ligne,
+/// bouton « Appliquer » en rouge, mais toujours disponible.
+/// </summary>
+public interface IRiskWarningSetting
+{
+    /// <summary>null si rien à signaler sur ce PC, sinon l'avertissement (lu dans le registre : appeler hors du fil de l'interface).</summary>
+    string? RiskWarning();
+}
+
+/// <summary>
 /// « Optimisations pour les jeux en fenêtre » (Windows 11 22H2+, Paramètres → Affichage → Graphiques) :
 /// les jeux DirectX 10/11 en fenêtre sans bordure passent au « flip model » (latence plus basse, Auto HDR et VRR en fenêtré).
 /// La valeur DirectXUserGlobalSettings contient d'autres réglages (Auto HDR, VRR…) : on ne change que SwapEffectUpgradeEnable.
@@ -119,6 +129,7 @@ public sealed class WindowedGamesSetting(SettingContext ctx, int windowsBuild) :
 /// Désactive l'Intégrité de la mémoire (HVCI, isolation du noyau). Microsoft documente son coût en jeu,
 /// mais c'est une vraie protection : décochée partout, avertissement obligatoire, redémarrage requis.
 /// Refusé si le réglage est verrouillé (UEFI) ou imposé par une stratégie de groupe.
+/// Riot Vanguard installé : avertissement en plus (ligne et confirmation), le réglage reste applicable.
 /// </summary>
 public sealed class MemoryIntegritySetting(SettingContext ctx) : RegistrySetting(
     ctx,
@@ -127,7 +138,7 @@ public sealed class MemoryIntegritySetting(SettingContext ctx) : RegistrySetting
     "Peut faire gagner de 0 à environ 10 % selon le processeur et le jeu (moins sur les processeurs récents). " +
     "Réduit la protection de Windows contre les pilotes malveillants.",
     requiresRestart: true,
-    [new(EnabledPath, RegValue.DWord(0))]), IConditionalSetting, IWarnedSetting
+    [new(EnabledPath, RegValue.DWord(0))]), IConditionalSetting, IWarnedSetting, IRiskWarningSetting
 {
     private const string Scenario = @"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity";
     public static readonly RegPath EnabledPath = new(RegHive.LocalMachine, Scenario, "Enabled");
@@ -136,7 +147,12 @@ public sealed class MemoryIntegritySetting(SettingContext ctx) : RegistrySetting
 
     private readonly SettingContext _ctx = ctx;
 
-    public string Warning =>
+    /// <summary>Avertissement de la confirmation ; celui de Riot Vanguard passe en premier s'il est installé.</summary>
+    public string Warning => (RiskWarning() is { } risk ? $"⚠ {risk}\n\n" : "") + BaseWarning;
+
+    public string? RiskWarning() => RiotVanguard.IsInstalled(_ctx.Registry) ? RiotVanguard.Warning : null;
+
+    private const string BaseWarning =
         "Désactiver l'Intégrité de la mémoire réduit la sécurité de Windows : elle empêche des pilotes malveillants de prendre le contrôle du système.\n\n" +
         "Gain possible : de 0 à environ 10 % de FPS selon le processeur et le jeu (souvent moins sur les processeurs récents).\n\n" +
         "Certains anti-triche peuvent exiger qu'elle reste activée : si un jeu refuse de se lancer, réactive-la (bouton Annuler).\n\n" +

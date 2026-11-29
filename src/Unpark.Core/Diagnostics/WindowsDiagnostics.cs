@@ -243,7 +243,8 @@ public sealed class WindowsDiagnostics(
                         (registry.Get(new RegPath(RegHive.CurrentUser, prefs, n))?.Text ?? "").Contains("GpuPreference=2", StringComparison.OrdinalIgnoreCase));
 
         var startupEnabled = startup.List().Count(x => x.Enabled);
-        return new WindowsData(plan, gameMode, hags, hvci, startupEnabled, cpu, top, power.HasBattery(), highPerf);
+        var vanguard = Unpark.Core.Gaming.RiotVanguard.IsInstalled(registry);
+        return new WindowsData(plan, gameMode, hags, hvci, startupEnabled, cpu, top, power.HasBattery(), highPerf, vanguard);
     }
 
     /// <summary>Utilisation moyenne du processeur sur 30 s (GetSystemTimes) et les programmes qui consomment le plus.</summary>
