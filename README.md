@@ -34,7 +34,7 @@ Unpark ne garde que des réglages à l'effet reconnu, et dit honnêtement ce que
 
 | Réglage | Ce qu'il apporte vraiment | Annulable ? |
 | --- | --- | --- |
-| **Plan d'alimentation Unpark Performance** | Gain réel mais modeste : surtout de meilleurs 1 % low dans les jeux limités par le processeur ; souvent nul si la carte graphique limite. Sur portable, seulement sur secteur. | ✅ « Revenir à mon ancien plan » ou « Supprimer le plan Unpark » |
+| **Plan d'alimentation Unpark Performance** | Gain réel mais modeste : surtout de meilleurs 1 % low dans les jeux limités par le processeur ; souvent nul si la carte graphique limite. Sur portable, seulement sur secteur. Réglages de performance alignés sur le plan « Bitsum Highest Performance » de ParkControl (détail ci-dessous). | ✅ « Revenir à mon ancien plan » ou « Supprimer le plan Unpark » |
 | **Mode Jeu** | Priorité au jeu, pas de mises à jour installées pendant la partie. Effet faible mais réel. | ✅ |
 | **Enregistrement en arrière-plan (Game Bar)** | Quelques % de FPS récupérés s'il était actif, rien sinon. | ✅ |
 | **Optimisations pour les jeux en fenêtre** (Windows 11) | Latence plus basse en fenêtre sans bordure, Auto HDR et VRR en fenêtré. | ✅ |
@@ -47,6 +47,23 @@ Unpark ne garde que des réglages à l'effet reconnu, et dit honnêtement ce que
 | **Debloat** | Rangement : quasi aucun effet sur les FPS. Le Store, la Calculatrice, Photos, le Terminal et les applis Xbox ne sont jamais proposés. | ⚠️ réinstallation depuis le Microsoft Store (bouton dans la page) |
 | **Diagnostic** | Lecture seule : RAM (XMP/EXPO, double canal), fréquence de l'écran, pilote graphique, erreurs, disques, réseau… avec des corrections directement sur la ligne (voir ci-dessous). **« Copier le rapport »** pour Discord. | ✅ la fréquence de l'écran (« Tout annuler ») |
 | **Infos système** | Processeur, carte graphique, mémoire, disques… Bouton **« Copier le résumé »**. | — |
+
+### Plan d'alimentation : ce qui est réglé
+
+Créé à partir de **Performances élevées** (comme le plan Bitsum Highest Performance de ParkControl), puis réglé avec les mêmes valeurs que ce plan pour tout ce qui touche aux performances, **sur secteur** :
+
+| Groupe | Valeurs |
+| --- | --- |
+| Processeur | État minimal et maximal 100 % (cœurs efficaces compris), mode boost Agressif, inactivité du processeur activée (le processeur se repose toujours entre deux tâches) |
+| Stationnement des cœurs | Cœurs actifs minimum et maximum 100 % (aucun cœur stationné), seuil de simultanéité 97 %, délais 1 et 20 intervalles, réveil de tous les cœurs possibles, intervalle de contrôle 15 ms |
+| Périphériques | PCI Express (ASPM) désactivé, suspension sélective USB activée (valeur de Windows), Wi-Fi en performances maximales, disque dur jamais arrêté |
+| Veille | Jamais sur secteur |
+
+Avec 100 % de cœurs actifs minimum, aucun cœur n'est jamais stationné : les réglages fins du stationnement n'ont alors presque plus d'effet, ils sont là pour un plan identique.
+
+Non modifiés (valeurs de Windows) : affichage, luminosité, multimédia, fond d'écran, batterie. Sur batterie, un portable garde les valeurs du plan Équilibré. Le plan s'appelle toujours « Unpark Performance », avec son propre identifiant.
+
+Plan déjà installé par une version précédente : la page **Plan d'alimentation** indique les réglages à mettre à jour ; **Installer et activer** les applique.
 
 Ce qu'Unpark ne fait **jamais**, parce que c'est inutile ou risqué : désactiver Windows Defender, le pare-feu ou Windows Update, « nettoyer la RAM », réglages réseau du registre « anti-ping », désactivation de services au hasard, commandes bcdedit (HPET, dynamic tick…), résolution de la minuterie, effets visuels « performances » (aucun effet en jeu).
 

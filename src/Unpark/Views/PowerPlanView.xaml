@@ -72,6 +72,6 @@
             </ItemsControl>
         </Border>
         <TextBlock Style="{StaticResource DimText}" Margin="0,10,0,0" FontSize="12"
-                   Text="Valeurs « sur secteur ». Les réglages « cœurs efficaces » n'apparaissent que sur les processeurs Intel hybrides (12e génération et plus)." />
+                   Text="Valeurs « sur secteur » (sur batterie, un portable garde les valeurs du plan Équilibré). Affichage, luminosité, multimédia et batterie ne sont pas modifiés : ce sont ceux de Windows. Les réglages « cœurs efficaces » n'apparaissent que sur les processeurs Intel hybrides (12e génération et plus)." />
     </StackPanel>
 </UserControl>

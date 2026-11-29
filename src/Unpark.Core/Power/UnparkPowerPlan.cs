@@ -21,8 +21,8 @@ public sealed record PowerPlanStatus(
     IReadOnlyList<PowerSettingState> Settings);
 
 /// <summary>
-/// Plan « Unpark Performance » : copie de Performances optimales (ou Performances élevées, ou Équilibré en dernier recours),
-/// renommée, puis réglée pour le jeu. Sur portable, les valeurs agressives ne s'appliquent que sur secteur :
+/// Plan « Unpark Performance » : copie de Performances élevées, comme le plan Bitsum Highest Performance de ParkControl
+/// (ou Performances optimales, ou Équilibré en dernier recours), renommée, puis réglée pour le jeu (valeurs alignées sur Bitsum). Sur portable, les valeurs agressives ne s'appliquent que sur secteur :
 /// sur batterie, le plan garde les valeurs du plan Équilibré.
 ///
 /// Sauvegarde (backup.json, réglage « power.unpark ») : le plan actif d'avant, si le plan Unpark existait déjà,
@@ -159,10 +159,15 @@ public sealed class UnparkPowerPlan(SettingContext ctx, IPowerApi power, IComman
         return PowerSettings.Balanced;
     }
 
-    /// <summary>Copie Performances optimales, sinon Performances élevées, sinon Équilibré (PC en veille moderne).</summary>
+    /// <summary>
+    /// Copie Performances élevées (base du plan Bitsum : les réglages cachés que l'on ne touche pas ont ainsi les mêmes valeurs),
+    /// sinon Performances optimales, sinon Équilibré (PC en veille moderne, où les deux premiers peuvent manquer).
+    /// </summary>
+    internal static readonly Guid[] Sources = [PowerSettings.HighPerformance, PowerSettings.Ultimate, PowerSettings.Balanced];
+
     private Guid Duplicate()
     {
-        foreach (var source in new[] { PowerSettings.Ultimate, PowerSettings.HighPerformance, PowerSettings.Balanced })
+        foreach (var source in Sources)
         {
             var result = Run($"/duplicatescheme {source} {U}");
             if (result.Ok && IsInstalled()) return source;
