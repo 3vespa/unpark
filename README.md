@@ -254,7 +254,7 @@ python3 scripts/make-icons.py      # régénère les icônes (exe, favicon) à p
 - `scripts/release.conf` : le dépôt GitHub des releases (`pseudo/depot`).
 - `prepare-release.sh` ne publie rien : il signe l'exe et l'installateur, met à jour le site, puis affiche la commande `gh release create` (installateur, exe portable et leurs `.sig`).
 - Le site se déploie tout seul quand `main` est poussé (Worker Cloudflare relié au dépôt GitHub) : ne pousser une modification du site qu'au moment de publier.
-- Adresse du site : **https://unpark.fr** (et www.unpark.fr), domaine acheté chez LWS, serveurs DNS confiés à Cloudflare, relié au Worker comme domaine personnalisé (tableau de bord Cloudflare). L'ancienne adresse https://unpark.vespa.workers.dev reste en ligne (`workers_dev: true` dans `wrangler.jsonc`) ; la page indique unpark.fr comme adresse principale (`canonical`).
+- Adresse du site : **https://unpark.fr** (et www.unpark.fr), domaine acheté chez LWS, serveurs DNS confiés à Cloudflare, relié au Worker comme domaine personnalisé (tableau de bord Cloudflare). L'ancienne adresse https://unpark.vespa.workers.dev reste en ligne (`workers_dev: true` dans `wrangler.jsonc`) ; la page indique unpark.fr comme adresse principale (`canonical`). **https://discord.unpark.fr** redirige vers l'invitation Discord (règle de redirection Cloudflare) : pour changer d'invitation, modifier seulement cette règle.
 
 ### Installateur (NSIS)
 
