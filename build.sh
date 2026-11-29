@@ -38,10 +38,14 @@ PUBLISH="$ROOT/src/Unpark/bin/publish"
 rm -rf "$PUBLISH"
 dotnet publish src/Unpark/Unpark.csproj -c Release -o "$PUBLISH" --nologo -v quiet
 
+# Chaque bibliothèque citée par un fichier XAML compilé doit être dans l'exe (sinon : plantage au lancement, cf. v0.11.0).
+OBJ="$(dirname "$(find "$ROOT/src/Unpark/obj/Release" -name MainWindow.baml -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)")"
+python3 -I scripts/check-baml-assemblies.py "$OBJ" "$PUBLISH/Unpark.exe"
+
 # Parties du runtime retirées volontairement (voir Unpark.csproj) : elles ne doivent pas revenir dans l'exe.
 # La table des fichiers d'un exe unique n'est pas compressée : leurs noms y sont lisibles. PresentationFramework sert de témoin.
 grep -a -q -F "PresentationFramework.dll" "$PUBLISH/Unpark.exe" || { echo "✗ Vérification du contenu de l'exe impossible (témoin introuvable)."; exit 1; }
-for f in System.Windows.Forms.dll System.Windows.Forms.Primitives.dll WindowsFormsIntegration.dll System.Windows.Controls.Ribbon.dll; do
+for f in System.Windows.Forms.dll System.Windows.Forms.Primitives.dll WindowsFormsIntegration.dll; do
   if grep -a -q -F "$f" "$PUBLISH/Unpark.exe"; then echo "✗ $f est revenu dans l'exe (voir UnparkUnusedRuntimeFiles dans Unpark.csproj)."; exit 1; fi
 done
 

@@ -37,13 +37,15 @@
   </ItemGroup>
 
   <!--
-    Parties du runtime Windows Desktop qu'Unpark n'utilise pas (environ 9 Mo compressés) : WinForms (plus utilisé depuis le
-    retrait de l'icône du mode dynamique), intégration WinForms/WPF, ruban WPF, lecteur de symboles de débogage, et leurs
-    traductions. Retirées à la source (RuntimePackAsset) pour qu'elles disparaissent aussi de Unpark.deps.json :
+    Parties du runtime Windows Desktop qu'Unpark n'utilise pas (environ 8 Mo compressés) : WinForms (plus utilisé depuis le
+    retrait de l'icône du mode dynamique), intégration WinForms/WPF, lecteur de symboles de débogage, et leurs traductions.
+    PAS le ruban WPF (System.Windows.Controls.Ribbon) : tous les fichiers XAML compilés le référencent (espace de noms XAML
+    par défaut), et WPF le charge en résolvant une commande écrite en texte. Son absence a fait planter la v0.11.0 au lancement.
+    build.sh vérifie que chaque bibliothèque citée par un fichier XAML compilé est bien dans l'exe. Retirées à la source (RuntimePackAsset) pour qu'elles disparaissent aussi de Unpark.deps.json :
     un fichier listé mais absent empêcherait l'appli de démarrer. build.sh vérifie qu'elles ne reviennent pas.
   -->
   <PropertyGroup>
-    <UnparkUnusedRuntimeFiles>;System.Windows.Forms.dll;System.Windows.Forms.Design.dll;System.Windows.Forms.Design.Editors.dll;System.Windows.Forms.Primitives.dll;System.Design.dll;System.Drawing.Design.dll;WindowsFormsIntegration.dll;Microsoft.VisualBasic.Forms.dll;System.Windows.Controls.Ribbon.dll;Microsoft.DiaSymReader.Native.amd64.dll;System.Windows.Forms.resources.dll;System.Windows.Forms.Design.resources.dll;System.Windows.Forms.Primitives.resources.dll;WindowsFormsIntegration.resources.dll;Microsoft.VisualBasic.Forms.resources.dll;System.Windows.Controls.Ribbon.resources.dll;</UnparkUnusedRuntimeFiles>
+    <UnparkUnusedRuntimeFiles>;System.Windows.Forms.dll;System.Windows.Forms.Design.dll;System.Windows.Forms.Design.Editors.dll;System.Windows.Forms.Primitives.dll;System.Design.dll;System.Drawing.Design.dll;WindowsFormsIntegration.dll;Microsoft.VisualBasic.Forms.dll;Microsoft.DiaSymReader.Native.amd64.dll;System.Windows.Forms.resources.dll;System.Windows.Forms.Design.resources.dll;System.Windows.Forms.Primitives.resources.dll;WindowsFormsIntegration.resources.dll;Microsoft.VisualBasic.Forms.resources.dll;</UnparkUnusedRuntimeFiles>
   </PropertyGroup>
   <Target Name="UnparkRemoveUnusedRuntimeFiles" AfterTargets="ResolveRuntimePackAssets">
     <ItemGroup>

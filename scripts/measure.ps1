@@ -15,6 +15,9 @@
 #   - Changement de page : clic sur chaque entrée du menu, temps jusqu'à ce que l'interface réponde de nouveau.
 #     Deux tours : 1re ouverture de chaque page, puis 2e ouverture (page déjà construite).
 #   - Taille de l'exe.
+#   - Auto-test (v0.11.0 et plus) AVANT les mesures : « Unpark.exe --selftest » charge tous les XAML et toutes les fenêtres ;
+#     un exe qui échoue (bibliothèque manquante…) n'est pas mesuré, le rapport est affiché.
+#   - À la fin : erreurs .NET / plantages d'Unpark notés par Windows pendant la session (ex. erreur à la fermeture).
 # Ne modifie rien sur le PC : Unpark est seulement ouvert, parcouru, puis fermé. Résultats : tableau + fichier CSV sur le Bureau.
 param(
     [Parameter(Mandatory = $true)][string[]]$Exe,
@@ -75,6 +78,7 @@ function Stop-Unpark($proc) {
     if (-not $proc.WaitForExit(8000)) { $proc.Kill(); [void]$proc.WaitForExit(5000) }
 }
 
+$sessionStart = Get-Date
 $rows = @()
 foreach ($path in $Exe) {
     if (-not (Test-Path $path)) { Write-Host "Introuvable : $path" -ForegroundColor Red; continue }
@@ -89,6 +93,23 @@ foreach ($path in $Exe) {
     $windowMs = @(); $readyMs = @(); $first = $null
     $memWs = $null; $memPriv = $null; $pages = @{}; $failure = $null
     try {
+    # Auto-test de démarrage (versions 0.11.0 et plus) : tous les XAML et toutes les fenêtres, sans rien afficher.
+    $version = $null
+    [void][version]::TryParse(((Get-Item $full).VersionInfo.ProductVersion -split '[+-]')[0], [ref]$version)
+    if ($version -and $version -ge [version]'0.11.0') {
+        $report = Join-Path $env:TEMP ("unpark-selftest-{0}.txt" -f [guid]::NewGuid().ToString('N'))
+        $st = Start-Process -FilePath $full -ArgumentList "--selftest=`"$report`"" -PassThru
+        if (-not $st.WaitForExit(120000)) { $st.Kill(); throw "auto-test sans réponse après 2 min" }
+        $detail = if (Test-Path $report) { Get-Content $report -Encoding UTF8 } else { @("(pas de rapport)") }
+        if ($st.ExitCode -ne 0) {
+            $detail | Where-Object { $_ -match '^ÉCHEC|^Résultat' } | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+            throw "auto-test en échec (code $($st.ExitCode)) : rapport complet dans $report"
+        }
+        Write-Host ("Auto-test : OK ({0} vérifications)" -f @($detail | Where-Object { $_ -match '^OK' }).Count) -ForegroundColor Green
+        Remove-Item $report -ErrorAction SilentlyContinue
+    } else {
+        Write-Host "Auto-test : non disponible avant la v0.11.0"
+    }
     for ($run = 1; $run -le $Runs; $run++) {
         $sw = [Diagnostics.Stopwatch]::StartNew()
         $p = Start-Process -FilePath $full -WorkingDirectory (Split-Path $full) -PassThru
@@ -160,6 +181,20 @@ foreach ($path in $Exe) {
     Write-Host "`nDétail par page (1re / 2e ouverture, ms) :"
     foreach ($k in $pages.Keys) { Write-Host ("  {0,-24} {1,7:N0} / {2,7:N0}" -f $k, $pages[$k][1], $pages[$k][2]) }
     if ($pages.Count -eq 0) { Write-Host "  (aucune)" }
+}
+
+# Erreurs notées par Windows pendant la session : erreurs .NET (« .NET Runtime ») et plantages (« Application Error »).
+try {
+    $names = @($Exe | ForEach-Object { [IO.Path]::GetFileName($_) })
+    $events = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime', 'Application Error'; StartTime = $sessionStart } -ErrorAction SilentlyContinue |
+        Where-Object { $m = $_.Message; $names | Where-Object { $m -match [regex]::Escape($_) } })
+    Write-Host "`n=== Erreurs notées par Windows pendant la session : $($events.Count)" -ForegroundColor $(if ($events.Count) { 'Yellow' } else { 'Green' })
+    foreach ($ev in $events | Select-Object -First 5) {
+        $lines = ($ev.Message -split "`r?`n" | Where-Object { $_ -match 'Exception|Application|Message|ModuleUninitializer|type_info' } | Select-Object -First 4) -join ' | '
+        Write-Host ("  {0:HH:mm:ss} {1} : {2}" -f $ev.TimeCreated, $ev.ProviderName, $lines)
+    }
+} catch {
+    Write-Host "Journal Windows illisible : $($_.Exception.Message)"
 }
 
 Write-Host "`n=== Résultats" -ForegroundColor Green

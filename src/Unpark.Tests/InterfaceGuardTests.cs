@@ -104,16 +104,16 @@ public class InterfaceGuardTests
     }
 
     [Fact]
-    public void Parties_du_runtime_retirees_de_l_exe_sans_toucher_a_WPF()
+    public void Parties_du_runtime_retirees_de_l_exe_sans_toucher_a_WPF_ni_au_ruban()
     {
         var csproj = File.ReadAllText(Path.Combine(Ui(), "Unpark.csproj"));
         var list = Regex.Match(csproj, @"<UnparkUnusedRuntimeFiles>(.*?)</UnparkUnusedRuntimeFiles>").Groups[1].Value
             .Split(';', StringSplitOptions.RemoveEmptyEntries);
         Assert.Contains("System.Windows.Forms.dll", list);
         Assert.Contains("WindowsFormsIntegration.dll", list);
-        Assert.Contains("System.Windows.Controls.Ribbon.dll", list);
         // Jamais ce dont WPF, la mise à jour ou le Debloat ont besoin.
-        foreach (var keep in new[] { "PresentationFramework.dll", "PresentationCore.dll", "WindowsBase.dll", "System.Xaml.dll",
+        // Le ruban reste : tous les XAML compilés le citent, et WPF le charge (plantage de la v0.11.0 sans lui).
+        foreach (var keep in new[] { "System.Windows.Controls.Ribbon.dll", "System.Windows.Controls.Ribbon.resources.dll", "PresentationFramework.dll", "PresentationCore.dll", "WindowsBase.dll", "System.Xaml.dll",
                                      "System.Drawing.Common.dll", "Microsoft.Windows.SDK.NET.dll", "BouncyCastle.Cryptography.dll", "PresentationUI.dll" })
             Assert.DoesNotContain(keep, list);
         // Pas de code WinForms dans l'appli.
@@ -127,5 +127,40 @@ public class InterfaceGuardTests
         var main = File.ReadAllText(Path.Combine(Ui(), "ViewModels", "MainViewModel.cs"));
         Assert.DoesNotMatch(@"new (Diagnostic|OneClick|PowerPlan|Gaming|Startup|Cleanup|Debloat|Info)ViewModel\(\)", main);
         Assert.Contains("Page<DiagnosticViewModel>(", main);
+    }
+}
+
+/// <summary>
+/// Bibliothèques citées par les XAML compilés (BAML) : aucune ne doit être retirée de l'exe. Lit les BAML de la dernière
+/// compilation s'il y en a (build.sh fait la vérification complète sur l'exe publié, avec scripts/check-baml-assemblies.py).
+/// </summary>
+public class BamlAssemblyTests
+{
+    private static string Repo([CallerFilePath] string file = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, "..", ".."));
+
+    [Fact]
+    public void Aucune_bibliotheque_citee_par_un_XAML_compile_n_est_retiree_de_l_exe()
+    {
+        var obj = Path.Combine(Repo(), "src", "Unpark", "obj");
+        var bamls = Directory.Exists(obj) ? Directory.EnumerateFiles(obj, "*.baml", SearchOption.AllDirectories).ToList() : [];
+        if (bamls.Count == 0) return; // pas encore compilé ici : build.sh vérifie l'exe publié
+        var cited = bamls.SelectMany(b => Regex.Matches(File.ReadAllText(b, System.Text.Encoding.Latin1), @"([A-Za-z][\w.]*), Version=\d+\.\d+\.\d+\.\d+")
+                .Select(m => m.Groups[1].Value))
+            .ToHashSet();
+        var csproj = File.ReadAllText(Path.Combine(Repo(), "src", "Unpark", "Unpark.csproj"));
+        var removed = Regex.Match(csproj, @"<UnparkUnusedRuntimeFiles>(.*?)</UnparkUnusedRuntimeFiles>").Groups[1].Value
+            .Split(';', StringSplitOptions.RemoveEmptyEntries).Select(f => f.Replace(".resources.dll", "").Replace(".dll", "")).ToHashSet();
+        Assert.Contains(cited, c => c.EndsWith("PresentationFramework")); // lecture réussie
+        // Le nom lu peut être précédé de l'octet de longueur (ex. « aSystem.Windows.Controls.Ribbon ») : on compare la fin.
+        var clash = cited.Where(c => removed.Any(r => c == r || c.EndsWith(r) && c.Length == r.Length + 1)).ToList();
+        Assert.Empty(clash);
+    }
+
+    [Fact]
+    public void Le_controle_de_build_sh_detecte_une_bibliotheque_absente()
+    {
+        var build = File.ReadAllText(Path.Combine(Repo(), "build.sh"));
+        Assert.Contains("scripts/check-baml-assemblies.py", build);
+        Assert.True(File.Exists(Path.Combine(Repo(), "scripts", "check-baml-assemblies.py")));
     }
 }

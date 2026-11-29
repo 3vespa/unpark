@@ -8,8 +8,22 @@ namespace Unpark;
 
 public partial class App : Application
 {
+    /// <summary>« Unpark.exe --selftest » : charge tous les XAML et toutes les fenêtres, sans rien afficher ni modifier, puis se ferme.</summary>
+    public static bool IsSelfTest { get; private set; }
+
+    private static int _handlingError;
+
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Une erreur inattendue ne doit jamais fermer l'appli sans explication : gestionnaires installés avant tout le reste.
+        DispatcherUnhandledException += OnUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += OnFatalException;
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            AppServices.Current?.Log.Error("Erreur en arrière-plan non traitée", args.Exception);
+            args.SetObserved();
+        };
+
         // Interface en français (formats de nombres, dates…).
         var fr = new CultureInfo("fr-FR");
         CultureInfo.DefaultThreadCurrentCulture = fr;
@@ -18,9 +32,6 @@ public partial class App : Application
             typeof(FrameworkElement), new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(fr.IetfLanguageTag)));
 
         AppServices.Init();
-
-        // Une erreur inattendue ne doit jamais fermer l'appli sans explication.
-        DispatcherUnhandledException += OnUnhandledException;
         base.OnStartup(e);
 
         if (e.Args.Contains("--tray", StringComparer.OrdinalIgnoreCase))
@@ -28,6 +39,14 @@ public partial class App : Application
             // Lancement par la tâche du mode dynamique d'une ancienne version : ce mode n'existe plus, on se ferme sans rien afficher.
             AppServices.Current.Log.Info("Lancé avec --tray (mode dynamique d'une ancienne version, retiré en v0.9.1) : fermeture");
             Shutdown();
+            return;
+        }
+
+        if (e.Args.FirstOrDefault(a => a.StartsWith("--selftest", StringComparison.OrdinalIgnoreCase)) is { } selfTest)
+        {
+            IsSelfTest = true;
+            var report = selfTest.Contains('=') ? selfTest[(selfTest.IndexOf('=') + 1)..].Trim('"') : null;
+            Shutdown(SelfTest.Run(report));
             return;
         }
 
@@ -45,14 +64,81 @@ public partial class App : Application
             return;
         }
 
-        new MainWindow().Show();
+        try
+        {
+            new MainWindow().Show();
+        }
+        catch (Exception ex)
+        {
+            AppServices.Current.Log.Error("Ouverture de la fenêtre impossible", ex);
+            ShowError($"Unpark n'a pas pu s'ouvrir :\n\n{Innermost(ex).Message}\n\nLes détails sont dans le journal : %AppData%\\Unpark\\logs.");
+            Shutdown(1);
+        }
     }
 
-    private static void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    private void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        AppServices.Current?.Log.Error("Erreur inattendue", e.Exception);
-        Dialogs.Error(
-            $"Une erreur inattendue est survenue :\n\n{e.Exception.Message}\n\nLes détails sont dans le journal (Accueil → Ouvrir les journaux).");
         e.Handled = true;
+        try { AppServices.Current?.Log.Error("Erreur inattendue", e.Exception); } catch { /* le journal ne doit pas empêcher le message */ }
+        if (IsSelfTest)
+        {
+            Shutdown(2);
+            return;
+        }
+        ShowError($"Une erreur inattendue est survenue :\n\n{e.Exception.Message}\n\nLes détails sont dans le journal (Accueil → Ouvrir les journaux).");
+        // Erreur avant l'ouverture de la fenêtre : rien à montrer, on se ferme proprement (sinon le processus resterait invisible).
+        if (MainWindow is not { IsLoaded: true }) Shutdown(1);
+    }
+
+    /// <summary>Erreur hors du fil de l'interface : l'appli va s'arrêter, on note la cause et on prévient.</summary>
+    private static void OnFatalException(object sender, UnhandledExceptionEventArgs e)
+    {
+        var ex = e.ExceptionObject as Exception;
+        try { AppServices.Current?.Log.Error("Erreur fatale", ex); } catch { }
+        if (!IsSelfTest)
+            NativeErrorMessage($"Unpark doit s'arrêter à cause d'une erreur inattendue :\n\n{ex?.Message}\n\nLes détails sont dans le journal : %AppData%\\Unpark\\logs.");
+    }
+
+    /// <summary>
+    /// Message d'erreur : fenêtre d'Unpark si possible. Si elle échoue elle-même (thème, bibliothèque manquante…),
+    /// repli sur le message natif de Windows, qui ne dépend d'aucun fichier XAML.
+    /// </summary>
+    private static void ShowError(string message)
+    {
+        if (Interlocked.Exchange(ref _handlingError, 1) == 1)
+        {
+            // Erreur pendant l'affichage d'une erreur : surtout pas de nouvelle fenêtre d'Unpark.
+            NativeErrorMessage(message);
+            return;
+        }
+        try
+        {
+            Dialogs.Error(message);
+        }
+        catch (Exception dialogError)
+        {
+            try { AppServices.Current?.Log.Error("Fenêtre d'erreur d'Unpark impossible, message natif de Windows à la place", dialogError); } catch { }
+            NativeErrorMessage(message);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _handlingError, 0);
+        }
+    }
+
+    /// <summary>
+    /// SEULE exception à la règle « pas de boîte de dialogue Windows » : dernier recours quand l'interface d'Unpark ne peut plus
+    /// s'afficher. Le message natif ne charge aucun XAML, il marche donc même si le thème ou une bibliothèque est en cause.
+    /// </summary>
+    private static void NativeErrorMessage(string message)
+    {
+        try { MessageBox.Show(message, "Unpark", MessageBoxButton.OK, MessageBoxImage.Error); }
+        catch { /* rien d'autre à faire : l'erreur est dans le journal */ }
+    }
+
+    private static Exception Innermost(Exception e)
+    {
+        while (e.InnerException is not null) e = e.InnerException;
+        return e;
     }
 }

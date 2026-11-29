@@ -26,7 +26,10 @@ public partial class MainWindow : Window
             }
         };
         // Recherche de mise à jour une fois la fenêtre affichée, en arrière-plan.
-        ContentRendered += (_, _) => _ = ((MainViewModel)DataContext).Update.StartAsync();
+        ContentRendered += (_, _) =>
+        {
+            if (!App.IsSelfTest) _ = ((MainViewModel)DataContext).Update.StartAsync(); // pas de connexion pendant l'auto-test
+        };
     }
 
     private void OnToastLoaded(object sender, RoutedEventArgs e) => Motion.FadeIn((UIElement)sender);

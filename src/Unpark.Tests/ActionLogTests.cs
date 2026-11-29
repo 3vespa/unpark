@@ -20,3 +20,27 @@ public class ActionLogTests
         Assert.Contains("[ERREUR] Échec — InvalidOperationException : boum", lines[1]);
     }
 }
+
+public class ActionLogDescribeTests
+{
+    [Fact]
+    public void L_erreur_interne_est_ecrite_elle_donne_la_vraie_cause()
+    {
+        var inner = new FileNotFoundException("Could not load file or assembly 'System.Windows.Controls.Ribbon, Version=8.0.0.0'.");
+        var outer = new InvalidOperationException("Exception levée lors de la définition de la propriété « Command ».", inner);
+        var text = Unpark.Core.Logging.ActionLog.Describe(outer);
+        Assert.Equal("InvalidOperationException : Exception levée lors de la définition de la propriété « Command ». → " +
+                     "FileNotFoundException : Could not load file or assembly 'System.Windows.Controls.Ribbon, Version=8.0.0.0'.", text);
+    }
+
+    [Fact]
+    public void Plusieurs_erreurs_groupees_et_chaine_limitee()
+    {
+        var agg = new AggregateException(new IOException("disque"), new UnauthorizedAccessException("droits"));
+        Assert.Contains("IOException : disque | UnauthorizedAccessException : droits", Unpark.Core.Logging.ActionLog.Describe(agg));
+
+        Exception deep = new Exception("0");
+        for (var i = 1; i < 20; i++) deep = new Exception(i.ToString(), deep);
+        Assert.Equal(6, Unpark.Core.Logging.ActionLog.Describe(deep).Split(" → ").Length);
+    }
+}

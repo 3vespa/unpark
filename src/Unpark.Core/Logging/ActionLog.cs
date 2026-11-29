@@ -38,7 +38,26 @@ public sealed class ActionLog : IActionLog
     public void Info(string message) => Write("INFO", message);
     public void Warn(string message) => Write("ATTENTION", message);
     public void Error(string message, Exception? exception = null) =>
-        Write("ERREUR", exception is null ? message : $"{message} — {exception.GetType().Name} : {exception.Message}");
+        Write("ERREUR", exception is null ? message : $"{message} — {Describe(exception)}");
+
+    /// <summary>
+    /// Erreur et ses causes : « XamlParseException : … → FileNotFoundException : … System.Windows.Controls.Ribbon … ».
+    /// La vraie cause est souvent l'erreur interne (cas de la v0.11.0).
+    /// </summary>
+    public static string Describe(Exception exception)
+    {
+        var parts = new List<string>();
+        for (var e = exception; e is not null && parts.Count < 6; e = e.InnerException)
+        {
+            if (e is AggregateException { InnerExceptions.Count: > 1 } agg)
+            {
+                parts.Add($"{e.GetType().Name} : {string.Join(" | ", agg.InnerExceptions.Take(3).Select(i => $"{i.GetType().Name} : {i.Message}"))}");
+                break;
+            }
+            parts.Add($"{e.GetType().Name} : {e.Message}");
+        }
+        return string.Join(" → ", parts);
+    }
 
     private void Write(string level, string message)
     {

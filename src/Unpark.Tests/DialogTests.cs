@@ -46,7 +46,7 @@ public class DialogTests
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, "..", "Unpark"));
 
     [Fact]
-    public void Plus_aucune_boite_de_dialogue_Windows_dans_l_appli()
+    public void Plus_aucune_boite_de_dialogue_Windows_sauf_le_dernier_recours_des_erreurs()
     {
         var offenders = Directory.EnumerateFiles(SourceDir(), "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") &&
@@ -54,7 +54,32 @@ public class DialogTests
             .Where(f => Regex.IsMatch(File.ReadAllText(f), @"\bMessageBox\b"))
             .Select(Path.GetFileName)
             .ToList();
-        Assert.Empty(offenders);
+        // Seule exception autorisée : le message natif quand la fenêtre d'erreur d'Unpark ne peut plus s'afficher.
+        Assert.Equal(["App.xaml.cs"], offenders);
+        var app = File.ReadAllText(Path.Combine(SourceDir(), "App.xaml.cs"));
+        Assert.Single(Regex.Matches(app, @"MessageBox\.Show\("));
+        var method = app[app.IndexOf("private static void NativeErrorMessage(", StringComparison.Ordinal)..];
+        method = method[..method.IndexOf("\n    }", StringComparison.Ordinal)];
+        Assert.Contains("MessageBox.Show(", method);
+    }
+
+    [Fact]
+    public void Gestionnaire_d_erreurs_independant_de_l_interface_personnalisee()
+    {
+        var app = File.ReadAllText(Path.Combine(SourceDir(), "App.xaml.cs"));
+        var showError = app[app.IndexOf("private static void ShowError(", StringComparison.Ordinal)..];
+        showError = showError[..showError.IndexOf("\n    }", StringComparison.Ordinal)];
+        // Fenêtre d'Unpark essayée, repli natif si elle échoue, et jamais une nouvelle fenêtre d'Unpark pendant une erreur.
+        Assert.Matches(@"try\s*\{\s*Dialogs\.Error\(message\);\s*\}\s*catch", showError);
+        Assert.Contains("NativeErrorMessage(message);", showError);
+        Assert.Contains("Interlocked.Exchange(ref _handlingError, 1) == 1", showError);
+        // Erreur journalisée AVANT toute tentative d'affichage, et gestionnaires installés avant l'initialisation.
+        var handler = app[app.IndexOf("private void OnUnhandledException(", StringComparison.Ordinal)..];
+        Assert.True(handler.IndexOf("Log.Error(", StringComparison.Ordinal) < handler.IndexOf("ShowError(", StringComparison.Ordinal));
+        Assert.True(app.IndexOf("DispatcherUnhandledException += OnUnhandledException", StringComparison.Ordinal) < app.IndexOf("AppServices.Init()", StringComparison.Ordinal));
+        Assert.Contains("AppDomain.CurrentDomain.UnhandledException += OnFatalException", app);
+        // Fenêtre principale impossible à ouvrir : message, puis fermeture (pas de processus invisible).
+        Assert.Matches(@"new MainWindow\(\)\.Show\(\);\s*\}\s*catch \(Exception ex\)\s*\{[\s\S]{0,400}?ShowError\([\s\S]{0,300}?Shutdown\(1\);", app);
     }
 
     [Fact]
