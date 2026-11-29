@@ -30,14 +30,6 @@ public sealed partial class SettingItemViewModel : ObservableObject
     public bool IsAvailable => UnavailableReason is null;
     partial void OnUnavailableReasonChanged(string? value) => OnPropertyChanged(nameof(IsAvailable));
 
-    /// <summary>
-    /// Avertissement propre à ce PC (ex. Riot Vanguard installé pour l'Intégrité de la mémoire), sinon null.
-    /// Affiché en rouge sur la ligne ; le bouton « Appliquer » passe en rouge mais reste disponible.
-    /// </summary>
-    [ObservableProperty] private string? _riskWarning;
-    public bool HasRisk => RiskWarning is not null;
-    partial void OnRiskWarningChanged(string? value) => OnPropertyChanged(nameof(HasRisk));
-
     [ObservableProperty] private string _statusText = "";
     [ObservableProperty] private bool _isApplied;
     [ObservableProperty] private bool _hasBackup;
@@ -58,8 +50,7 @@ public sealed partial class SettingItemViewModel : ObservableObject
             var state = await Task.Run(() => (
                 Applied: Setting.IsApplied(),
                 Backup: S.Backup.Get(Setting.Id) is not null,
-                Reason: (Setting as IConditionalSetting)?.UnavailableReason(),
-                Risk: (Setting as IRiskWarningSetting)?.RiskWarning()));
+                Reason: (Setting as IConditionalSetting)?.UnavailableReason()));
             if (version != _refreshVersion) return; // une lecture plus récente est en cours
             IsApplied = state.Applied;
             HasBackup = state.Backup;
@@ -68,7 +59,6 @@ public sealed partial class SettingItemViewModel : ObservableObject
                 : HasBackup ? "Modifié depuis (ré-appliquer ou annuler)"
                 : "Pas appliqué";
             UnavailableReason = state.Reason;
-            RiskWarning = state.Risk;
             if (UnavailableReason is not null && !HasBackup) StatusText = "Indisponible sur ce PC";
         }
         catch (Exception e)

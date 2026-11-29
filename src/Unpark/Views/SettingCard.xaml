@@ -17,13 +17,6 @@
                     </Border>
                 </WrapPanel>
                 <TextBlock Text="{Binding Description}" Style="{StaticResource DimText}" Margin="0,4,0,0" />
-                <!-- Avertissement propre à ce PC (ex. Riot Vanguard) : encadré rouge, bien visible -->
-                <Border BorderBrush="{StaticResource DangerBrush}" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,8,0,0"
-                        Background="{StaticResource DangerSoftBrush}" Visibility="{Binding HasRisk, Converter={StaticResource BoolToVis}}">
-                    <TextBlock TextWrapping="Wrap" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource DangerBrush}">
-                        <Run Text="⚠ " /><Run Text="{Binding RiskWarning, Mode=OneWay}" />
-                    </TextBlock>
-                </Border>
                 <TextBlock Text="{Binding Note}" Style="{StaticResource BodyText}" Foreground="{StaticResource WarnBrush}" FontSize="12" Margin="0,4,0,0"
                            Visibility="{Binding Note, Converter={StaticResource NullToCollapsed}}" />
                 <TextBlock Text="{Binding UnavailableReason}" Style="{StaticResource BodyText}" Foreground="{StaticResource InfoBrush}" FontSize="12" Margin="0,4,0,0"
@@ -44,10 +37,7 @@
                 </TextBlock>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                     <Button Content="Appliquer" Style="{StaticResource AccentButton}" Command="{Binding ApplyCommand}" Padding="16,8" Margin="0,0,8,0"
-                            IsEnabled="{Binding IsAvailable}" Visibility="{Binding HasRisk, Converter={StaticResource InverseBoolToVis}}" />
-                    <!-- Même bouton, en rouge quand le réglage est déconseillé sur ce PC (toujours disponible) -->
-                    <Button Content="Appliquer" Style="{StaticResource DangerButton}" Command="{Binding ApplyCommand}" Padding="16,8" Margin="0,0,8,0"
-                            IsEnabled="{Binding IsAvailable}" Visibility="{Binding HasRisk, Converter={StaticResource BoolToVis}}" />
+                            IsEnabled="{Binding IsAvailable}" />
                     <Button Content="Annuler" Command="{Binding RevertCommand}" Padding="16,8" IsEnabled="{Binding HasBackup}" />
                 </StackPanel>
             </StackPanel>

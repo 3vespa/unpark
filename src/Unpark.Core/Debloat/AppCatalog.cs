@@ -17,7 +17,10 @@ public sealed record AppCatalogEntry(string Name, string FrenchName, AppPolicy P
         : packageName.Equals(Name, StringComparison.OrdinalIgnoreCase);
 }
 
-/// <summary>Catalogue des applis préinstallées connues. Une appli absente du catalogue est proposée décochée.</summary>
+/// <summary>
+/// Catalogue des applis préinstallées connues. Seules celles du catalogue (« recommandée » ou « optionnelle ») sont proposées :
+/// une appli inconnue n'est JAMAIS proposée (ce peut être un jeu du Store / Game Pass, ou un composant dont un jeu dépend).
+/// </summary>
 public static class AppCatalog
 {
     public static IReadOnlyList<AppCatalogEntry> Entries { get; } =
@@ -112,8 +115,19 @@ public static class AppCatalog
         new("WavesAudio.", "Audio Waves", AppPolicy.Never, IsPrefix: true),
     ];
 
-    /// <summary>Entrée du catalogue : nom exact d'abord, puis préfixe.</summary>
+    /// <summary>
+    /// Entrée du catalogue : éditeurs de jeux et d'anti-triche d'abord (toujours « jamais »), puis nom exact, puis préfixe.
+    /// </summary>
     public static AppCatalogEntry? Find(string packageName) =>
+        GameOrAntiCheat(packageName) ??
         Entries.FirstOrDefault(e => !e.IsPrefix && e.Matches(packageName)) ??
         Entries.FirstOrDefault(e => e.IsPrefix && e.Matches(packageName));
+
+    private static AppCatalogEntry? GameOrAntiCheat(string packageName) =>
+        Unpark.Core.Gaming.AntiCheat.PackagePrefixes.FirstOrDefault(p => packageName.StartsWith(p, StringComparison.OrdinalIgnoreCase)) is { } prefix
+            ? new AppCatalogEntry(prefix, "Jeu ou anti-triche", AppPolicy.Never, IsPrefix: true)
+            : null;
+
+    /// <summary>Politique d'une appli : celle du catalogue, et « jamais » pour toute appli inconnue.</summary>
+    public static AppPolicy PolicyOf(string packageName) => Find(packageName)?.Policy ?? AppPolicy.Never;
 }

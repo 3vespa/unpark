@@ -25,6 +25,7 @@
       <nav aria-label="Navigation principale">
         <a href="#a-propos">À propos</a>
         <a href="#fonctionnalites">Fonctionnalités</a>
+        <a href="#anti-triche">Anti-triche</a>
         <a class="nav-discord" href="https://discord.gg/7HBemp572d" target="_blank" rel="noopener" aria-label="Rejoindre le Discord d'Unpark" title="Rejoindre le Discord">
           <img src="discord.svg" alt="" width="20" height="20">
         </a>
@@ -79,6 +80,7 @@
               <li>La « résolution de la minuterie »</li>
               <li>Les effets visuels « performances » (aucun effet en jeu)</li>
               <li>Désactiver Windows Defender, le pare-feu ou Windows Update</li>
+              <li>Toucher aux fonctions dont les anti-triche ont besoin (TPM, Secure Boot, VBS, pilotes)</li>
             </ul>
           </div>
         </div>
@@ -109,12 +111,12 @@
           </article>
           <article class="card feature">
             <h3>Gaming</h3>
-            <p>Mode Jeu, enregistrement en arrière-plan de la Game Bar, optimisations des jeux en fenêtre (Windows 11), HAGS (recommandé seulement sur RTX&nbsp;40/50), accélération de la souris, Intégrité de la mémoire (avec avertissement).</p>
+            <p>Mode Jeu, enregistrement en arrière-plan de la Game Bar, optimisations des jeux en fenêtre (Windows 11), HAGS (recommandé seulement sur RTX&nbsp;40/50), accélération de la souris, Intégrité de la mémoire (avec avertissement, et bloquée si Riot Vanguard est installé).</p>
             <p class="gain">Chaque réglage dit son effet réel, souvent faible mais mesurable.</p>
           </article>
           <article class="card feature">
             <h3>Démarrage</h3>
-            <p>Active ou désactive les programmes lancés avec Windows, comme le Gestionnaire des tâches. Rien n'est supprimé.</p>
+            <p>Active ou désactive les programmes lancés avec Windows, comme le Gestionnaire des tâches. Rien n'est supprimé. Les programmes des anti-triche et de Sécurité Windows sont protégés.</p>
             <p class="gain">Démarrage plus rapide ; en jeu, utile si ces programmes tournent en fond.</p>
           </article>
           <article class="card feature">
@@ -129,7 +131,7 @@
           </article>
           <article class="card feature">
             <h3>Debloat</h3>
-            <p>Retire les applis préinstallées inutiles, avec une liste sûre cochée par défaut. Le Store, la Calculatrice, Photos et les applis Xbox ne sont jamais proposés.</p>
+            <p>Retire les applis préinstallées inutiles, avec une liste sûre cochée par défaut. Le Store, la Calculatrice, Photos, les applis Xbox, les jeux et toute appli inconnue ne sont jamais proposés.</p>
             <p class="gain">Du rangement, quasi aucun effet sur les FPS.</p>
           </article>
           <article class="card feature">
@@ -137,6 +139,33 @@
             <p>Processeur, carte graphique, mémoire, disques, version de Windows. Un bouton copie le résumé pour demander de l'aide sur Discord.</p>
             <p class="gain">Pour savoir ce qu'il y a dans ton PC.</p>
           </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Compatibilité anti-triche -->
+    <section id="anti-triche" class="section">
+      <div class="wrap">
+        <h2>Compatibilité anti-triche</h2>
+        <p class="intro"><strong>Unpark ne modifie aucune fonction de sécurité exigée par Valorant (Vanguard) ou les autres anti-triche, n'installe aucun pilote et ne touche jamais aux fichiers des jeux.</strong></p>
+
+        <div class="grid grid-2">
+          <div class="card">
+            <h3>Jamais touchés</h3>
+            <ul class="checks">
+              <li><strong>Sécurité de Windows.</strong> TPM, Secure Boot, VBS, protection DMA, virtualisation, Windows Defender, signature des pilotes et services de sécurité restent tels quels.</li>
+              <li><strong>Aucun pilote.</strong> Unpark n'installe et ne charge aucun pilote noyau.</li>
+              <li><strong>Les jeux.</strong> Aucun fichier de jeu lu, modifié ou supprimé ; les processus des jeux et des anti-triche ne sont jamais ouverts.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Protégés automatiquement</h3>
+            <ul class="checks">
+              <li><strong>Riot Vanguard installé ?</strong> Le réglage « Intégrité de la mémoire désactivée » est bloqué, et le Diagnostic propose de la réactiver si elle est coupée (erreur VAN: RESTRICTION évitée).</li>
+              <li><strong>Démarrage.</strong> Les programmes de Vanguard, FACEIT, Easy Anti-Cheat, BattlEye et de Sécurité Windows ne peuvent pas être désactivés.</li>
+              <li><strong>Debloat.</strong> Les jeux, les applis d'anti-triche et toute appli inconnue ne sont jamais proposés.</li>
+            </ul>
+          </div>
         </div>
       </div>
     </section>

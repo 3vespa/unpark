@@ -15,6 +15,9 @@ public sealed partial class StartupRowViewModel(StartupEntry entry, Func<Startup
     public bool Enabled => Entry.Enabled;
     public string StateText => Entry.Enabled ? "Activé" : "Désactivé";
     public string ButtonText => Entry.Enabled ? "Désactiver" : "Activer";
+    /// <summary>Anti-triche ou Sécurité Windows : bouton « Désactiver » grisé, avec l'explication.</summary>
+    public string? Protection => Entry.Protection;
+    public bool CanToggle => !Entry.Enabled || Entry.Protection is null;
 
     [RelayCommand]
     private Task ToggleAsync() => toggle(Entry);

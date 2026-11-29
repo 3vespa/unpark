@@ -24,6 +24,8 @@
                                 <TextBlock Text="{Binding Source}" Style="{StaticResource DimText}" FontSize="12" />
                                 <TextBlock Text="{Binding Command}" Style="{StaticResource DimText}" FontSize="11" TextTrimming="CharacterEllipsis"
                                            TextWrapping="NoWrap" ToolTip="{Binding Command}" />
+                                <TextBlock Text="{Binding Protection}" Style="{StaticResource BodyText}" Foreground="{StaticResource InfoBrush}" FontSize="12" Margin="0,4,0,0"
+                                           Visibility="{Binding Protection, Converter={StaticResource NullToCollapsed}}" />
                             </StackPanel>
                             <TextBlock Grid.Column="1" Text="{Binding StateText}" VerticalAlignment="Center" FontWeight="SemiBold">
                                 <TextBlock.Style>
@@ -37,7 +39,8 @@
                                     </Style>
                                 </TextBlock.Style>
                             </TextBlock>
-                            <Button Grid.Column="2" Content="{Binding ButtonText}" Command="{Binding ToggleCommand}" MinWidth="110" Padding="12,8" />
+                            <Button Grid.Column="2" Content="{Binding ButtonText}" Command="{Binding ToggleCommand}" MinWidth="110" Padding="12,8"
+                                    IsEnabled="{Binding CanToggle}" />
                         </Grid>
                     </Border>
                 </DataTemplate>

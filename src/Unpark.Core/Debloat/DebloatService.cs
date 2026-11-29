@@ -37,7 +37,10 @@ public sealed class DebloatService(IAppxApi appx, IActionLog log, string history
 {
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
-    /// <summary>Applis proposées : sans les composants système, frameworks et applis de la liste « jamais ».</summary>
+    /// <summary>
+    /// Applis proposées : seulement celles du catalogue (recommandées ou optionnelles). Jamais les composants système,
+    /// frameworks, applis « jamais », ni aucune appli inconnue (jeu du Store / Game Pass, éditeur de jeu ou d'anti-triche…).
+    /// </summary>
     public IReadOnlyList<DebloatCandidate> Candidates()
     {
         return appx.ListForCurrentUser()
@@ -48,7 +51,7 @@ public sealed class DebloatService(IAppxApi appx, IActionLog log, string history
             {
                 var entry = AppCatalog.Find(p.Name);
                 var name = entry?.FrenchName ?? (string.IsNullOrWhiteSpace(p.DisplayName) || p.DisplayName.StartsWith("ms-resource:") ? p.Name : p.DisplayName);
-                return new DebloatCandidate(p, name, entry?.Policy ?? AppPolicy.Optional);
+                return new DebloatCandidate(p, name, AppCatalog.PolicyOf(p.Name));
             })
             .Where(c => c.Policy != AppPolicy.Never)
             .OrderBy(c => c.Policy)
@@ -61,8 +64,8 @@ public sealed class DebloatService(IAppxApi appx, IActionLog log, string history
         var results = new List<DebloatResult>();
         foreach (var app in apps)
         {
-            // Double sécurité : une appli « jamais » ne peut pas être retirée, même si elle arrive ici.
-            if (AppCatalog.Find(app.Package.Name)?.Policy == AppPolicy.Never)
+            // Double sécurité : une appli « jamais » ou inconnue ne peut pas être retirée, même si elle arrive ici.
+            if (AppCatalog.PolicyOf(app.Package.Name) == AppPolicy.Never)
             {
                 results.Add(new(app, false, "Appli protégée : jamais retirée."));
                 continue;

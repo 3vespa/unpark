@@ -90,8 +90,11 @@ public sealed class StartupService(SettingContext ctx, ILogonTaskApi tasks, Star
     }
 }
 
-/// <summary>Active ou désactive une entrée de démarrage, avec sauvegarde de l'état d'origine.</summary>
-public sealed class StartupToggle(SettingContext ctx, ILogonTaskApi tasks, StartupEntry entry, bool enable) : ISetting
+/// <summary>
+/// Active ou désactive une entrée de démarrage, avec sauvegarde de l'état d'origine.
+/// Les programmes des anti-triche et de Sécurité Windows ne peuvent pas être désactivés (les réactiver reste possible).
+/// </summary>
+public sealed class StartupToggle(SettingContext ctx, ILogonTaskApi tasks, StartupEntry entry, bool enable) : ISetting, Unpark.Core.Gaming.IConditionalSetting
 {
     internal static string TaskKey(StartupEntry e) => $"text:task:{e.TaskPath}";
 
@@ -102,12 +105,15 @@ public sealed class StartupToggle(SettingContext ctx, ILogonTaskApi tasks, Start
 
     public bool IsApplied() => CurrentEnabled() == enable;
 
+    public string? UnavailableReason() => enable ? null : entry.Protection;
+
     private bool CurrentEnabled() => entry.ApprovedPath is { } path
         ? StartupService.IsEnabled(ctx.Registry.Get(path))
         : tasks.List().FirstOrDefault(t => t.Path == entry.TaskPath)?.Enabled ?? entry.Enabled;
 
     public void Apply()
     {
+        if (UnavailableReason() is { } reason) throw new InvalidOperationException(reason);
         if (entry.ApprovedPath is { } path)
         {
             var current = ctx.Registry.Get(path);

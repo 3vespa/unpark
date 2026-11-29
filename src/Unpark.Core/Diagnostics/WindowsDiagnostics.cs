@@ -289,6 +289,8 @@ public sealed class WindowsDiagnostics(
         {
             using (p)
             {
+                // Anti-triche : jamais ouverts, même en lecture (le nom vient de la liste des processus, sans les ouvrir).
+                if (Unpark.Core.Gaming.AntiCheat.IsAntiCheatProcess(p.ProcessName)) continue;
                 try { map[p.Id] = (p.ProcessName, p.TotalProcessorTime); }
                 catch { /* processus protégé ou terminé */ }
             }

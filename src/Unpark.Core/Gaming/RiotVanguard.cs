@@ -4,14 +4,13 @@ namespace Unpark.Core.Gaming;
 
 /// <summary>
 /// Riot Vanguard, l'anti-triche de Valorant et League of Legends. Il peut exiger l'Intégrité de la mémoire (HVCI) :
-/// sans elle, le jeu peut refuser de se lancer (erreur VAN: RESTRICTION).
-/// Détection en lecture seule : présence des services vgc (service utilisateur) ou vgk (pilote noyau) dans le registre.
+/// sans elle, le jeu peut refuser de se lancer (erreur VAN: RESTRICTION). S'il est installé, Unpark bloque le réglage
+/// qui la désactive. Détection en lecture seule : services vgc (service utilisateur) ou vgk (pilote noyau) dans le registre.
 /// </summary>
 public static class RiotVanguard
 {
     public const string Warning =
-        "Riot Vanguard (Valorant, League of Legends) peut exiger l'Intégrité de la mémoire. " +
-        "La désactiver peut bloquer le lancement du jeu (erreur VAN: RESTRICTION). Déconseillé si tu joues aux jeux Riot.";
+        "Riot Vanguard peut exiger l'Intégrité de la mémoire. La désactiver peut bloquer le lancement de Valorant (erreur VAN: RESTRICTION).";
 
     public static IReadOnlyList<string> ServiceNames { get; } = ["vgc", "vgk"];
 

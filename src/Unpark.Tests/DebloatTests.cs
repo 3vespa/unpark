@@ -43,7 +43,7 @@ public class DebloatTests : IDisposable
     }
 
     [Fact]
-    public void Liste_sure_cochee_le_reste_decoche()
+    public void Liste_sure_cochee_le_reste_decoche_et_appli_inconnue_jamais_proposee()
     {
         _appx.Add("Microsoft.BingNews", "Microsoft News").Add("Clipchamp.Clipchamp").Add("king.com.CandyCrushSaga")
              .Add("Microsoft.XboxGamingOverlay").Add("SpotifyAB.SpotifyMusic").Add("Contoso.MonAppli", "Mon appli");
@@ -53,8 +53,7 @@ public class DebloatTests : IDisposable
         Assert.True(c.Single(x => x.Package.Name == "king.com.CandyCrushSaga").DefaultChecked);
         Assert.False(c.Single(x => x.Package.Name == "Microsoft.XboxGamingOverlay").DefaultChecked);  // Game Bar décochée
         Assert.False(c.Single(x => x.Package.Name == "SpotifyAB.SpotifyMusic").DefaultChecked);
-        Assert.Equal("Mon appli", c.Single(x => x.Package.Name == "Contoso.MonAppli").DisplayName);
-        Assert.False(c.Single(x => x.Package.Name == "Contoso.MonAppli").DefaultChecked);
+        Assert.DoesNotContain(c, x => x.Package.Name == "Contoso.MonAppli"); // inconnue : peut-être un jeu, jamais proposée
         Assert.Equal(AppPolicy.Recommended, c[0].Policy);   // recommandées en premier
     }
 

@@ -162,31 +162,6 @@ public class GamingTests : IDisposable
         _reg.Values[new RegPath(RegHive.LocalMachine, @"SYSTEM\CurrentControlSet\Services\Riot", "ImagePath")] = RegValue.String("x");
         Assert.False(RiotVanguard.IsInstalled(_reg));
     }
-
-    [Fact]
-    public void Integrite_de_la_memoire_avec_Riot_Vanguard_avertissement_sur_la_ligne_et_la_confirmation_mais_toujours_applicable()
-    {
-        var hvci = Get(GamingSettings.MemoryIntegrityId);
-        var risky = (IRiskWarningSetting)hvci;
-        Assert.Null(risky.RiskWarning());
-        Assert.DoesNotContain("Vanguard", ((IWarnedSetting)hvci).Warning);
-
-        _reg.Values[new RegPath(RegHive.LocalMachine, RiotVanguard.ServiceKey("vgk"), "Start")] = RegValue.DWord(0);
-        Assert.Equal(RiotVanguard.Warning, risky.RiskWarning());
-        Assert.Contains("VAN: RESTRICTION", RiotVanguard.Warning);
-        Assert.Contains("Déconseillé si tu joues aux jeux Riot", RiotVanguard.Warning);
-
-        // Confirmation : l'avertissement Vanguard en premier, l'avertissement de sécurité habituel ensuite.
-        var warning = ((IWarnedSetting)hvci).Warning;
-        Assert.StartsWith("⚠ " + RiotVanguard.Warning, warning);
-        Assert.Contains("réduit la sécurité de Windows", warning);
-
-        // Toujours disponible et applicable (seulement déconseillé).
-        Assert.Null(((IConditionalSetting)hvci).UnavailableReason());
-        _reg.Values[MemoryIntegritySetting.EnabledPath] = RegValue.DWord(1);
-        hvci.Apply();
-        Assert.Equal(RegValue.DWord(0), _reg.Get(MemoryIntegritySetting.EnabledPath));
-    }
 }
 
 public class HagsAdviceTests

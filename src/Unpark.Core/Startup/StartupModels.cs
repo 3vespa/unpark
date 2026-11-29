@@ -26,6 +26,11 @@ public sealed record StartupEntry(
     /// <summary>Identifiant stable, utilisé comme clé dans backup.json.</summary>
     public string Id => $"startup:{Source}:{(Source == StartupSource.LogonTask ? TaskPath : Name)}";
 
+    /// <summary>
+    /// Programme utilisé par un anti-triche ou par Sécurité Windows : Unpark refuse de le désactiver (null sinon).
+    /// </summary>
+    public string? Protection => Unpark.Core.Gaming.AntiCheat.StartupProtection(Name, Command);
+
     public string DisplayName => Source is StartupSource.FolderUser or StartupSource.FolderCommon && Name.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)
         ? Name[..^4]
         : Name;

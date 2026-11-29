@@ -40,11 +40,11 @@ Unpark ne garde que des réglages à l'effet reconnu, et dit honnêtement ce que
 | **Optimisations pour les jeux en fenêtre** (Windows 11) | Latence plus basse en fenêtre sans bordure, Auto HDR et VRR en fenêtré. | ✅ |
 | **HAGS** | Nécessaire pour DLSS Frame Generation (RTX 40/50, recommandé seulement là). Ailleurs, effet quasi nul et peut réserver de la mémoire vidéo sur les cartes de 6-8 Go. Redémarrage requis. | ✅ |
 | **Accélération de la souris désactivée** | Aucun gain de FPS : rend la visée constante. | ✅ |
-| **Intégrité de la mémoire désactivée** | 0 à ~10 % selon le processeur et le jeu, **mais moins de sécurité**. Jamais dans le profil 1 clic, avertissement avant. Redémarrage requis. **Riot Vanguard installé** : avertissement rouge (voir ci-dessous). | ✅ |
-| **Démarrage** | Windows démarre plus vite ; en jeu, utile seulement si ces programmes consomment en fond. | ✅ réactiver remet l'état d'origine |
+| **Intégrité de la mémoire désactivée** | 0 à ~10 % selon le processeur et le jeu, **mais moins de sécurité**. Jamais dans le profil 1 clic, avertissement avant. Redémarrage requis. **Bloqué si Riot Vanguard est installé** (voir [Compatibilité anti-triche](#4-compatibilité-anti-triche)). | ✅ (« Annuler » reste toujours possible) |
+| **Démarrage** | Windows démarre plus vite ; en jeu, utile seulement si ces programmes consomment en fond. Les programmes des anti-triche et de Sécurité Windows ne peuvent pas être désactivés. | ✅ réactiver remet l'état d'origine |
 | **Nettoyage** | Espace disque uniquement, aucun effet sur les FPS (corbeille décochée par défaut). | ❌ fichiers supprimés pour de bon |
 | **Optimisation des lecteurs** (page Nettoyage) | Entretien du disque : temps de chargement et longévité, aucun effet direct sur les FPS. TRIM pour un SSD, défragmentation pour un disque dur, jamais de défragmentation sur un SSD. | — entretien normal de Windows ; l'activation de l'optimisation planifiée, elle, est annulable ✅ |
-| **Debloat** | Rangement : quasi aucun effet sur les FPS. Le Store, la Calculatrice, Photos, le Terminal et les applis Xbox ne sont jamais proposés. | ⚠️ réinstallation depuis le Microsoft Store (bouton dans la page) |
+| **Debloat** | Rangement : quasi aucun effet sur les FPS. Seules les applis connues de la liste d'Unpark sont proposées : jamais le Store, la Calculatrice, Photos, le Terminal, les applis Xbox, Sécurité Windows, un jeu (Store / Game Pass) ni une appli inconnue. | ⚠️ réinstallation depuis le Microsoft Store (bouton dans la page) |
 | **Diagnostic** | Lecture seule : RAM (XMP/EXPO, double canal), fréquence de l'écran, pilote graphique, erreurs, disques, réseau… avec des corrections directement sur la ligne (voir ci-dessous). **« Copier le rapport »** pour Discord. | ✅ la fréquence de l'écran (« Tout annuler ») |
 | **Infos système** | Processeur, carte graphique, mémoire, disques… Bouton **« Copier le résumé »**. | — |
 
@@ -88,17 +88,42 @@ Sur la ligne du problème, sans changer de page :
 - **Pilote graphique ancien** : **« Mettre à jour »** ouvre la page officielle de NVIDIA, AMD ou Intel selon ta carte. Unpark ne télécharge et n'installe jamais de pilote.
 - **Intégrité de la mémoire désactivée alors que Riot Vanguard est installé** : ligne en **orange** avec un bouton **« Réactiver »**. Si c'est Unpark qui l'avait désactivée, le bouton annule ce réglage (valeur d'origine remise, redémarrage nécessaire). Sinon, Unpark n'y touche pas lui-même : il ouvre **Sécurité Windows → Isolation du noyau**, où tu la réactives. Le rapport copié le signale aussi. Si elle est activée, la ligne est verte et Unpark ne propose pas de la désactiver.
 
-### Riot Vanguard (Valorant, League of Legends)
-
-Unpark détecte Riot Vanguard (services Windows `vgc` ou `vgk`, lecture seule). S'il est installé, le réglage **« Intégrité de la mémoire désactivée »** affiche, sur sa ligne et en tête de la fenêtre de confirmation :
-
-> Riot Vanguard (Valorant, League of Legends) peut exiger l'Intégrité de la mémoire. La désactiver peut bloquer le lancement du jeu (erreur VAN: RESTRICTION). Déconseillé si tu joues aux jeux Riot.
-
-Le bouton **Appliquer** reste disponible mais passe en **rouge**. Si un jeu Riot refuse de se lancer : bouton **Annuler** du réglage (ou **« Réactiver »** dans le Diagnostic), puis redémarre.
-
 > Le mode dynamique a été retiré en v0.9.1. Si tu l'avais activé avec une ancienne version, **Tout annuler** supprime encore sa tâche de démarrage.
 
-## 4. Mises à jour
+## 4. Compatibilité anti-triche
+
+**Unpark ne modifie aucune fonction de sécurité exigée par Valorant (Vanguard) ou les autres anti-triche, n'installe aucun pilote et ne touche jamais aux fichiers des jeux.**
+
+Anti-triche pris en compte : **Riot Vanguard** (Valorant, League of Legends), **FACEIT**, **Easy Anti-Cheat**, **BattlEye**.
+
+- **Jamais touchés** : TPM, Secure Boot, VBS, IOMMU / protection DMA, virtualisation (hyperviseur), Windows Defender, pare-feu, signature des pilotes, services de sécurité de Windows. Aucune commande `bcdedit`, aucun service désactivé.
+- **Aucun pilote** : Unpark n'installe et ne charge aucun pilote noyau (c'est pour ça qu'il n'affiche pas la température du processeur).
+- **Jeux** : Unpark ne lit, ne modifie, ne supprime ni ne déplace aucun fichier de jeu, et n'ouvre jamais les processus des jeux ni des anti-triche (pas même pour lire leur consommation dans le Diagnostic). Les bibliothèques Steam et Epic sont seulement lues pour savoir sur quel disque sont les jeux.
+- **Intégrité de la mémoire** : si Riot Vanguard est installé (services Windows `vgc` ou `vgk`), le réglage qui la désactive est **bloqué** (grisé), avec l'explication : « Riot Vanguard peut exiger l'Intégrité de la mémoire. La désactiver peut bloquer le lancement de Valorant (erreur VAN: RESTRICTION). » **Annuler** reste possible pour la réactiver. Dans le **Diagnostic**, si Vanguard est installé et qu'elle est désactivée : ligne **orange** avec un bouton **« Réactiver »**.
+- **Démarrage** : les programmes de Riot Vanguard, FACEIT, Easy Anti-Cheat, BattlEye et de Sécurité Windows sont marqués « Protégé » et ne peuvent pas être désactivés.
+- **Debloat** : une appli que la liste d'Unpark ne connaît pas n'est jamais proposée (ce peut être un jeu du Store ou du Game Pass). Les applis d'éditeurs de jeux et d'anti-triche, Gaming Services, les composants Xbox et Sécurité Windows sont toujours protégés, même si on essaie de les retirer de force.
+
+Ces garanties sont vérifiées par des tests automatiques à chaque compilation (`AntiCheatTests`).
+
+### Audit des réglages
+
+| Réglage | Risque pour les anti-triche | Ce qui est fait |
+| --- | --- | --- |
+| Plan d'alimentation Unpark Performance (cœurs, états du processeur, boost, ASPM, USB, disque, Wi-Fi) | Aucun | Réglages d'alimentation uniquement |
+| Mode Jeu, enregistrement Game Bar, jeux en fenêtre | Aucun | — |
+| HAGS (planification GPU) | Aucun | Fonction d'affichage, pas de sécurité |
+| Accélération de la souris | Aucun | — |
+| **Intégrité de la mémoire désactivée** | **Incompatible avec Riot Vanguard** ; à surveiller pour les autres | **Bloqué si Vanguard est installé**, jamais dans le 1 clic, avertissement sinon |
+| Gaming en 1 clic | Aucun | N'inclut jamais l'Intégrité de la mémoire |
+| Démarrage | À surveiller (désactiver l'icône d'un anti-triche ou de Sécurité Windows) | **Corrigé** : ces programmes sont protégés |
+| Debloat | À surveiller (une appli inconnue pouvait être un jeu du Store) | **Corrigé** : applis inconnues jamais proposées, éditeurs de jeux et d'anti-triche protégés |
+| Nettoyage (temporaires, cache Windows Update, corbeille) | Aucun | Fichiers en cours d'utilisation et de moins de 2 h épargnés ; Windows Update seulement mis en pause, puis relancé |
+| Optimisation des lecteurs (TRIM / défragmentation) | Aucun | Outil de Windows (`defrag.exe`) |
+| Fréquence de l'écran (Diagnostic) | Aucun | — |
+| Diagnostic | Aucun (lecture seule) | **Durci** : les processus des anti-triche ne sont jamais ouverts |
+| Mises à jour d'Unpark, point de restauration | Aucun | — |
+
+## 5. Mises à jour
 
 À partir de la **v0.10.0**, Unpark se met à jour tout seul, comme Steam ou Discord :
 
@@ -113,7 +138,7 @@ Le bouton **Appliquer** reste disponible mais passe en **rouge**. Si un jeu Riot
 
 > Depuis la v0.9.1 ou avant, télécharge la v0.10.0 une dernière fois à la main : les anciennes versions ne savent pas se mettre à jour.
 
-## 5. Tout annuler
+## 6. Tout annuler
 
 Trois niveaux, du plus simple au plus radical :
 
@@ -124,7 +149,7 @@ Trois niveaux, du plus simple au plus radical :
 
 > Le nettoyage et les applis retirées (Debloat) ne reviennent pas avec « Tout annuler ». Les applis se réinstallent depuis le Microsoft Store (page Debloat → « Réinstaller (Store) »).
 
-## 6. En cas de souci
+## 7. En cas de souci
 
 - **Journal** : chaque action est notée dans `%AppData%\Unpark\logs\` (Accueil → « Ouvrir les journaux »). Envoie le fichier du jour sur Discord.
 - **Mise à jour** : l'ancienne version est gardée à côté de l'exe (`….exe.old`) jusqu'au lancement suivant. Si une mise à jour a mal tourné et qu'Unpark ne s'ouvre plus, supprime le nouvel exe et retire `.old` du nom de l'ancien (ex. `Unpark.exe.old` → `Unpark.exe`).
