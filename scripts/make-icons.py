@@ -9,6 +9,7 @@ Produit :
   site/favicon.ico                  favicon (16, 32, 48 px)
   site/apple-touch-icon.png         180 px (écran d'accueil iPhone)
   site/logo.svg, site/favicon.svg   logo vectoriel
+  installer/welcome.bmp, header.bmp images de l'assistant d'installation (NSIS)
 
 Le premier rectangle (le contour vert) est retiré pour 48 px et moins : trop fin pour rester lisible.
 Le carré blanc a un contour sombre (3 unités) pour rester visible sur fond clair (barre des tâches en thème clair).
@@ -143,6 +144,27 @@ def icon_image(size):
     return size, (png_bytes(rows) if size >= 256 else bmp_bytes(rows))
 
 
+def wizard_bmp(width, height, background, logo_size, logo_x, logo_y):
+    """Image de l'assistant d'installation NSIS : BMP 24 bits (sans transparence), logo composé sur un fond uni."""
+    logo = render(logo_size, with_outline=True)
+    rows = []
+    for j in range(height):
+        row = []
+        for i in range(width):
+            px = background
+            li, lj = i - logo_x, j - logo_y
+            if 0 <= li < logo_size and 0 <= lj < logo_size:
+                r, g, b, a = logo[lj][li]
+                k = a / 255
+                px = (round(r * k + background[0] * (1 - k)), round(g * k + background[1] * (1 - k)), round(b * k + background[2] * (1 - k)))
+            row.append(px)
+        rows.append(row)
+    stride = (width * 3 + 3) // 4 * 4
+    pixels = b"".join(bytes(c for px in row for c in (px[2], px[1], px[0])) + b"\x00" * (stride - width * 3) for row in reversed(rows))
+    info = struct.pack("<IiiHHIIiiII", 40, width, height, 1, 24, 0, len(pixels), 2835, 2835, 0, 0)
+    return b"BM" + struct.pack("<IHHI", 14 + len(info) + len(pixels), 0, 0, 14 + len(info)) + info + pixels
+
+
 def main():
     app_ico = ROOT / "src" / "Unpark" / "Assets" / "Unpark.ico"
     app_ico.parent.mkdir(parents=True, exist_ok=True)
@@ -158,6 +180,13 @@ def main():
     favicon = LOGO_SVG.replace(LOGO_SVG[LOGO_SVG.index('<rect x="55"'):LOGO_SVG.index('<rect x="16" y="54"')], "")
     (site / "favicon.svg").write_text(favicon + "\n", encoding="utf-8")
     print("✓ site/favicon.ico, site/apple-touch-icon.png, site/logo.svg, site/favicon.svg")
+
+    # Assistant d'installation (NSIS) : bandeau des pages Bienvenue / Terminé (164×314) et en-tête des autres pages (150×57).
+    installer = ROOT / "installer"
+    installer.mkdir(exist_ok=True)
+    (installer / "welcome.bmp").write_bytes(wizard_bmp(164, 314, DARK, 112, 26, 101))
+    (installer / "header.bmp").write_bytes(wizard_bmp(150, 57, WHITE, 45, 99, 6))
+    print("✓ installer/welcome.bmp, installer/header.bmp")
 
 
 if __name__ == "__main__":

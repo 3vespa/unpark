@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Signe un exe pour la mise à jour intégrée : écrit <exe>.sig à côté (à publier avec la release).
 # Utilisation : scripts/sign-update.sh releases/Unpark-vX.Y.Z.exe X.Y.Z
+#           ou : scripts/sign-update.sh releases/Unpark-Setup-vX.Y.Z.exe X.Y.Z  (installateur : même format, pour vérifier
+#                son authenticité ; l'appli refuse de l'utiliser comme mise à jour, le nom signé n'étant pas Unpark-vX.Y.Z.exe)
 # Appelé par scripts/prepare-release.sh. La clé privée n'est jamais copiée ni affichée.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -17,7 +19,8 @@ case "$(stat -c %a "$KEY")" in
 esac
 
 NAME="$(basename "$EXE")"
-[ "$NAME" = "Unpark-v$VERSION.exe" ] || { echo "✗ Le fichier doit s'appeler Unpark-v$VERSION.exe (reçu : $NAME)."; exit 1; }
+[ "$NAME" = "Unpark-v$VERSION.exe" ] || [ "$NAME" = "Unpark-Setup-v$VERSION.exe" ] \
+  || { echo "✗ Le fichier doit s'appeler Unpark-v$VERSION.exe ou Unpark-Setup-v$VERSION.exe (reçu : $NAME)."; exit 1; }
 
 # La clé privée doit correspondre à la clé publique intégrée dans l'appli, sinon aucune appli installée n'accepterait la mise à jour.
 PUB="$(openssl pkey -in "$KEY" -pubout -outform DER | tail -c 32 | base64 -w0)"

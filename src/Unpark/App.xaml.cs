@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Markup;
 using System.Windows.Threading;
+using Unpark.Core;
+using Unpark.Core.Install;
 using Unpark.Services;
 
 namespace Unpark;
@@ -33,6 +35,22 @@ public partial class App : Application
 
         AppServices.Init();
         base.OnStartup(e);
+        NoteExeLocation();
+
+        if (e.Args.Contains(UninstallRevertArg, StringComparer.OrdinalIgnoreCase))
+        {
+            // Lancé par le désinstalleur : « Tout annuler », récapitulatif, puis fermeture (aucune mise à jour, aucune fenêtre principale).
+            int code;
+            try { code = SafetyFlow.RevertAllForUninstaller(); }
+            catch (Exception ex)
+            {
+                AppServices.Current.Log.Error("Désinstallation : « Tout annuler » impossible", ex);
+                ShowError($"« Tout annuler » n'a pas pu se faire :\n\n{Innermost(ex).Message}\n\nDétails dans le journal : %AppData%\\Unpark\\logs.");
+                code = 1;
+            }
+            Shutdown(code);
+            return;
+        }
 
         if (e.Args.Contains("--tray", StringComparer.OrdinalIgnoreCase))
         {
@@ -73,6 +91,29 @@ public partial class App : Application
             AppServices.Current.Log.Error("Ouverture de la fenêtre impossible", ex);
             ShowError($"Unpark n'a pas pu s'ouvrir :\n\n{Innermost(ex).Message}\n\nLes détails sont dans le journal : %AppData%\\Unpark\\logs.");
             Shutdown(1);
+        }
+    }
+
+    /// <summary>Argument passé par le désinstalleur (installer/unpark.nsi).</summary>
+    public const string UninstallRevertArg = "--tout-annuler";
+
+    /// <summary>
+    /// Note dans le journal d'où tourne l'exe (version installée ou portable : utile pour diagnostiquer l'épinglage),
+    /// et corrige la version affichée dans « Applications installées » après une mise à jour automatique.
+    /// </summary>
+    private static void NoteExeLocation()
+    {
+        var s = AppServices.Current;
+        try
+        {
+            var exe = Environment.ProcessPath;
+            var installed = InstalledCopy.IsInstalled(s.Registry, exe);
+            s.Log.Info($"Exe : {exe} ({(installed ? "version installée" : "version portable")})");
+            if (installed) InstalledCopy.SyncDisplayVersion(s.Registry, exe, AppInfo.Version, s.Log);
+        }
+        catch (Exception ex)
+        {
+            s.Log.Warn($"Emplacement de l'exe non vérifié : {ex.Message}");
         }
     }
 

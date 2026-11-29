@@ -140,6 +140,32 @@ public static class SafetyFlow
         else Dialogs.Warn($"{results.Count - failed.Count} réglage(s) annulé(s), {failed.Count} en échec :\n\n{string.Join("\n", failed.Select(f => "• " + f.Message))}\n\nDétails dans le journal.{restart}");
     }
 
+    /// <summary>
+    /// « Unpark.exe --tout-annuler », lancé par le désinstalleur après sa propre question (pas de seconde confirmation),
+    /// sans fenêtre principale. Code de sortie : 0 = tout est remis (ou rien à remettre), 1 = au moins un échec.
+    /// </summary>
+    public static int RevertAllForUninstaller()
+    {
+        var entries = S.Backup.Entries;
+        S.Log.Info($"Désinstallation : « Tout annuler » demandé ({entries.Count} réglage(s) à remettre)");
+        if (entries.Count == 0)
+        {
+            Dialogs.Info("Aucun réglage n'a été modifié par Unpark : rien à remettre.");
+            return 0;
+        }
+        var results = S.Engine.RevertAll();
+        var failed = results.Where(r => !r.Success).ToList();
+        var restart = results.Any(r => r.RestartRequired) ? "\n\nRedémarre le PC pour terminer." : "";
+        if (failed.Count == 0)
+        {
+            Dialogs.Info($"Réglages Windows remis comme avant Unpark ({results.Count} réglage(s)).{restart}");
+            return 0;
+        }
+        Dialogs.Warn($"{results.Count - failed.Count} réglage(s) remis, {failed.Count} en échec :\n\n{string.Join("\n", failed.Select(f => "• " + f.Message))}\n\n" +
+                     $"Détails dans le journal (%AppData%\\Unpark\\logs).{restart}");
+        return 1;
+    }
+
     private static void Report(OperationResult result)
     {
         if (!result.Success) Dialogs.Error(result.Message);

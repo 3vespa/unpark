@@ -6,18 +6,32 @@ Fonctionne sur **Windows 10 (22H2)** et **Windows 11**. Rien à installer : c'es
 
 ---
 
-## 1. Télécharger et lancer
+## 1. Télécharger et installer
 
-1. Télécharge `Unpark-vX.Y.Z.exe` (le lien est sur Discord). Range-le où tu veux (Bureau, Documents…).
-2. Double-clique dessus.
-3. **Windows SmartScreen bloque ?** C'est normal : l'appli n'est pas signée (une signature coûte cher pour une appli entre potes).
-   Clique sur **« Informations complémentaires »**, puis sur **« Exécuter quand même »**.
-4. Windows demande **« Voulez-vous autoriser cette application à apporter des modifications ? »** → **Oui**.
-   Unpark a besoin des droits administrateur pour changer les réglages de Windows.
+Deux façons, au choix (sur le site : https://unpark.vespa.workers.dev) :
+
+**Installateur (conseillé)** : `Unpark-Setup-vX.Y.Z.exe`
+1. Double-clique dessus. **Windows SmartScreen bloque ?** C'est normal : l'appli n'a pas de signature Windows (elle coûte cher pour une appli entre potes). Clique sur **« Informations complémentaires »**, puis sur **« Exécuter quand même »**, puis **Oui** à la demande d'autorisation.
+2. Assistant : **Bienvenue** → **dossier** (par défaut `C:\Program Files\Unpark`) → cases **« Créer un raccourci sur le bureau »** et **« Lancer Unpark à la fin »** → installation → terminé.
+3. Unpark est dans le **menu Démarrer** (clic droit → **Épingler à la barre des tâches** pour l'avoir sous la main) et dans **Paramètres → Applications installées**, avec son icône et sa version.
+4. Réinstaller par-dessus (nouvelle version téléchargée à la main) met à jour proprement, sans doublon, en gardant tes réglages.
+
+**Version portable** : `Unpark-vX.Y.Z.exe`, un seul fichier, rien à installer. Range-le où tu veux et double-clique dessus (même alerte SmartScreen).
+
+Dans les deux cas, Unpark demande les droits administrateur à chaque lancement : il en a besoin pour changer les réglages de Windows. Les deux versions partagent les mêmes réglages (`%AppData%\Unpark`) : passer de l'une à l'autre ne fait rien perdre.
 
 > Le premier lancement peut prendre 2-3 secondes (l'exe se décompresse).
 
-> **Ton antivirus râle ?** Une appli qui modifie le registre et le plan d'alimentation peut être signalée par erreur. En cas de doute, demande l'empreinte SHA-256 sur Discord et compare-la (PowerShell : `Get-FileHash .\Unpark-vX.Y.Z.exe`).
+> **Ton antivirus râle ?** Une appli qui modifie le registre et le plan d'alimentation peut être signalée par erreur. En cas de doute, compare l'empreinte SHA-256 avec celle du site ou des notes de version (PowerShell : `Get-FileHash .\Unpark-Setup-vX.Y.Z.exe` ou `Get-FileHash .\Unpark-vX.Y.Z.exe`).
+
+### Désinstaller
+
+**Paramètres → Applications installées → Unpark → Désinstaller** (version installée) :
+1. **« Remettre les réglages Windows comme avant Unpark ? »** : **Oui** lance « Tout annuler » (récapitulatif affiché), **Non** laisse tes réglages tels quels.
+2. Question séparée : **supprimer ou garder tes données** (`%AppData%\Unpark` : sauvegarde « Tout annuler », journaux, préférences). Par défaut : garder. Si tu n'as pas remis les réglages, garde-les : sans la sauvegarde, ils ne pourront plus être annulés automatiquement.
+3. Unpark, ses raccourcis et son entrée dans les Applications installées sont supprimés. Seuls ses propres fichiers sont effacés, jamais le reste du dossier.
+
+Version portable : fais d'abord **Accueil → Tout annuler** si tu veux remettre tes réglages, puis supprime l'exe.
 
 ## 2. Le plus simple : « Gaming en 1 clic »
 
@@ -187,7 +201,7 @@ Trois niveaux, du plus simple au plus radical :
 ## 7. En cas de souci
 
 - **Journal** : chaque action est notée dans `%AppData%\Unpark\logs\` (Accueil → « Ouvrir les journaux »). Envoie le fichier du jour sur Discord.
-- **Mise à jour** : l'ancienne version est gardée à côté de l'exe (`….exe.old`) jusqu'au lancement suivant. Si une mise à jour a mal tourné et qu'Unpark ne s'ouvre plus, supprime le nouvel exe et retire `.old` du nom de l'ancien (ex. `Unpark.exe.old` → `Unpark.exe`).
+- **Mise à jour** : elle marche de la même façon pour la version installée (dans `C:\Program Files\Unpark`) et pour la version portable ; la version affichée dans les Applications installées suit. L'ancienne version est gardée à côté de l'exe (`….exe.old`) jusqu'au lancement suivant. Si une mise à jour a mal tourné et qu'Unpark ne s'ouvre plus, supprime le nouvel exe et retire `.old` du nom de l'ancien (ex. `Unpark.exe.old` → `Unpark.exe`).
 - **Sauvegarde** : les réglages d'origine sont dans `%AppData%\Unpark\backup.json`. **Ne supprime pas ce fichier** tant que des réglages Unpark sont actifs, sinon « Tout annuler » ne pourra plus les remettre.
 - **Infos système → Copier le résumé** pour décrire ton PC en une seconde.
 
@@ -238,7 +252,17 @@ python3 scripts/make-icons.py      # régénère les icônes (exe, favicon) à p
 - `site/` : site vitrine statique (HTML + CSS, aucune dépendance, police Space Grotesk hébergée sur place, licence OFL dans `site/fonts/`). Publié comme **Worker Cloudflare à fichiers statiques** : `wrangler.jsonc` à la racine (`npx wrangler deploy`), en-têtes dans `site/_headers`, page `site/404.html` pour les adresses inconnues.
 - L'exe (~70 Mo) va sur **GitHub Releases** : Cloudflare refuse les fichiers statiques de plus de 25 Mo.
 - `scripts/release.conf` : le dépôt GitHub des releases (`pseudo/depot`).
-- `prepare-release.sh` ne publie rien : il signe l'exe, puis affiche les commandes `gh release create` (exe **et** `.sig`) et `wrangler deploy` à lancer soi-même.
+- `prepare-release.sh` ne publie rien : il signe l'exe et l'installateur, met à jour le site, puis affiche la commande `gh release create` (installateur, exe portable et leurs `.sig`).
+- Le site se déploie tout seul quand `main` est poussé (Worker Cloudflare relié au dépôt GitHub) : ne pousser une modification du site qu'au moment de publier.
+
+### Installateur (NSIS)
+
+- **NSIS 3** sur le serveur, une seule fois : `sudo apt install nsis` (compilateur `makensis`, paquet officiel d'Ubuntu). Aucun module tiers.
+- `installer/unpark.nsi` : assistant en français (Bienvenue, dossier, options, installation, terminé), raccourcis menu Démarrer et bureau, entrée « Applications installées » (`HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Unpark`, vue 64 bits, éditeur « Unpark »), désinstalleur (`Unpark.exe --tout-annuler`, question séparée sur `%AppData%\Unpark`, suppression de ses seuls fichiers).
+- `installer/welcome.bmp`, `installer/header.bmp` : images de l'assistant, générées par `scripts/make-icons.py`.
+- `build.sh` compile l'installateur après l'exe (`makensis -WX` : un avertissement arrête la compilation) → `releases/Unpark-Setup-vX.Y.Z.exe`. Il contient le même exe, installé sous le nom fixe `Unpark.exe`.
+- L'installateur est signé comme l'exe (`.sig`, même format). L'appli refuse de l'utiliser comme mise à jour : le nom signé n'est pas `Unpark-vX.Y.Z.exe`. La mise à jour automatique remplace toujours l'exe sur place, installé ou portable ; `InstalledCopy` corrige ensuite la version affichée.
+- Épinglage : la version installée a un chemin fixe et un raccourci dans le menu Démarrer (comme ParkControl), sans identifiant d'application forcé. Le journal note au lancement d'où tourne l'exe (« version installée » ou « version portable »).
 
 ### Clé de signature des mises à jour
 

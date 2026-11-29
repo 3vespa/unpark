@@ -41,10 +41,10 @@
         <img class="hero-logo" src="logo.svg" alt="Logo Unpark" width="112" height="112">
         <h1>Unpark <span class="dash">—</span> <span class="accent">Optimisation PC gaming</span></h1>
         <p class="lead">Les réglages Windows qui comptent vraiment pour le jeu, et rien d'autre. Pas de promesse de +50&nbsp;FPS : tout est optionnel, tout s'annule en un clic.</p>
-        <a class="btn btn-big" href="https://github.com/3vespa/unpark/releases/download/v0.14.0/Unpark-v0.14.0.exe" data-r-href="url">
-          Télécharger <span class="btn-sub">v<span data-r="version">0.14.0</span> · Windows 10 et 11 · gratuit</span>
+        <a class="btn btn-big" href="https://github.com/3vespa/unpark/releases/download/v0.14.0/Unpark-Setup-v0.14.0.exe" data-r-href="setup-url">
+          Télécharger l'installateur <span class="btn-sub">v<span data-r="version">0.14.0</span> · Windows 10 et 11 · gratuit</span>
         </a>
-        <p class="hero-note">Un seul fichier, rien à installer.</p>
+        <p class="hero-note">Installation classique, désinstallation propre. Tu préfères un seul fichier sans installation ? <a href="https://github.com/3vespa/unpark/releases/download/v0.14.0/Unpark-v0.14.0.exe" data-r-href="url">Version portable (exe seul)</a></p>
         <a class="btn-discord" href="https://discord.gg/7HBemp572d" target="_blank" rel="noopener">
           <img src="discord.svg" alt="" width="22" height="22"> Rejoindre le Discord
         </a>
@@ -178,14 +178,16 @@
           <div class="card download">
             <h3>Unpark v<span data-r="version">0.14.0</span></h3>
             <dl class="facts">
-              <dt>Taille</dt><dd data-r="size">68 Mo</dd>
+              <dt>Installateur</dt><dd data-r="setup-size">—</dd>
               <dt>Date</dt><dd data-r="date">29 novembre 2026</dd>
               <dt>Configuration</dt><dd>Windows 10 (22H2) ou Windows 11, 64 bits</dd>
-              <dt>SHA-256</dt><dd><code data-r="sha256">ab50232044547b45e00109c645606afb907e598f404cb1f82d2a2a7c735e7b70</code></dd>
+              <dt>SHA-256</dt><dd><code data-r="setup-sha256">—</code></dd>
             </dl>
-            <a class="btn" href="https://github.com/3vespa/unpark/releases/download/v0.14.0/Unpark-v0.14.0.exe" data-r-href="url">Télécharger l'exe</a>
+            <a class="btn" href="https://github.com/3vespa/unpark/releases/download/v0.14.0/Unpark-Setup-v0.14.0.exe" data-r-href="setup-url">Télécharger l'installateur</a>
             <a class="link" href="https://github.com/3vespa/unpark/releases/latest" data-r-href="latest">Toutes les versions sur GitHub</a>
-            <p class="muted update-note">Déjà installé ? À partir de la v0.10.0, Unpark télécharge les nouvelles versions tout seul et les installe en un clic (« Redémarrer maintenant ») ou à la prochaine ouverture. Pour couper : <strong>Accueil → Mises à jour</strong>. Depuis une version plus ancienne, télécharge la v0.10.0 une dernière fois à la main.</p>
+            <p class="muted">L'installateur met Unpark dans <strong>C:\Program Files\Unpark</strong>, avec un raccourci dans le menu Démarrer (et sur le bureau si tu veux). Il apparaît dans <strong>Paramètres → Applications installées</strong>, d'où tu peux le désinstaller : le désinstalleur propose de remettre tes réglages Windows comme avant.</p>
+            <p class="muted"><strong>Version portable</strong> (un seul fichier, rien à installer) : <a href="https://github.com/3vespa/unpark/releases/download/v0.14.0/Unpark-v0.14.0.exe" data-r-href="url">Unpark-v<span data-r="version">0.14.0</span>.exe</a>, <span data-r="size">68 Mo</span>, SHA-256 <code data-r="sha256">ab50232044547b45e00109c645606afb907e598f404cb1f82d2a2a7c735e7b70</code>.</p>
+            <p class="muted update-note">Déjà installé ? Unpark télécharge les nouvelles versions tout seul et les installe en un clic (« Redémarrer maintenant ») ou à la prochaine ouverture, que tu aies l'installateur ou la version portable (v0.10.0 et plus). Pour couper : <strong>Accueil → Mises à jour</strong>.</p>
           </div>
           <div class="card">
             <h3>Windows affiche une alerte bleue ?</h3>
@@ -195,7 +197,7 @@
               <li>Puis sur <strong>« Exécuter quand même »</strong>.</li>
               <li>Accepte la demande d'autorisation administrateur : Unpark en a besoin pour modifier les réglages de Windows.</li>
             </ol>
-            <p class="muted">Pour vérifier que le fichier n'a pas été modifié, compare son empreinte dans PowerShell :<br><code>Get-FileHash .\Unpark-v<span data-r="version">0.14.0</span>.exe</code></p>
+            <p class="muted">Pour vérifier que le fichier n'a pas été modifié, compare son empreinte dans PowerShell :<br><code>Get-FileHash .\Unpark-Setup-v<span data-r="version">0.14.0</span>.exe</code> (ou <code>.\Unpark-v<span data-r="version">0.14.0</span>.exe</code> pour la version portable)</p>
           </div>
         </div>
         <div class="card help">

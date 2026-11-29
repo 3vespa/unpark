@@ -18,6 +18,8 @@ export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 if ! dotnet --list-sdks | grep -q '^10\.'; then
   echo "✗ SDK .NET 10 introuvable. Installe-le dans ~/.dotnet (sans sudo) : voir README, « Pour le développeur »."; exit 1
 fi
+# Installateur (Unpark-Setup-vX.Y.Z.exe) : NSIS, vérifié avant la compilation (qui prend une minute).
+command -v makensis >/dev/null || { echo "✗ NSIS introuvable (compilateur de l'installateur) : sudo apt install nsis"; exit 1; }
 if [ ! -d "$(dirname "$(command -v dotnet)")/sdk/$(dotnet --version)/Sdks/Microsoft.NET.Sdk.WindowsDesktop" ]; then
   echo "✗ Ce SDK .NET ne contient pas WPF (SDK d'Ubuntu ?). Installe le SDK officiel dans ~/.dotnet."; exit 1
 fi
@@ -57,3 +59,11 @@ SIZE="$(du -h "$OUT" | cut -f1)"
 SHA="$(sha256sum "$OUT" | cut -d' ' -f1)"
 echo "✓ $OUT ($SIZE)"
 echo "  SHA-256 : $SHA"
+
+# Installateur : le MÊME exe, sous le nom fixe Unpark.exe dans Program Files (installer/unpark.nsi).
+# -WX : un avertissement de NSIS arrête la compilation (rien de douteux dans l'installateur).
+SETUP="releases/Unpark-Setup-v$VERSION.exe"
+echo "→ Installateur…"
+makensis -V2 -WX -DVERSION="$VERSION" -DEXE="$ROOT/$OUT" -DOUTFILE="$ROOT/$SETUP" installer/unpark.nsi
+echo "✓ $SETUP ($(du -h "$SETUP" | cut -f1))"
+echo "  SHA-256 : $(sha256sum "$SETUP" | cut -d' ' -f1)"
