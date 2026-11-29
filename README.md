@@ -143,6 +143,17 @@ src/Unpark.Tests/   tests automatiques (tournent sous Linux, Windows simulé)
 releases/           exe publiés (pas dans git)
 ```
 
+### Mesurer les performances (sur le PC Windows)
+
+`scripts/measure.ps1` mesure, sans rien modifier : temps jusqu'à la fenêtre utilisable (1er lancement à part, puis médiane), mémoire au repos, temps de changement de page (1re et 2e ouverture) et taille de l'exe. Dans un **PowerShell en administrateur** (sinon la fenêtre UAC fausse les temps), dans le dossier des exe :
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\measure.ps1 -Exe .\Unpark-v0.10.1.exe, .\Unpark-v0.11.0.exe
+```
+
+Résultats : tableau à l'écran et fichier CSV sur le Bureau. Un exe qui plante est noté en erreur sans arrêter les autres.
+
 ### Logo, site et publication
 
 ```bash
