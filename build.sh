@@ -2,7 +2,18 @@
 # Compile Unpark, lance les tests, publie un .exe Windows autonome et le copie dans releases/.
 # Utilisation : ./build.sh            (refuse d'écraser une version déjà publiée)
 #               ./build.sh --force    (remplace releases/Unpark-vX.Y.Z.exe)
+#               ./build.sh --ci       (GitHub Actions, .github/workflows/build.yml : copie aussi le désinstalleur produit
+#                                      dans releases/uninstall.exe, pour le faire signer ; voir scripts/ci-installer.sh)
 set -euo pipefail
+
+FORCE=0 CI_BUILD=0
+for arg in "$@"; do
+  case "$arg" in
+    --force) FORCE=1 ;;
+    --ci) CI_BUILD=1 FORCE=1 ;;
+    *) echo "✗ Option inconnue : $arg (options : --force, --ci)"; exit 1 ;;
+  esac
+done
 
 cd "$(dirname "$0")"
 ROOT="$(pwd)"
@@ -20,7 +31,10 @@ if ! dotnet --list-sdks | grep -q '^10\.'; then
 fi
 # Installateur (Unpark-Setup-vX.Y.Z.exe) : NSIS, vérifié avant la compilation (qui prend une minute).
 command -v makensis >/dev/null || { echo "✗ NSIS introuvable (compilateur de l'installateur) : sudo apt install nsis"; exit 1; }
-if [ ! -d "$(dirname "$(command -v dotnet)")/sdk/$(dotnet --version)/Sdks/Microsoft.NET.Sdk.WindowsDesktop" ]; then
+# Dossier du SDK choisi (~/.dotnet sur le serveur, celui de setup-dotnet sur GitHub Actions).
+SDK_VERSION="$(dotnet --version)"
+SDK_DIR="$(dotnet --list-sdks | sed -n "s|^$SDK_VERSION \[\(.*\)\]\$|\1|p" | head -1)"
+if [ ! -d "$SDK_DIR/$SDK_VERSION/Sdks/Microsoft.NET.Sdk.WindowsDesktop" ]; then
   echo "✗ Ce SDK .NET ne contient pas WPF (SDK d'Ubuntu ?). Installe le SDK officiel dans ~/.dotnet."; exit 1
 fi
 
@@ -28,7 +42,7 @@ VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Directory.Build.pro
 [ -n "$VERSION" ] || { echo "✗ Version introuvable dans src/Directory.Build.props."; exit 1; }
 OUT="releases/Unpark-v$VERSION.exe"
 
-if [ -e "$OUT" ] && [ "${1:-}" != "--force" ]; then
+if [ -e "$OUT" ] && [ "$FORCE" != 1 ]; then
   echo "✗ $OUT existe déjà. Augmente <Version> dans src/Directory.Build.props, ou relance avec --force."
   exit 1
 fi
@@ -64,6 +78,8 @@ echo "  SHA-256 : $SHA"
 # -WX : un avertissement de NSIS arrête la compilation (rien de douteux dans l'installateur).
 SETUP="releases/Unpark-Setup-v$VERSION.exe"
 echo "→ Installateur…"
-makensis -V2 -WX -DVERSION="$VERSION" -DEXE="$ROOT/$OUT" -DOUTFILE="$ROOT/$SETUP" installer/unpark.nsi
+NSIS_EXTRA=()
+[ "$CI_BUILD" = 1 ] && NSIS_EXTRA=(-DUNINSTALLER_OUT="$ROOT/releases/uninstall.exe")
+makensis -V2 -WX -DVERSION="$VERSION" -DEXE="$ROOT/$OUT" -DOUTFILE="$ROOT/$SETUP" "${NSIS_EXTRA[@]}" installer/unpark.nsi
 echo "✓ $SETUP ($(du -h "$SETUP" | cut -f1))"
 echo "  SHA-256 : $(sha256sum "$SETUP" | cut -d' ' -f1)"

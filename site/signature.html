@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Politique de signature du code (Code signing policy) — Unpark</title>
+  <meta name="description" content="Comment les fichiers d'Unpark sont construits et signés, qui approuve chaque signature, et ce que l'appli envoie sur Internet.">
+  <meta name="theme-color" content="#0F1115">
+  <link rel="canonical" href="https://unpark.fr/signature">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="/" aria-label="Unpark, accueil">
+        <img src="/logo.svg" alt="" width="32" height="32">
+        <span>Unpark</span>
+      </a>
+      <nav class="nav-links" aria-label="Navigation">
+        <a href="/">Accueil</a>
+        <a class="nav-cta" href="/#telechargement">Télécharger</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="section policy">
+    <div class="wrap">
+      <h1>Politique de signature du code</h1>
+      <p class="lead">Code signing policy</p>
+
+      <div class="card policy-status">
+        <p><strong>Statut :</strong> demande de signature gratuite pour les logiciels libres en cours auprès de SignPath Foundation.
+          Les versions publiées jusqu'ici (v1.0.3 comprise) <strong>ne sont pas encore signées</strong> par Authenticode : Windows affiche
+          « Éditeur inconnu ». Cette page sera mise à jour dès la première version signée.</p>
+      </div>
+
+      <h2>Signature</h2>
+      <p>Free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a>.</p>
+      <p>Les fichiers signés affichent l'éditeur <strong>« SignPath Foundation »</strong> (clic droit sur le fichier → Propriétés → Signatures numériques).
+        Sont signés, et seulement eux :</p>
+      <ul>
+        <li><code>Unpark-Setup-vX.Y.Z.exe</code> : l'installateur ;</li>
+        <li><code>Unpark-vX.Y.Z.exe</code> : l'appli (version portable, la même que celle installée sous le nom <code>Unpark.exe</code>) ;</li>
+        <li><code>uninstall.exe</code> : le désinstalleur, placé par l'installateur dans le dossier d'Unpark.</li>
+      </ul>
+      <p>Aucun fichier d'un autre projet n'est signé avec ce certificat. Nom de produit : « Unpark » ; version : celle de la release (par exemple 1.0.3).</p>
+
+      <h2>Comment les fichiers sont construits</h2>
+      <ul>
+        <li>Le code source est public : <a href="https://github.com/3vespa/unpark">github.com/3vespa/unpark</a>, sous licence <a href="https://github.com/3vespa/unpark/blob/main/LICENSE">GPL-3.0</a>.</li>
+        <li>Chaque version est compilée à partir de ce code par <a href="https://github.com/3vespa/unpark/actions/workflows/build.yml">GitHub Actions</a>, sur les machines hébergées par GitHub, à partir du tag de la version (<code>vX.Y.Z</code>).
+          Le script de compilation (<code>build.sh</code>) et le script de l'installateur (<code>installer/unpark.nsi</code>) sont dans le dépôt.</li>
+        <li>Les fichiers compilés sont envoyés à SignPath, qui vérifie qu'ils viennent bien de cette compilation. <strong>Chaque demande de signature est approuvée à la main</strong> par un approbateur (voir ci-dessous) : rien n'est signé automatiquement.</li>
+        <li>Les composants tiers inclus dans l'appli (environnement .NET, CommunityToolkit.Mvvm, BouncyCastle) sont des logiciels libres ; ils ne sont pas signés séparément avec ce certificat.</li>
+        <li>Indépendamment d'Authenticode, la mise à jour intégrée n'installe qu'un exe signé avec la clé Ed25519 d'Unpark, et le site publie l'empreinte SHA-256 de chaque fichier.</li>
+      </ul>
+
+      <h2>Rôles de l'équipe</h2>
+      <ul>
+        <li><strong>Auteurs (committers) et relecteurs (reviewers)</strong> : <a href="https://github.com/3vespa">3vespa</a>. Toute modification proposée par quelqu'un d'autre est relue avant d'être intégrée.</li>
+        <li><strong>Approbateurs (approvers)</strong> : <a href="https://github.com/3vespa">3vespa</a>.</li>
+      </ul>
+      <p>Les comptes GitHub et SignPath des membres de l'équipe sont protégés par la double authentification.</p>
+
+      <h2>Confidentialité</h2>
+      <p>Unpark n'a ni compte, ni publicité, ni statistiques d'utilisation. Il ne contacte qu'un seul service, et seulement pour la mise à jour :</p>
+      <ul>
+        <li><strong>Mise à jour automatique</strong> (option « Mettre à jour Unpark automatiquement » sur l'Accueil, activée par défaut, désactivable à tout moment) :
+          à chaque lancement, Unpark lit la dernière version publiée sur <code>api.github.com</code> (dépôt <code>3vespa/unpark</code>) et, s'il y en a une plus récente, la télécharge depuis <code>github.com</code>.
+          GitHub reçoit l'adresse IP et l'identifiant <code>Unpark-Updater/&lt;version&gt;</code>, comme pour tout téléchargement (<a href="https://docs.github.com/fr/site-policy/privacy-policies/github-general-privacy-statement">déclaration de confidentialité de GitHub</a>). Rien d'autre n'est envoyé.
+          Option décochée : Unpark ne se connecte à rien.</li>
+        <li>Les liens (site, Discord, pilotes NVIDIA / AMD / Intel) s'ouvrent dans ton navigateur seulement quand tu cliques dessus.</li>
+        <li>Les journaux, le diagnostic, les préférences et la sauvegarde « Tout annuler » restent sur ton PC (<code>%AppData%\Unpark</code>). Ils ne sont jamais envoyés ; c'est toi qui choisis de les partager, par exemple sur le Discord.</li>
+        <li>Les composants tiers inclus dans l'appli n'envoient aucune donnée.</li>
+      </ul>
+
+      <h2>Modifications du système et désinstallation</h2>
+      <p>Unpark ne modifie un réglage de Windows que quand tu cliques dessus, après avoir sauvegardé sa valeur d'origine ; « Tout annuler » remet chaque réglage comme avant.
+        La version installée se désinstalle depuis Paramètres → Applications installées, avec la possibilité de tout annuler au passage ; la version portable se supprime simplement.</p>
+
+      <hr>
+
+      <h2 lang="en">Code signing policy (English summary)</h2>
+      <div lang="en">
+        <p>Free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a>.</p>
+        <p><strong>Status:</strong> application pending. Releases up to and including v1.0.3 are not Authenticode-signed yet.</p>
+        <ul>
+          <li><strong>Signed files:</strong> the installer <code>Unpark-Setup-vX.Y.Z.exe</code>, the application <code>Unpark-vX.Y.Z.exe</code> and the uninstaller <code>uninstall.exe</code>, all built from <a href="https://github.com/3vespa/unpark">the public repository</a> (GPL-3.0) by GitHub Actions on GitHub-hosted runners. Every signing request is approved manually.</li>
+          <li><strong>Committers and reviewers:</strong> <a href="https://github.com/3vespa">3vespa</a>. <strong>Approvers:</strong> <a href="https://github.com/3vespa">3vespa</a>. All team members use multi-factor authentication.</li>
+          <li><strong>Privacy:</strong> this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it, with one exception: the automatic update check (enabled by default, can be turned off on the Home page), which queries <code>api.github.com</code> for the latest release and downloads it from <code>github.com</code>. No telemetry, no accounts, no ads; logs and diagnostics stay on the PC.</li>
+        </ul>
+      </div>
+
+      <p><a class="btn" href="/">Retour à l'accueil</a></p>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>Unpark · logiciel libre (GPL-3.0), gratuit, sans pub ni collecte de données.</span>
+      <span class="muted"><a href="https://discord.unpark.fr" target="_blank" rel="noopener">Discord</a> · Non affilié à Microsoft, NVIDIA, AMD, Intel ou Discord.</span>
+    </div>
+  </footer>
+</body>
+</html>

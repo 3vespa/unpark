@@ -14,3 +14,5 @@ __pycache__/
 *.pem.gpg
 # État local de « wrangler dev »
 .wrangler/
+# Dossiers de travail de GitHub Actions (fichiers à signer, fichiers signés)
+ci/

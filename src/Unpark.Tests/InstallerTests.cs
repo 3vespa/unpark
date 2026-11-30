@@ -176,6 +176,39 @@ public class InstallerTests
         Assert.Contains("Delete \"$INSTDIR\\Unpark.exe.old\"", nsi); // restes d'une mise à jour automatique
     }
 
+    [Fact]
+    public void Installateur_livre_la_licence_et_ne_touche_au_desinstalleur_que_sur_demande()
+    {
+        var nsi = Nsi;
+        Assert.Contains("File \"/oname=LICENSE.txt\" \"..\\LICENSE\"", nsi);
+        Assert.Contains("Delete \"$INSTDIR\\LICENSE.txt\"", nsi);
+        Assert.Contains("GNU GENERAL PUBLIC LICENSE", Read("LICENSE"));
+        Assert.Contains("Version 3, 29 June 2007", Read("LICENSE"));
+        // Signature du désinstalleur (GitHub Actions) : chaque !uninstfinalize est sous une option, jamais actif par défaut.
+        var hooks = Regex.Matches(nsi, @"(?m)^\s*!ifdef (\w+)\s*\r?\n(?:\s*;[^\n]*\n)*\s*!uninstfinalize ");
+        Assert.Equal(2, hooks.Count);
+        Assert.Equal(["UNINSTALLER_OUT", "SIGNED_UNINSTALLER"], hooks.Select(m => m.Groups[1].Value));
+        Assert.Equal(2, Regex.Matches(nsi, @"(?m)^\s*!uninstfinalize ").Count);
+        Assert.Contains("authenticode-same.py\" \"%1\" \"${SIGNED_UNINSTALLER}\" --copy' = 0", nsi);
+    }
+
+    [Fact]
+    public void Compilation_GitHub_ne_publie_rien_et_ne_signe_que_les_tags_avec_SignPath_configure()
+    {
+        var wf = Read(".github", "workflows", "build.yml");
+        Assert.Contains("./build.sh --ci", wf);
+        Assert.Contains("runs-on: ubuntu-24.04", wf); // machines hébergées par GitHub (exigence SignPath)
+        Assert.Contains("SIGN: ${{ startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != '' }}", wf);
+        var code = Regex.Replace(wf, @"(?m)^\s*#.*$", ""); // commentaires retirés
+        Assert.DoesNotMatch(@"gh release|softprops|action-gh-release|contents: write", code); // aucune release
+        Assert.Equal(2, Regex.Matches(wf, @"uses: signpath/github-action-submit-signing-request@").Count);
+        Assert.Equal(2, Regex.Matches(wf, @"(?m)^\s+if: env\.SIGN == 'true'\r?\n\s+uses: signpath/").Count); // jamais sans la condition
+        foreach (var name in new[] { "binaires", "installateur" })
+            Assert.Contains("product-name=\"Unpark\"", Read(".signpath", "artifact-configurations", $"{name}.xml"));
+        var build = Read("build.sh");
+        Assert.Contains("-DUNINSTALLER_OUT=\"$ROOT/releases/uninstall.exe\"", build);
+    }
+
     // ---------- Scripts ----------
 
     [Fact]

@@ -11,7 +11,7 @@ Fonctionne sur **Windows 10 (22H2)** et **Windows 11**. Rien à installer : c'es
 Deux façons, au choix (sur le site : https://unpark.fr) :
 
 **Installateur (conseillé)** : `Unpark-Setup-vX.Y.Z.exe`
-1. Double-clique dessus. **Windows SmartScreen bloque ?** C'est normal : l'appli n'a pas de signature Windows (elle coûte cher pour une appli entre potes). Clique sur **« Informations complémentaires »**, puis sur **« Exécuter quand même »**, puis **Oui** à la demande d'autorisation.
+1. Double-clique dessus. **Windows SmartScreen bloque ?** C'est normal : l'appli n'a pas encore de signature Windows (demande en cours, voir [Politique de signature du code](#politique-de-signature-du-code-code-signing-policy)). Clique sur **« Informations complémentaires »**, puis sur **« Exécuter quand même »**, puis **Oui** à la demande d'autorisation.
 2. Assistant : **Bienvenue** → **dossier** (par défaut `C:\Program Files\Unpark`) → cases **« Créer un raccourci sur le bureau »** et **« Lancer Unpark à la fin »** → installation → terminé.
 3. Unpark est dans le **menu Démarrer** (clic droit → **Épingler à la barre des tâches** pour l'avoir sous la main) et dans **Paramètres → Applications installées**, avec son icône et sa version.
 4. Réinstaller par-dessus (nouvelle version téléchargée à la main) met à jour proprement, sans doublon, en gardant tes réglages.
@@ -216,6 +216,26 @@ Trois niveaux, du plus simple au plus radical :
 - **Sauvegarde** : les réglages d'origine sont dans `%AppData%\Unpark\backup.json`. **Ne supprime pas ce fichier** tant que des réglages Unpark sont actifs, sinon « Tout annuler » ne pourra plus les remettre.
 - **Infos système → Copier le résumé** pour décrire ton PC en une seconde.
 
+## Licence
+
+Unpark est un logiciel libre, distribué sous licence **GNU GPL version 3** (texte complet : [`LICENSE`](LICENSE)). Tu peux l'utiliser, l'étudier, le modifier et le redistribuer ; toute version modifiée que tu diffuses doit rester sous GPL-3.0, avec son code source.
+
+**Le nom « Unpark » et le logo d'Unpark ne sont pas couverts par la licence.** Cela vaut pour le logo dans tous ses fichiers (`site/logo.svg`, `site/favicon.svg`, `site/favicon.ico`, `site/apple-touch-icon.png`, `src/Unpark/Assets/Unpark.ico`, `installer/welcome.bmp`, `installer/header.bmp`). Une version modifiée diffusée par quelqu'un d'autre doit porter un autre nom et un autre logo.
+
+Composants tiers inclus dans l'appli, chacun sous sa propre licence libre : environnement .NET (MIT), CommunityToolkit.Mvvm (MIT), BouncyCastle (MIT). Police du site : Space Grotesk (OFL, `site/fonts/`).
+
+## Politique de signature du code (Code signing policy)
+
+Statut : **demande en cours** auprès de SignPath Foundation (signature gratuite pour les logiciels libres). Les versions publiées jusqu'ici ne sont pas signées par Authenticode.
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+- Fichiers signés : l'installateur, l'exe et le désinstalleur d'Unpark, compilés à partir de ce dépôt par GitHub Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml)). Chaque demande de signature est approuvée à la main.
+- Auteurs, relecteurs et approbateurs : [3vespa](https://github.com/3vespa).
+- Confidentialité : Unpark ne contacte que GitHub, pour la mise à jour automatique (désactivable sur l'Accueil). Il n'y a ni statistiques ni compte, et les journaux restent sur le PC.
+
+La politique complète est sur https://unpark.fr/signature.
+
 ---
 
 ## Pour le développeur (compilation sur le serveur Linux)
@@ -267,6 +287,16 @@ python3 scripts/make-icons.py      # régénère les icônes (exe, favicon) à p
 - `prepare-release.sh` ne publie rien : il signe l'exe et l'installateur, met à jour le site, puis affiche la commande `gh release create` (installateur, exe portable et leurs `.sig`).
 - Le site se déploie tout seul quand `main` est poussé (Worker Cloudflare relié au dépôt GitHub) : ne pousser une modification du site qu'au moment de publier.
 - Adresse du site : **https://unpark.fr** (et www.unpark.fr), domaine acheté chez LWS, serveurs DNS confiés à Cloudflare, relié au Worker comme domaine personnalisé (tableau de bord Cloudflare). L'ancienne adresse https://unpark.vespa.workers.dev reste en ligne (`workers_dev: true` dans `wrangler.jsonc`) ; la page indique unpark.fr comme adresse principale (`canonical`). **https://discord.unpark.fr** redirige vers l'invitation Discord (règle de redirection Cloudflare) : pour changer d'invitation, modifier seulement cette règle.
+
+### Compilation GitHub Actions et signature SignPath
+
+`.github/workflows/build.yml` compile Unpark sur les machines de GitHub à chaque push sur `main`, à chaque pull request et à chaque tag : tests, exe et installateur. **Il ne publie rien et ne crée jamais de release** ; la publication reste faite à la main depuis le serveur (`prepare-release.sh`, signature Ed25519, `gh release`).
+
+- Sans SignPath configuré : les fichiers **non signés** sont gardés 14 jours dans l'onglet Actions (artefact `Unpark-vX.Y.Z-non-signe`), pour vérifier que la compilation de GitHub marche.
+- Sur un tag `vX.Y.Z`, une fois SignPath configuré : deux demandes de signature, à approuver chacune sur SignPath. La première signe `Unpark.exe` et le désinstalleur `uninstall.exe` (configuration « binaires »). La seconde signe l'installateur, refait avec ces deux fichiers signés par `scripts/ci-installer.sh` (configuration « installateur »). Résultat : artefact `Unpark-vX.Y.Z` (exe et installateur signés, `SHA256SUMS.txt`), à publier à la main.
+- Le désinstalleur est fabriqué par `makensis` lui-même : `build.sh --ci` le copie dans `releases/uninstall.exe` (`-DUNINSTALLER_OUT`), puis le 2e passage le remplace par sa version signée (`-DSIGNED_UNINSTALLER`, `!uninstfinalize` dans `installer/unpark.nsi`). `scripts/authenticode-same.py` vérifie à chaque étape que le fichier signé est exactement le fichier compilé, plus une signature, et rien d'autre ; sinon tout s'arrête.
+- Configurations d'artefacts SignPath (copies) : `.signpath/artifact-configurations/`. Seuls les fichiers dont le produit est « Unpark », l'éditeur « Unpark » et la version celle du tag sont signés.
+- Réglages GitHub à créer une fois le projet accepté (Settings → Secrets and variables → Actions) : secret `SIGNPATH_API_TOKEN`, variable `SIGNPATH_ORGANIZATION_ID`, et au besoin `SIGNPATH_PROJECT_SLUG` (`unpark` par défaut) et `SIGNPATH_SIGNING_POLICY_SLUG` (`release-signing` par défaut). Tant que `SIGNPATH_ORGANIZATION_ID` n'existe pas, rien n'est envoyé à SignPath.
 
 ### Installateur (NSIS)
 

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copie de la configuration « installateur » du projet Unpark sur SignPath (2e demande de signature de chaque version).
+     Contenu : l'artefact GitHub « unpark-vX.Y.Z-installateur » (zip) de .github/workflows/build.yml, c'est-à-dire
+     l'installateur refait avec l'exe et le désinstalleur déjà signés (scripts/ci-installer.sh). -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file-set product-name="Unpark" product-version="${version}" company-name="Unpark">
+      <include path="Unpark-Setup.exe" />
+      <for-each>
+        <authenticode-sign />
+      </for-each>
+    </pe-file-set>
+  </zip-file>
+</artifact-configuration>

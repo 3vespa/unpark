@@ -1,0 +1,174 @@
+# Compilation d'Unpark sur les machines hébergées par GitHub, à partir du code du dépôt (exigence de SignPath Foundation).
+#
+# Ce que fait ce workflow :
+#   - à chaque push sur main, pull request ou lancement manuel : tests, exe et installateur NON signés, gardés 14 jours
+#     comme artefact du workflow (onglet Actions). Rien n'est publié.
+#   - sur un tag vX.Y.Z, une fois SignPath configuré (variable SIGNPATH_ORGANIZATION_ID définie) : signature Authenticode
+#     en deux demandes, chacune approuvée à la main sur SignPath :
+#       1. Unpark.exe et le désinstalleur (uninstall.exe) ;
+#       2. l'installateur, refait avec ces deux fichiers signés (scripts/ci-installer.sh).
+#     Les fichiers signés sont gardés comme artefact « Unpark-vX.Y.Z ». Ce workflow ne crée JAMAIS de release :
+#     la publication reste faite à la main (scripts/prepare-release.sh, signature Ed25519 des mises à jour, gh release).
+#
+# Réglages à créer sur GitHub (Settings → Secrets and variables → Actions) quand SignPath aura accepté le projet :
+#   secret   SIGNPATH_API_TOKEN               jeton d'API de l'utilisateur CI SignPath
+#   variable SIGNPATH_ORGANIZATION_ID         identifiant de l'organisation SignPath
+#   variable SIGNPATH_PROJECT_SLUG            (facultatif, « unpark » par défaut)
+#   variable SIGNPATH_SIGNING_POLICY_SLUG     (facultatif, « release-signing » par défaut)
+# Configurations d'artefacts sur SignPath : « binaires » et « installateur » (copies dans .signpath/artifact-configurations/).
+name: Compilation
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    name: Tests, exe et installateur
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+      # Signature seulement sur un tag de version, et seulement quand SignPath est configuré.
+      SIGN: ${{ startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+    steps:
+      - name: Code source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: SDK .NET (version de global.json)
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: NSIS (paquet d'Ubuntu, comme sur le serveur)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis
+
+      - name: Version
+        id: version
+        run: |
+          VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Directory.Build.props | head -1)"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_REF_NAME" != "v$VERSION" ]]; then
+            echo "::error::Le tag $GITHUB_REF_NAME ne correspond pas à la version $VERSION de src/Directory.Build.props."
+            exit 1
+          fi
+
+      - name: Compilation (tests, exe, installateur)
+        run: ./build.sh --ci
+
+      # ---------- Sans signature : fichiers à tester, rien de publié ----------
+
+      - name: Fichiers non signés
+        if: env.SIGN != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Unpark-v${{ steps.version.outputs.version }}-non-signe
+          path: |
+            releases/Unpark-v${{ steps.version.outputs.version }}.exe
+            releases/Unpark-Setup-v${{ steps.version.outputs.version }}.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      # ---------- Signature SignPath, 1re demande : exe et désinstalleur ----------
+
+      - name: Préparer l'exe et le désinstalleur à signer
+        if: env.SIGN == 'true'
+        run: |
+          mkdir -p ci/binaires
+          cp "releases/Unpark-v${{ steps.version.outputs.version }}.exe" ci/binaires/Unpark.exe
+          cp releases/uninstall.exe ci/binaires/uninstall.exe
+
+      - name: Envoyer l'exe et le désinstalleur
+        id: upload-binaires
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: unpark-v${{ steps.version.outputs.version }}-binaires
+          path: ci/binaires/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Signer l'exe et le désinstalleur (approbation sur SignPath)
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'unpark' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: binaires
+          github-artifact-id: ${{ steps.upload-binaires.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+          wait-for-completion: true
+          # Laisse le temps d'approuver la demande à la main.
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: ci/binaires-signes
+
+      # ---------- Signature SignPath, 2e demande : installateur ----------
+
+      - name: Refaire l'installateur avec les fichiers signés
+        if: env.SIGN == 'true'
+        run: |
+          scripts/ci-installer.sh ci/binaires-signes
+          mkdir -p ci/installateur
+          cp "releases/Unpark-Setup-v${{ steps.version.outputs.version }}.exe" ci/installateur/Unpark-Setup.exe
+
+      - name: Envoyer l'installateur
+        id: upload-installateur
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: unpark-v${{ steps.version.outputs.version }}-installateur
+          path: ci/installateur/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Signer l'installateur (approbation sur SignPath)
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'unpark' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: installateur
+          github-artifact-id: ${{ steps.upload-installateur.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: ci/installateur-signe
+
+      - name: Vérifier et garder les fichiers signés
+        if: env.SIGN == 'true'
+        run: |
+          V="${{ steps.version.outputs.version }}"
+          python3 -I scripts/authenticode-same.py "releases/Unpark-Setup-v$V.exe" ci/installateur-signe/Unpark-Setup.exe
+          mkdir -p ci/final
+          cp "releases/Unpark-v$V.exe" "ci/final/Unpark-v$V.exe"
+          cp ci/installateur-signe/Unpark-Setup.exe "ci/final/Unpark-Setup-v$V.exe"
+          (cd ci/final && sha256sum *.exe | tee SHA256SUMS.txt)
+
+      - name: Fichiers signés (à publier à la main)
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Unpark-v${{ steps.version.outputs.version }}
+          path: ci/final/
+          if-no-files-found: error
+          retention-days: 30

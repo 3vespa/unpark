@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copie de la configuration « binaires » du projet Unpark sur SignPath (1re demande de signature de chaque version).
+     Contenu : l'artefact GitHub « unpark-vX.Y.Z-binaires » (zip) de .github/workflows/build.yml.
+     Seuls Unpark.exe et uninstall.exe sont signés, et seulement si leurs métadonnées sont celles d'Unpark à cette version. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file-set product-name="Unpark" product-version="${version}" company-name="Unpark">
+      <include path="Unpark.exe" />
+      <include path="uninstall.exe" />
+      <for-each>
+        <authenticode-sign />
+      </for-each>
+    </pe-file-set>
+  </zip-file>
+</artifact-configuration>

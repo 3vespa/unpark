@@ -11,6 +11,20 @@ ManifestDPIAware True
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 
+; Signature Authenticode du désinstalleur (compilation GitHub Actions, voir .github/workflows/build.yml) :
+; le désinstalleur est fabriqué par makensis lui-même, il faut donc le sortir, le faire signer, puis le remettre.
+; 1er passage : -DUNINSTALLER_OUT=<fichier> y copie le désinstalleur produit (non signé), pour l'envoyer à la signature.
+; 2e passage : -DSIGNED_UNINSTALLER=<fichier> le remplace par sa version signée, seulement si c'est exactement le même
+; fichier plus une signature (scripts/authenticode-same.py) ; sinon la compilation s'arrête.
+; Sans ces options (build.sh sur le serveur), rien ne change.
+!ifdef UNINSTALLER_OUT
+  !uninstfinalize 'cp "%1" "${UNINSTALLER_OUT}"' = 0
+!endif
+!ifdef SIGNED_UNINSTALLER
+  ; makensis travaille dans le dossier installer/ : chemin relatif à ce dossier (comme ../LICENSE).
+  !uninstfinalize 'python3 -I "../scripts/authenticode-same.py" "%1" "${SIGNED_UNINSTALLER}" --copy' = 0
+!endif
+
 !ifndef VERSION
   !error "VERSION manquante (build.sh passe -DVERSION=X.Y.Z)"
 !endif
@@ -162,6 +176,8 @@ Section "Unpark" SecMain
   SetOutPath "$INSTDIR"
   ; Même exe que la version portable, sous un nom fixe : chemin stable pour le menu Démarrer et l'épinglage.
   File "/oname=Unpark.exe" "${EXE}"
+  ; Licence GPL-3.0, livrée avec l'appli.
+  File "/oname=LICENSE.txt" "..\LICENSE"
   ; Restes d'une mise à jour automatique (ancienne version renommée en .old, téléchargement abandonné en .new).
   Delete "$INSTDIR\Unpark.exe.old"
   Delete "$INSTDIR\Unpark.exe.new"
@@ -242,6 +258,7 @@ Section "Uninstall"
   Delete "$INSTDIR\Unpark.exe"
   Delete "$INSTDIR\Unpark.exe.old"
   Delete "$INSTDIR\Unpark.exe.new"
+  Delete "$INSTDIR\LICENSE.txt"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
 
