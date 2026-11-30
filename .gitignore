@@ -12,3 +12,5 @@ __pycache__/
 # Clés de signature : jamais dans git (la clé des mises à jour est dans ~/.config/unpark/)
 *.pem
 *.pem.gpg
+# État local de « wrangler dev »
+.wrangler/

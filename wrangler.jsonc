@@ -1,4 +1,5 @@
-// Site vitrine d'Unpark : Worker Cloudflare à fichiers statiques (aucun code serveur).
+// Site vitrine d'Unpark : Worker Cloudflare à fichiers statiques. Seule la page d'accueil passe par le code
+// (worker/index.js) : il y écrit le nombre de téléchargements de l'installateur, lu sur GitHub et gardé une heure en cache.
 // Déploiement : « npx wrangler deploy » à la racine du dépôt, ou Workers Builds relié au dépôt GitHub.
 {
   "name": "unpark",
@@ -7,10 +8,14 @@
   "workers_dev": true,
   // Pas d'adresses d'aperçu par version : seul le site publié est accessible.
   "preview_urls": false,
+  "main": "worker/index.js",
   "assets": {
     // Contenu publié tel quel (HTML, CSS, police, icônes). Le fichier _headers y est lu par Cloudflare, pas servi.
     "directory": "./site",
     // Adresse inconnue : site/404.html avec le statut 404.
-    "not_found_handling": "404-page"
+    "not_found_handling": "404-page",
+    "binding": "ASSETS",
+    // Seule la page d'accueil passe par le Worker ; tout le reste est servi directement.
+    "run_worker_first": ["/", "/index.html"]
   }
 }
