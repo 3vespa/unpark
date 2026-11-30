@@ -102,61 +102,97 @@ public static class OemPowerSoftware
 }
 
 /// <summary>
-/// Portable en veille moderne : Windows n'accepte souvent que le plan Équilibré. Unpark ne force aucun plan et règle
-/// plutôt le mode d'alimentation de Windows (Paramètres → Système → Alimentation) sur « Meilleures performances »
-/// quand le PC est sur secteur. La valeur d'origine est sauvegardée ; « Tout annuler » la remet.
+/// PC en veille moderne (portable ou fixe) : Windows n'accepte souvent que le plan Équilibré. Unpark ne force aucun plan et
+/// règle plutôt le mode d'alimentation de Windows (Paramètres → Système → Alimentation) sur « Meilleures performances »
+/// quand le PC est branché.
+///
+/// Uniquement par l'API de Windows qu'utilise Paramètres (PowerGetActualOverlayScheme / PowerSetActiveOverlayScheme) :
+/// AUCUNE écriture dans le registre (la v1.0.2 écrivait HKLM\…\Power\User\PowerSchemes, refusé même en administrateur).
+/// Le mode réglé est celui de la source actuelle : Windows garde un mode séparé pour la batterie. Le réglage ne se fait donc
+/// que PC branché (sinon on changerait le mode « sur batterie »), et l'annulation aussi.
+/// Sauvegarde : le mode en vigueur avant Unpark (GUID ; Guid.Empty = « Équilibré / recommandé »).
 /// </summary>
-public sealed class PowerModeSetting(SettingContext ctx, IPowerApi power) : ISetting
+public sealed class PowerModeSetting(SettingContext ctx, IPowerApi power) : ISetting, Unpark.Core.Gaming.IConditionalSetting
 {
     public const string SettingId = "power.mode";
     /// <summary>Mode « Meilleures performances » (GUID de Windows).</summary>
     public static readonly Guid BestPerformance = new("ded574b5-45a0-4f42-8737-46345c09c238");
-    /// <summary>Mode d'alimentation choisi pour le secteur (valeur texte : GUID ; absente = mode recommandé par défaut).</summary>
-    public static readonly RegPath AcOverlayPath = new(RegHive.LocalMachine,
+    /// <summary>Mode d'origine sauvegardé par la v1.0.3 et suivantes.</summary>
+    public const string OriginalKey = "text:power.mode.original";
+    /// <summary>
+    /// Clé lue seulement (jamais écrite) : sauvegarde laissée par la v1.0.2, qui y avait noté la valeur d'origine du registre
+    /// (ActiveOverlayAcPowerScheme). Valeur absente = mode « recommandé » (Guid.Empty).
+    /// </summary>
+    public static readonly RegPath LegacyAcOverlayPath = new(RegHive.LocalMachine,
         @"SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes", "ActiveOverlayAcPowerScheme");
+
+    public const string PlugInMessage =
+        "Branche ton PC sur secteur, puis réessaie : le mode « sur secteur » ne se règle que PC branché (Windows garde un mode séparé pour la batterie).";
 
     public string Id => SettingId;
     public string Name => "Mode d'alimentation « Meilleures performances » sur secteur";
     public string Description =>
         "Ton PC utilise la veille moderne : Windows n'y accepte souvent que le plan Équilibré, donc Unpark ne force aucun plan. " +
-        "Il règle le mode d'alimentation de Windows sur « Meilleures performances » quand le PC est branché. Sur batterie, rien ne change.";
+        "Il règle le mode d'alimentation de Windows sur « Meilleures performances » quand le PC est branché, comme Paramètres → Système → Alimentation. Sur batterie, rien ne change.";
     public bool RequiresRestart => false;
 
-    public bool IsApplied() => Guid.TryParse(ctx.Registry.Get(AcOverlayPath)?.Text, out var g) && g == BestPerformance;
+    private bool OnAc()
+    {
+        try { return power.IsOnAcPower(); }
+        catch { return true; } // état de la batterie illisible : PC fixe le plus souvent
+    }
+
+    public string? UnavailableReason() => OnAc() ? null : PlugInMessage;
+
+    /// <summary>Mode en vigueur sur secteur = « Meilleures performances » (lisible seulement PC branché).</summary>
+    public bool IsApplied() => OnAc() && power.GetActualOverlay() == BestPerformance;
 
     public void Apply()
     {
-        var current = ctx.Registry.Get(AcOverlayPath);
-        ctx.Backup.RecordOriginal(Id, Name, AcOverlayPath.BackupKey, BackupValue.Of(current));
-        var value = RegValue.String(BestPerformance.ToString());
-        ctx.Registry.Set(AcOverlayPath, value);
-        ctx.Log.Info($"[{Name}] {AcOverlayPath} : {current?.ToString() ?? "(absente)"} → {value}");
-        ApplyNowIfOnAc(BestPerformance);
+        if (!OnAc()) throw new InvalidOperationException(PlugInMessage);
+        var current = power.GetActualOverlay();
+        ctx.Backup.RecordOriginal(Id, Name, OriginalKey, BackupValue.OfText(current.ToString()));
+        power.SetOverlay(BestPerformance);
+        var now = power.GetActualOverlay();
+        if (now != BestPerformance)
+            throw new InvalidOperationException(
+                $"Windows n'a pas appliqué le mode « Meilleures performances » (mode en vigueur : {OverlayName(now)}). Un logiciel du constructeur ou une stratégie d'entreprise le gère peut-être.");
+        ctx.Log.Info($"[{Name}] mode d'alimentation sur secteur : {OverlayName(current)} → {OverlayName(BestPerformance)}");
     }
 
     public void Revert()
     {
-        var original = ctx.Backup.GetOriginal(Id, AcOverlayPath.BackupKey);
-        RegistrySetting.RevertFromBackup(ctx, Id, Name);
-        if (original is null) return;
-        // Absente à l'origine = mode recommandé (GUID nul pour Windows).
-        ApplyNowIfOnAc(Guid.TryParse(original.Registry?.Text, out var g) ? g : Guid.Empty);
+        var entry = ctx.Backup.Get(Id);
+        if (entry is null)
+        {
+            ctx.Log.Info($"[{Name}] rien à annuler (aucune sauvegarde)");
+            return;
+        }
+        // Sauvegarde de la v1.0.2 d'abord : c'est l'état d'avant Unpark (une tentative ratée n'avait rien changé).
+        Guid original;
+        if (ctx.Backup.GetOriginal(Id, LegacyAcOverlayPath.BackupKey) is { } legacy)
+            original = legacy.Exists && Guid.TryParse(legacy.Registry?.Text ?? legacy.Text, out var g) ? g : Guid.Empty;
+        else if (Guid.TryParse(ctx.Backup.GetOriginal(Id, OriginalKey)?.Text, out var o))
+            original = o;
+        else
+            original = Guid.Empty;
+
+        if (!OnAc()) throw new InvalidOperationException(PlugInMessage.Replace("puis réessaie", "puis relance « Annuler » ou « Tout annuler »"));
+        var current = power.GetActualOverlay();
+        if (current != original) power.SetOverlay(original);
+        ctx.Log.Info($"[{Name}] mode d'alimentation sur secteur remis à l'origine : {OverlayName(current)} → {OverlayName(original)}");
+        ctx.Backup.RemoveEntry(Id);
     }
 
-    /// <summary>Le registre suffit pour la prochaine fois ; si le PC est branché, Windows applique aussi le mode tout de suite.</summary>
-    private void ApplyNowIfOnAc(Guid overlay)
+    /// <summary>Nom lisible d'un mode d'alimentation de Windows (journal et messages).</summary>
+    public static string OverlayName(Guid overlay) => overlay.ToString() switch
     {
-        try
-        {
-            if (!power.IsOnAcPower()) return;
-            power.ApplyOverlay(overlay);
-            ctx.Log.Info($"[{Name}] mode {overlay} appliqué tout de suite (PC sur secteur)");
-        }
-        catch (Exception e)
-        {
-            ctx.Log.Warn($"[{Name}] mode non appliqué tout de suite ({e.Message}) : il le sera au prochain branchement");
-        }
-    }
+        "00000000-0000-0000-0000-000000000000" => "« Équilibré (recommandé) »",
+        "ded574b5-45a0-4f42-8737-46345c09c238" => "« Meilleures performances »",
+        "3af9b8d9-7c97-431d-ad78-34a8bfea439f" => "« Performances supérieures »",
+        "961cc777-2547-4f9d-8174-7d86181b8a7a" => "« Meilleure efficacité énergétique »",
+        _ => overlay.ToString(),
+    };
 }
 
 /// <summary>

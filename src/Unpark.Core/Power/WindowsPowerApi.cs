@@ -85,9 +85,16 @@ public sealed class WindowsPowerApi : IPowerApi
 
     public bool IsOnAcPower() => GetSystemPowerStatus(out var status) && status.AcLineStatus == 1;
 
-    public void ApplyOverlay(Guid overlay)
+    public Guid GetActualOverlay()
     {
-        var error = PowerSetActiveOverlayScheme(ref overlay);
+        var error = PowerGetActualOverlayScheme(out var overlay);
+        if (error != 0) throw new InvalidOperationException($"Mode d'alimentation illisible (code {error}).");
+        return overlay;
+    }
+
+    public void SetOverlay(Guid overlay)
+    {
+        var error = PowerSetActiveOverlayScheme(overlay);
         if (error != 0) throw new InvalidOperationException($"Windows a refusé le mode d'alimentation (code {error}).");
     }
 
@@ -95,9 +102,14 @@ public sealed class WindowsPowerApi : IPowerApi
     private static extern uint CallNtPowerInformation(int informationLevel, IntPtr inputBuffer, uint inputBufferLength,
         [Out] byte[] outputBuffer, uint outputBufferLength);
 
-    /// <summary>Fonction de powrprof.dll utilisée par Paramètres → Alimentation (non documentée officiellement).</summary>
+    // Fonctions de powrprof.dll utilisées par Paramètres → Système → Alimentation pour le « mode d'alimentation »
+    // (exportées par Windows 10 et 11, mais pas décrites dans la documentation de Microsoft).
+    // Le GUID est passé PAR VALEUR (et non par référence) : signature PowerSetActiveOverlayScheme(GUID).
     [DllImport("powrprof.dll")]
-    private static extern uint PowerSetActiveOverlayScheme(ref Guid overlaySchemeGuid);
+    private static extern uint PowerSetActiveOverlayScheme(Guid overlaySchemeGuid);
+
+    [DllImport("powrprof.dll")]
+    private static extern uint PowerGetActualOverlayScheme(out Guid actualOverlayGuid);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct SystemPowerStatus

@@ -28,6 +28,12 @@ public sealed class FakePower : IPowerApi, ICommandRunner
     public bool ModernStandby { get; set; }
     public bool OnAc { get; set; } = true;
     public List<Guid> AppliedOverlays { get; } = [];
+    /// <summary>Mode d'alimentation en vigueur pour la source actuelle (Guid.Empty = « Équilibré / recommandé »).</summary>
+    public Guid ActualOverlay { get; set; } = Guid.Empty;
+    /// <summary>Simule un refus de Windows (code d'erreur de PowerSetActiveOverlayScheme).</summary>
+    public bool FailSetOverlay { get; set; }
+    /// <summary>Simule un mode qui ne prend pas (logiciel du constructeur, stratégie).</summary>
+    public bool IgnoreSetOverlay { get; set; }
     /// <summary>Veille moderne : la liste des plans (PowerEnumerate) ne montre qu'Équilibré, les autres plans existent quand même.</summary>
     public bool ListOnlyBalanced { get; set; }
     /// <summary>Simule une lecture WMI qui échoue.</summary>
@@ -63,7 +69,13 @@ public sealed class FakePower : IPowerApi, ICommandRunner
     public IReadOnlyList<int> GetChassisTypes() => FailChassis ? throw new InvalidOperationException("WMI indisponible (simulé)") : Chassis;
     public bool IsModernStandby() => ModernStandby;
     public bool IsOnAcPower() => OnAc;
-    public void ApplyOverlay(Guid overlay) => AppliedOverlays.Add(overlay);
+    public Guid GetActualOverlay() => ActualOverlay;
+    public void SetOverlay(Guid overlay)
+    {
+        if (FailSetOverlay) throw new InvalidOperationException("Windows a refusé le mode d'alimentation (code 5).");
+        AppliedOverlays.Add(overlay);
+        if (!IgnoreSetOverlay) ActualOverlay = overlay;
+    }
 
     // ICommandRunner : faux powercfg
     public CommandResult Run(string program, string arguments)

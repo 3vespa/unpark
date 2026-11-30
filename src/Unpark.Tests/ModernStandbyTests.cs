@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Unpark.Core.Backup;
 using Unpark.Core.Diagnostics;
 using Unpark.Core.Power;
@@ -98,5 +99,24 @@ public class ModernStandbyTests : IDisposable
         // Lecture impossible : pas de ligne (rien d'inventé).
         Assert.DoesNotContain(DiagnosticAnalyzer.Windows(new WindowsData("x", true, null, null, 3, 2, [], false, 0), []),
             c => c.Title.StartsWith("Veille moderne"));
+    }
+
+    private static string Src(string rel, [CallerFilePath] string file = "") =>
+        File.ReadAllText(Path.Combine(Path.GetDirectoryName(file)!, "..", rel));
+
+    [Fact]
+    public void Mode_d_alimentation_jamais_d_ecriture_dans_le_registre_et_API_appelee_avec_le_GUID_par_valeur()
+    {
+        var laptop = Src(Path.Combine("Unpark.Core", "Power", "LaptopPower.cs"));
+        var cls = laptop[laptop.IndexOf("public sealed class PowerModeSetting", StringComparison.Ordinal)..laptop.IndexOf("public sealed class CoolModeSetting", StringComparison.Ordinal)];
+        Assert.DoesNotContain("Registry.Set", cls);
+        Assert.DoesNotContain("Registry.Delete", cls);
+        Assert.DoesNotContain("RevertFromBackup", cls); // remettrait la valeur du registre de la v1.0.2
+        var api = Src(Path.Combine("Unpark.Core", "Power", "WindowsPowerApi.cs"));
+        Assert.Contains("PowerSetActiveOverlayScheme(Guid overlaySchemeGuid)", api);
+        Assert.Contains("PowerGetActualOverlayScheme(out Guid actualOverlayGuid)", api);
+        Assert.DoesNotContain("PowerSetActiveOverlayScheme(ref Guid", api);
+        // Mode portable : le plan Unpark Portable et le Mode frais passent par powercfg, jamais par cette clé.
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(laptop, "\"[^\"\\r\\n]*PowerSchemes\"")); // une seule chaîne : la clé de relecture v1.0.2
     }
 }

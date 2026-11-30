@@ -235,36 +235,88 @@ public class LaptopPowerTests : IDisposable
     // ---------- Veille moderne : mode d'alimentation ----------
 
     [Fact]
-    public void Veille_moderne_meilleures_performances_sur_secteur_sans_creer_de_plan()
+    public void Veille_moderne_meilleures_performances_par_l_API_de_Windows_sans_plan_ni_registre()
     {
         var mode = Mode();
         Assert.False(mode.IsApplied());
         mode.Apply();
-        Assert.Equal(RegValue.String(PowerModeSetting.BestPerformance.ToString()), _reg.Get(PowerModeSetting.AcOverlayPath));
-        Assert.Equal([PowerModeSetting.BestPerformance], _pc.AppliedOverlays); // branché : appliqué tout de suite
+        Assert.Equal(PowerModeSetting.BestPerformance, _pc.ActualOverlay);
+        Assert.Equal([PowerModeSetting.BestPerformance], _pc.AppliedOverlays);
         Assert.True(mode.IsApplied());
+        Assert.Empty(_reg.Values); // AUCUNE écriture dans le registre (refusée en v1.0.2)
         Assert.False(_pc.Schemes.ContainsKey(P));
         Assert.DoesNotContain(_pc.Commands, c => c.StartsWith("/duplicatescheme") || c.StartsWith("/setactive"));
 
-        mode.Revert(); // valeur absente à l'origine : supprimée, mode recommandé réappliqué
-        Assert.Null(_reg.Get(PowerModeSetting.AcOverlayPath));
-        Assert.Equal(Guid.Empty, _pc.AppliedOverlays[^1]);
+        mode.Revert(); // mode « Équilibré (recommandé) » d'origine remis
+        Assert.Equal(Guid.Empty, _pc.ActualOverlay);
+        Assert.Empty(_reg.Values);
         Assert.Null(_backup.Get(mode.Id));
     }
 
     [Fact]
-    public void Veille_moderne_sur_batterie_rien_n_est_applique_tout_de_suite_et_l_ancien_mode_revient()
+    public void Mode_d_origine_quelconque_sauvegarde_et_remis()
     {
         var efficiency = new Guid("961cc777-2547-4f9d-8174-7d86181b8a7a");
-        _reg.Values[PowerModeSetting.AcOverlayPath] = RegValue.String(efficiency.ToString());
-        _pc.OnAc = false;
+        _pc.ActualOverlay = efficiency;
         var mode = Mode();
         mode.Apply();
-        Assert.Empty(_pc.AppliedOverlays); // sur batterie : seulement pour le prochain branchement
+        Assert.Equal(efficiency.ToString(), _backup.GetOriginal(mode.Id, PowerModeSetting.OriginalKey)!.Text);
+        mode.Revert();
+        Assert.Equal(efficiency, _pc.ActualOverlay);
+    }
+
+    [Fact]
+    public void Sur_batterie_rien_n_est_change_et_le_PC_doit_etre_branche()
+    {
+        _pc.OnAc = false;
+        var mode = Mode();
+        Assert.Contains("Branche ton PC sur secteur", ((Unpark.Core.Gaming.IConditionalSetting)mode).UnavailableReason());
+        Assert.False(new SettingsEngine(_ctx, [mode], () => DateTime.MinValue).Apply(mode).Success);
+        Assert.Empty(_pc.AppliedOverlays); // le mode « sur batterie » n'est jamais touché
+        Assert.Null(_backup.Get(mode.Id));
+
+        // Appliqué branché, annulé sur batterie : refusé (sauvegarde gardée), puis réussi une fois branché.
+        _pc.OnAc = true;
+        mode.Apply();
+        _pc.OnAc = false;
+        Assert.Throws<InvalidOperationException>(mode.Revert);
+        Assert.NotNull(_backup.Get(mode.Id));
+        Assert.Equal(PowerModeSetting.BestPerformance, _pc.ActualOverlay);
         _pc.OnAc = true;
         mode.Revert();
-        Assert.Equal(RegValue.String(efficiency.ToString()), _reg.Get(PowerModeSetting.AcOverlayPath));
-        Assert.Equal([efficiency], _pc.AppliedOverlays);
+        Assert.Equal(Guid.Empty, _pc.ActualOverlay);
+    }
+
+    [Fact]
+    public void Refus_ou_mode_qui_ne_prend_pas_message_clair()
+    {
+        _pc.FailSetOverlay = true;
+        Assert.Contains("refusé", Assert.Throws<InvalidOperationException>(Mode().Apply).Message);
+        _pc.FailSetOverlay = false;
+        _pc.IgnoreSetOverlay = true;
+        var e = Assert.Throws<InvalidOperationException>(Mode().Apply);
+        Assert.Contains("n'a pas appliqué le mode « Meilleures performances »", e.Message);
+        Assert.Contains("« Équilibré (recommandé) »", e.Message);
+    }
+
+    [Fact]
+    public void Sauvegarde_de_la_v1_0_2_relue_sans_jamais_ecrire_dans_le_registre()
+    {
+        // v1.0.2 : la valeur d'origine du registre avait été notée, puis l'écriture refusée (rien n'avait changé).
+        _backup.RecordOriginal(PowerModeSetting.SettingId, "Mode", PowerModeSetting.LegacyAcOverlayPath.BackupKey, BackupValue.Absent);
+        Mode().Revert();
+        Assert.Null(_backup.Get(PowerModeSetting.SettingId));
+        Assert.Empty(_reg.Values);
+        Assert.Empty(_pc.AppliedOverlays); // déjà en « Équilibré (recommandé) » : rien à remettre
+
+        // v1.0.2 sur un PC où l'écriture avait marché : mode d'origine lu dans la sauvegarde, remis par l'API.
+        var better = new Guid("3af9b8d9-7c97-431d-ad78-34a8bfea439f");
+        _backup.RecordOriginal(PowerModeSetting.SettingId, "Mode", PowerModeSetting.LegacyAcOverlayPath.BackupKey,
+            BackupValue.Of(RegValue.String(better.ToString())));
+        _pc.ActualOverlay = PowerModeSetting.BestPerformance;
+        Mode().Revert();
+        Assert.Equal(better, _pc.ActualOverlay);
+        Assert.Empty(_reg.Values);
     }
 
     // ---------- Diagnostic ----------
@@ -287,7 +339,7 @@ public class LaptopPowerTests : IDisposable
     public void Tout_annuler_remet_l_etat_d_origine_exact()
     {
         var before = Snapshot();
-        var overlayBefore = _reg.Get(PowerModeSetting.AcOverlayPath);
+        var overlayBefore = _pc.ActualOverlay;
         Portable().Apply();
         Cool().Apply();
         Mode().Apply();
@@ -296,7 +348,8 @@ public class LaptopPowerTests : IDisposable
         Assert.All(engine.RevertAll(), r => Assert.True(r.Success, r.Message));
 
         Assert.Equal(before, Snapshot());
-        Assert.Equal(overlayBefore, _reg.Get(PowerModeSetting.AcOverlayPath));
+        Assert.Equal(overlayBefore, _pc.ActualOverlay);
+        Assert.Empty(_reg.Values);
         Assert.False(_backup.HasAnyEntry);
     }
 

@@ -23,6 +23,14 @@ public interface IPowerApi
     bool IsModernStandby();
     /// <summary>true si le PC est branché sur secteur.</summary>
     bool IsOnAcPower();
-    /// <summary>Applique tout de suite un mode d'alimentation de Windows (« Meilleures performances »…) pour la source actuelle.</summary>
-    void ApplyOverlay(Guid overlay);
+    /// <summary>
+    /// Mode d'alimentation de Windows en vigueur pour la source actuelle (secteur ou batterie) : GUID du mode
+    /// (Guid.Empty = « Équilibré / recommandé »). PowerGetActualOverlayScheme, comme Paramètres → Alimentation.
+    /// </summary>
+    Guid GetActualOverlay();
+    /// <summary>
+    /// Règle le mode d'alimentation de Windows pour la source actuelle (secteur si le PC est branché).
+    /// PowerSetActiveOverlayScheme, comme Paramètres → Alimentation : aucune écriture directe dans le registre.
+    /// </summary>
+    void SetOverlay(Guid overlay);
 }
