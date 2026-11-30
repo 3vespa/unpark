@@ -249,7 +249,7 @@ python3 scripts/make-icons.py      # régénère les icônes (exe, favicon) à p
 ./scripts/prepare-release.sh       # met le site à jour (version, taille, date, SHA-256) et écrit releases/notes-vX.Y.Z.md
 ```
 
-- `site/` : site vitrine statique (HTML + CSS, aucune dépendance, police Space Grotesk hébergée sur place, licence OFL dans `site/fonts/`). Publié comme **Worker Cloudflare à fichiers statiques** : `wrangler.jsonc` à la racine (`npx wrangler deploy`), en-têtes dans `site/_headers`, page `site/404.html` pour les adresses inconnues.
+- `site/` : site vitrine statique (HTML + CSS, aucune dépendance, un seul script : `site/downloads.js`, qui affiche sous le bouton de l'accueil le total des téléchargements de tous les `Unpark-Setup-v*.exe`, lu dans le navigateur via l'API publique GitHub, et n'affiche rien si l'API ne répond pas ; police Space Grotesk hébergée sur place, licence OFL dans `site/fonts/`). Publié comme **Worker Cloudflare à fichiers statiques** : `wrangler.jsonc` à la racine (`npx wrangler deploy`), en-têtes dans `site/_headers`, page `site/404.html` pour les adresses inconnues.
 - L'exe (~70 Mo) va sur **GitHub Releases** : Cloudflare refuse les fichiers statiques de plus de 25 Mo.
 - `scripts/release.conf` : le dépôt GitHub des releases (`pseudo/depot`).
 - `prepare-release.sh` ne publie rien : il signe l'exe et l'installateur, met à jour le site, puis affiche la commande `gh release create` (installateur, exe portable et leurs `.sig`).

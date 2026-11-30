@@ -64,6 +64,9 @@ h1 { font-size: clamp(32px, 5.5vw, 56px); line-height: 1.1; margin: 0 0 18px; le
 .dash { color: var(--dim); font-weight: 400; }
 .lead { font-size: clamp(18px, 2.2vw, 21px); color: var(--dim); max-width: 680px; margin: 0 auto 36px; }
 .hero-note { color: var(--dim); font-size: 14px; margin-top: 14px; }
+.dl-count { color: var(--dim); font-size: 13px; margin: 12px 0 0; font-variant-numeric: tabular-nums; }
+.dl-count[hidden] { display: none; }
+.dl-count:not([hidden]) + .hero-note { margin-top: 4px; }
 
 /* Boutons */
 .btn {
