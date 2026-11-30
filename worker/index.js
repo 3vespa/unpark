@@ -1,19 +1,23 @@
 // Worker du site unpark.fr : sert les fichiers de site/ tels quels, sauf la page d'accueil, où il écrit
 // le nombre de téléchargements de l'installateur sous le bouton (<p id="setup-downloads" hidden>).
 // Le chiffre est lu par le Worker sur l'API publique GitHub, jamais par le navigateur des visiteurs,
-// et gardé une heure en cache. Si GitHub ne répond pas, la ligne reste cachée : ni zéro, ni chiffre inventé.
+// et gardé une heure en cache. Si GitHub ne répond pas, le dernier chiffre réellement lu (24 h au plus) est gardé ;
+// sans chiffre récent, la ligne reste cachée : ni zéro, ni chiffre inventé.
 
 const RELEASES_API = "https://api.github.com/repos/3vespa/unpark/releases";
 const SETUP = /^Unpark-Setup-v\d+(\.\d+)*\.exe$/;
 const PER_PAGE = 100;
 const MAX_PAGES = 10;
-const TTL_SECONDS = 3600;
+const TTL_SECONDS = 3600;           // chiffre rafraîchi au plus une fois par heure
+const STALE_SECONDS = 24 * 3600;    // si GitHub ne répond pas : dernier chiffre lu gardé 24 h au plus
+const RETRY_SECONDS = 60;           // après un échec : pas de nouvel appel à GitHub avant une minute
 const TIMEOUT_MS = 4000;
 // Clé du cache Cloudflare (adresse fictive, jamais servie).
-const CACHE_KEY = "https://unpark.fr/__cache/setup-downloads-v1";
+const CACHE_KEY = "https://unpark.fr/__cache/setup-downloads-v2";
 
 // Dernier chiffre connu dans cette instance du Worker, en plus du cache Cloudflare (absent sur workers.dev).
-let memo = null; // { total, until }
+let memo = null; // { total, fetchedAt } : total lu sur GitHub à l'instant fetchedAt (ms)
+let lastFailure = 0;
 
 /** Total des téléchargements de l'installateur dans une page de releases, ou null si la réponse est inattendue. */
 export function sumSetupDownloads(releases) {
@@ -46,44 +50,55 @@ async function fetchFromGitHub(env) {
   let total = 0;
   for (let page = 1; page <= MAX_PAGES; page++) {
     const res = await fetch(`${api}?per_page=${PER_PAGE}&page=${page}`, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      console.warn(`Compteur : GitHub a répondu ${res.status} (reste ${res.headers.get("X-RateLimit-Remaining") ?? "?"} appels)`);
+      return null;
+    }
     const releases = await res.json();
     const sum = sumSetupDownloads(releases);
-    if (sum === null) return null;
+    if (sum === null) {
+      console.warn("Compteur : réponse GitHub inattendue");
+      return null;
+    }
     total += sum;
     if (releases.length < PER_PAGE) return total;
   }
-  return null; // plus de pages que prévu : chiffre incomplet
+  console.warn("Compteur : plus de pages de releases que prévu, chiffre incomplet");
+  return null;
 }
 
-/** Total en cache (une heure), sinon lu sur GitHub. null si GitHub ne répond pas. */
+/** Total lu sur GitHub il y a moins d'une heure (ou moins de 24 h si GitHub ne répond pas), sinon null. */
 export async function setupDownloads(env, ctx) {
   const now = Date.now();
-  if (memo && memo.until > now) return memo.total;
+  const age = (e) => (e ? (now - e.fetchedAt) / 1000 : Infinity);
 
-  const cache = caches.default;
-  const cached = await cache.match(CACHE_KEY).catch(() => undefined);
-  if (cached) {
-    const { total, until } = await cached.json();
-    memo = { total, until };
-    return total;
+  let known = memo;
+  if (age(known) >= TTL_SECONDS) {
+    const cached = await caches.default.match(CACHE_KEY).catch(() => undefined);
+    const entry = cached ? await cached.json().catch(() => null) : null;
+    if (entry && Number.isSafeInteger(entry.total) && Number.isFinite(entry.fetchedAt) && age(entry) < age(known)) known = entry;
+    memo = known;
   }
+  if (age(known) < TTL_SECONDS) return known.total;
 
-  let total = null;
-  try {
-    total = await fetchFromGitHub(env);
-  } catch {
-    total = null;
+  if ((now - lastFailure) / 1000 >= RETRY_SECONDS) {
+    let total = null;
+    try {
+      total = await fetchFromGitHub(env);
+    } catch (e) {
+      console.warn(`Compteur : GitHub injoignable (${e && e.name})`);
+    }
+    if (total !== null) {
+      memo = { total, fetchedAt: now };
+      const body = new Response(JSON.stringify(memo), {
+        headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${STALE_SECONDS}` },
+      });
+      ctx.waitUntil(caches.default.put(CACHE_KEY, body).catch(() => {}));
+      return total;
+    }
+    lastFailure = now;
   }
-  if (total === null) return null; // échec non mis en cache : nouvel essai à la visite suivante
-
-  const until = now + TTL_SECONDS * 1000;
-  memo = { total, until };
-  const body = new Response(JSON.stringify({ total, until }), {
-    headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${TTL_SECONDS}` },
-  });
-  ctx.waitUntil(cache.put(CACHE_KEY, body).catch(() => {}));
-  return total;
+  return age(known) < STALE_SECONDS ? known.total : null;
 }
 
 class Counter {
