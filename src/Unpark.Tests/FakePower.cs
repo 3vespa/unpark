@@ -28,6 +28,8 @@ public sealed class FakePower : IPowerApi, ICommandRunner
     public bool ModernStandby { get; set; }
     public bool OnAc { get; set; } = true;
     public List<Guid> AppliedOverlays { get; } = [];
+    /// <summary>Veille moderne : la liste des plans (PowerEnumerate) ne montre qu'Équilibré, les autres plans existent quand même.</summary>
+    public bool ListOnlyBalanced { get; set; }
     /// <summary>Simule une lecture WMI qui échoue.</summary>
     public bool FailChassis { get; set; }
 
@@ -50,7 +52,7 @@ public sealed class FakePower : IPowerApi, ICommandRunner
 
     // IPowerApi
     public Guid GetActiveScheme() => Active;
-    public IReadOnlyList<Guid> ListSchemes() => Schemes.Keys.ToList();
+    public IReadOnlyList<Guid> ListSchemes() => Schemes.Keys.Where(g => !ListOnlyBalanced || g == PowerSettings.Balanced).ToList();
     public string? GetSchemeName(Guid scheme) => Schemes.TryGetValue(scheme, out var s) ? s.Name : null;
     public uint? ReadAc(Guid scheme, Guid sub, Guid setting) =>
         Schemes.TryGetValue(scheme, out var s) && s.Values.TryGetValue((sub, setting), out var v) ? v.Ac : null;

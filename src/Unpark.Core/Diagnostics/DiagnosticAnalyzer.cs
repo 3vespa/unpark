@@ -351,6 +351,11 @@ public static class DiagnosticAnalyzer
                    || plan.Contains("High performance", StringComparison.OrdinalIgnoreCase) || plan.Contains("Ultimate", StringComparison.OrdinalIgnoreCase);
         checks.Add(fast
             ? new("Plan d'alimentation", DiagStatus.Green, plan, "Plan orienté performances.")
+            : w.ModernStandby == true
+                // Veille moderne : Windows n'y accepte souvent que le plan Équilibré ; le levier, c'est le mode d'alimentation.
+                ? new("Plan d'alimentation", DiagStatus.Info, plan,
+                    "Ce PC utilise la veille moderne : Windows n'y accepte souvent que le plan Équilibré. Pour plus de performances, " +
+                    "la page Plan d'alimentation règle le mode d'alimentation de Windows sur « Meilleures performances ».", DiagFix.PowerPlan)
             : w.IsLaptop
                 // Portable : Équilibré peut être le bon choix (veille moderne + mode « Meilleures performances ») : simple information.
                 ? new("Plan d'alimentation", DiagStatus.Info, plan,
@@ -358,6 +363,14 @@ public static class DiagnosticAnalyzer
                     "« Meilleures performances » de Windows si ton PC n'accepte que le plan Équilibré.", DiagFix.PowerPlan)
                 : new("Plan d'alimentation", DiagStatus.Orange, plan,
                     "Plan économe : le processeur peut mettre plus de temps à monter en fréquence. Gain faible à modéré (surtout sur les 1 % low) avec Unpark Performance.", DiagFix.PowerPlan));
+
+        if (w.ModernStandby is { } ms)
+            checks.Add(ms
+                ? new("Veille moderne (S0 faible consommation)", DiagStatus.Info, "Oui",
+                    "Ce PC utilise la veille moderne : Windows n'y accepte souvent que le plan d'alimentation Équilibré. Unpark n'y force aucun plan " +
+                    "et utilise le mode d'alimentation de Windows « Meilleures performances » (page Plan d'alimentation).", DiagFix.PowerPlan)
+                : new("Veille moderne (S0 faible consommation)", DiagStatus.Info, "Non (veille classique)",
+                    "Les plans d'alimentation personnalisés (comme ceux d'Unpark) sont acceptés par Windows."));
 
         checks.Add(w.GameMode == false
             ? new("Mode Jeu", DiagStatus.Orange, "Désactivé", "Le Mode Jeu évite que Windows Update et les notifications dérangent pendant la partie.", DiagFix.Gaming)

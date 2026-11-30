@@ -51,7 +51,11 @@ public sealed class UnparkPowerPlan(SettingContext ctx, IPowerApi power, IComman
 
     private Guid U => _p.Scheme;
 
-    public bool IsInstalled() => power.ListSchemes().Contains(U);
+    /// <summary>
+    /// Plan présent sur le PC. La liste des plans ne suffit pas : en veille moderne, Windows peut y cacher les plans autres
+    /// qu'Équilibré ; le nom du plan, lui, se lit toujours s'il existe.
+    /// </summary>
+    public bool IsInstalled() => power.ListSchemes().Contains(U) || power.GetSchemeName(U) is not null;
 
     /// <summary>Le plan Unpark est installé, actif, et tous ses réglages sont en place.</summary>
     public bool IsApplied() =>
@@ -181,13 +185,28 @@ public sealed class UnparkPowerPlan(SettingContext ctx, IPowerApi power, IComman
     /// </summary>
     private Guid Duplicate()
     {
-        foreach (var source in _p.Sources)
+        // Veille moderne : Performances élevées et optimales y sont souvent absents ou refusés ; Équilibré est essayé en premier.
+        var modernStandby = SafeModernStandby();
+        var sources = modernStandby ? _p.Sources.OrderBy(s => s == PowerSettings.Balanced ? 0 : 1).ToList() : _p.Sources.ToList();
+        string? lastError = null;
+        foreach (var source in sources)
         {
             var result = Run($"/duplicatescheme {source} {U}");
-            if (result.Ok && IsInstalled()) return source;
-            ctx.Log.Info($"[{Name}] copie de {source} impossible : {result.Text}");
+            if (IsInstalled()) return source; // copie réussie (même si powercfg a mal répondu)
+            lastError = result.Ok ? "plan introuvable après la copie" : result.Text.Trim();
+            ctx.Log.Info($"[{Name}] copie de {source} impossible : {lastError}");
         }
-        throw new InvalidOperationException("Impossible de créer le plan : Windows a refusé de copier les plans existants.");
+        throw new InvalidOperationException(
+            $"Windows a refusé de créer le plan {_p.PlanName}" + (string.IsNullOrEmpty(lastError) ? "." : $" (réponse de powercfg : {lastError}).") +
+            (modernStandby
+                ? " Ce PC utilise la veille moderne : Windows n'y accepte souvent que le plan Équilibré. Utilise plutôt le mode d'alimentation « Meilleures performances » proposé dans la page Plan d'alimentation."
+                : ""));
+    }
+
+    private bool SafeModernStandby()
+    {
+        try { return power.IsModernStandby(); }
+        catch { return false; }
     }
 
     private CommandResult Run(string args)

@@ -16,7 +16,7 @@ public sealed record PowerSettingRow(string Label, string Target, string Current
 /// Page « Plan d'alimentation », selon le PC :
 /// - PC fixe : plan Unpark Performance (inchangé) ;
 /// - portable : plan Unpark Portable, Mode frais en option, et proposition de remplacer Unpark Performance s'il est installé ;
-/// - portable en veille moderne : aucun plan forcé, mode d'alimentation de Windows « Meilleures performances » sur secteur.
+/// - PC en veille moderne (portable ou fixe) : aucun plan forcé, mode d'alimentation de Windows « Meilleures performances » sur secteur.
 /// Logiciel du constructeur détecté : conseil de régler le profil dans ce logiciel (Unpark ne lutte jamais contre lui).
 /// </summary>
 public sealed partial class PowerPlanViewModel : PageViewModel
@@ -61,7 +61,7 @@ public sealed partial class PowerPlanViewModel : PageViewModel
             "« Unpark Portable » : le meilleur compromis performances / chaleur pour un portable. Sur secteur, le processeur monte à 100 % " +
             "dès qu'un jeu le demande et redescend au repos le reste du temps ; sur batterie, le plan garde les valeurs du plan Équilibré.",
         PowerChoice.PowerMode =>
-            "Ton portable utilise la veille moderne : Windows n'y accepte souvent que le plan Équilibré, et forcer un autre plan peut être refusé " +
+            "Ton PC utilise la veille moderne (S0 faible consommation) : Windows n'y accepte souvent que le plan Équilibré, et forcer un autre plan peut être refusé " +
             "ou annulé par Windows. Unpark ne crée donc aucun plan : il règle le mode d'alimentation de Windows sur « Meilleures performances » " +
             "quand le PC est branché (Paramètres → Système → Alimentation). Sur batterie, rien ne change.",
         _ =>

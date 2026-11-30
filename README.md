@@ -49,7 +49,7 @@ Unpark ne garde que des réglages à l'effet reconnu, et dit honnêtement ce que
 | Réglage | Ce qu'il apporte vraiment | Annulable ? |
 | --- | --- | --- |
 | **Plan d'alimentation Unpark Performance** (PC fixe) | Gain réel mais modeste : surtout de meilleurs 1 % low dans les jeux limités par le processeur ; souvent nul si la carte graphique limite. Réglages de performance alignés sur le plan « Bitsum Highest Performance » de ParkControl (détail ci-dessous). | ✅ « Revenir à mon ancien plan » ou « Supprimer le plan Unpark » |
-| **Unpark Portable** (portable) | Meilleur compromis performances / chaleur : toute la puissance quand un jeu la demande, processeur au repos sinon. Sur batterie, valeurs du plan Équilibré. Portable en veille moderne : mode « Meilleures performances » de Windows à la place (voir ci-dessous). | ✅ |
+| **Unpark Portable** (portable) | Meilleur compromis performances / chaleur : toute la puissance quand un jeu la demande, processeur au repos sinon. Sur batterie, valeurs du plan Équilibré. PC en veille moderne (portable ou fixe) : mode « Meilleures performances » de Windows à la place (voir ci-dessous). | ✅ |
 | **Mode frais** (portable, désactivé par défaut) | Moins de chaleur et de bruit, mais moins de performances en jeu. Utile pour la bureautique ou si ton portable surchauffe. | ✅ |
 | **Mode Jeu** | Priorité au jeu, pas de mises à jour installées pendant la partie. Effet faible mais réel. | ✅ |
 | **Enregistrement en arrière-plan (Game Bar)** | Quelques % de FPS récupérés s'il était actif, rien sinon. | ✅ |
@@ -106,7 +106,9 @@ Tout le reste garde la valeur d'Équilibré, notamment **ASPM** (le désactiver 
 
 Unpark Performance déjà installé sur un portable ? La page affiche **« Un plan plus adapté aux portables existe »** avec un bouton **Passer à Unpark Portable**. Rien ne change sans ce clic.
 
-**Veille moderne** : beaucoup de portables récents n'acceptent que le plan Équilibré. Dans ce cas, Unpark ne crée aucun plan : il règle le **mode d'alimentation de Windows** sur **« Meilleures performances » quand le PC est branché** (Paramètres → Système → Alimentation). Sur batterie, rien ne change.
+**Veille moderne** (S0 faible consommation : `powercfg /a` affiche « Veille (Mode faible consommation S0) ») : beaucoup de portables récents, mais aussi des PC fixes (mini-PC, tout-en-un, certaines cartes mères), n'acceptent que le plan Équilibré. Unpark la détecte sur **tous les PC**, portables comme fixes : il ne crée alors aucun plan et règle le **mode d'alimentation de Windows** sur **« Meilleures performances » quand le PC est branché** (Paramètres → Système → Alimentation). Sur batterie, rien ne change. Le Diagnostic affiche aussi une ligne « Veille moderne », et le plan Équilibré n'y est plus signalé en orange sur ces PC.
+
+Si un plan Unpark doit quand même être créé sur un tel PC, Équilibré est copié en premier, et le plan est retrouvé même quand Windows le cache de la liste des plans. En cas de refus, le message reprend la réponse exacte de `powercfg`.
 
 **Mode frais** (portables seulement, désactivé par défaut) : plafonne l'état maximal du processeur à **99 %**, sur secteur et sur batterie, ce qui coupe le turbo sur la plupart des processeurs. Moins de chaleur et de bruit, mais moins de performances en jeu. Utile pour la bureautique ou si ton portable surchauffe. Il s'applique au plan actif.
 

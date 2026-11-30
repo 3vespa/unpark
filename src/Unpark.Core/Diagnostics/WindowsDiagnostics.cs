@@ -251,7 +251,10 @@ public sealed class WindowsDiagnostics(
 
         var startupEnabled = startup.List().Count(x => x.Enabled);
         var vanguard = Unpark.Core.Gaming.RiotVanguard.IsInstalled(registry);
-        return new WindowsData(plan, gameMode, hags, hvci, startupEnabled, cpu, top, power.HasBattery(), highPerf, vanguard);
+        bool? modernStandby;
+        try { modernStandby = power.IsModernStandby(); }
+        catch { modernStandby = null; }
+        return new WindowsData(plan, gameMode, hags, hvci, startupEnabled, cpu, top, power.HasBattery(), highPerf, vanguard, modernStandby);
     }
 
     /// <summary>Utilisation moyenne du processeur sur 30 s (GetSystemTimes) et les programmes qui consomment le plus.</summary>

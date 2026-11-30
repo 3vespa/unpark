@@ -12,7 +12,7 @@ public enum PowerChoice
     Performance,
     /// <summary>Portable : plan Unpark Portable.</summary>
     PortablePlan,
-    /// <summary>Portable en veille moderne : aucun plan forcé, mode d'alimentation de Windows « Meilleures performances » sur secteur.</summary>
+    /// <summary>PC en veille moderne (portable ou fixe) : aucun plan forcé, mode d'alimentation de Windows « Meilleures performances » sur secteur.</summary>
     PowerMode,
 }
 
@@ -21,7 +21,8 @@ public sealed record DeviceForm(bool IsLaptop, bool ModernStandby, IReadOnlyList
 {
     public static DeviceForm Desktop { get; } = new(false, false, []);
 
-    public PowerChoice Choice => !IsLaptop ? PowerChoice.Performance : ModernStandby ? PowerChoice.PowerMode : PowerChoice.PortablePlan;
+    /// <summary>Veille moderne d'abord (Windows n'y accepte souvent que le plan Équilibré, portable comme fixe), puis portable ou fixe.</summary>
+    public PowerChoice Choice => ModernStandby ? PowerChoice.PowerMode : IsLaptop ? PowerChoice.PortablePlan : PowerChoice.Performance;
 }
 
 public static class DeviceDetection
@@ -58,8 +59,10 @@ public static class DeviceDetection
         IReadOnlyList<int> chassis;
         try { chassis = power.GetChassisTypes(); } catch { chassis = []; }
         var laptop = IsLaptop(chassis, Safe(power.HasBattery));
-        if (!laptop) return DeviceForm.Desktop;
-        return new DeviceForm(true, Safe(power.IsModernStandby), OemPowerSoftware.Detect(registry, packageNames));
+        // Veille moderne lue sur tous les PC : des PC fixes (mini-PC, tout-en-un, certaines cartes mères) l'utilisent aussi.
+        var modernStandby = Safe(power.IsModernStandby);
+        if (!laptop) return modernStandby ? new DeviceForm(false, true, []) : DeviceForm.Desktop;
+        return new DeviceForm(true, modernStandby, OemPowerSoftware.Detect(registry, packageNames));
     }
 }
 
@@ -115,7 +118,7 @@ public sealed class PowerModeSetting(SettingContext ctx, IPowerApi power) : ISet
     public string Id => SettingId;
     public string Name => "Mode d'alimentation « Meilleures performances » sur secteur";
     public string Description =>
-        "Ton portable est en veille moderne : Windows n'y accepte souvent que le plan Équilibré, donc Unpark ne force aucun plan. " +
+        "Ton PC utilise la veille moderne : Windows n'y accepte souvent que le plan Équilibré, donc Unpark ne force aucun plan. " +
         "Il règle le mode d'alimentation de Windows sur « Meilleures performances » quand le PC est branché. Sur batterie, rien ne change.";
     public bool RequiresRestart => false;
 

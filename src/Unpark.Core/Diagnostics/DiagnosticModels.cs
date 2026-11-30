@@ -40,7 +40,8 @@ public sealed record WindowsData(
     IReadOnlyList<ProcessUsage> TopProcesses,
     bool IsLaptop,
     int AppsOnHighPerformanceGpu,
-    bool RiotVanguard = false);
+    bool RiotVanguard = false,
+    bool? ModernStandby = null);
 
 public sealed record NetworkData(string Target, int Sent, int Received, double? AverageMs, double? JitterMs, double? GatewayAverageMs, bool IsWifi);
 
