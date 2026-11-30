@@ -14,20 +14,25 @@ const STALE_SECONDS = 24 * 3600;    // si GitHub ne répond pas : dernier chiffr
 const RETRY_SECONDS = 60;           // après un échec : pas de nouvel appel à GitHub avant une minute
 const TIMEOUT_MS = 4000;
 // Clé du cache Cloudflare (adresse fictive, jamais servie).
-// v3 : l'entrée contient aussi la dernière version publiée.
-const CACHE_KEY = "https://unpark.fr/__cache/setup-downloads-v3";
+// v4 : pré-versions et brouillons exclus du total (v3 : dernière version publiée ajoutée).
+const CACHE_KEY = "https://unpark.fr/__cache/setup-downloads-v4";
 const STATS_PATH = "/api/stats";
 
 // Dernier chiffre connu dans cette instance du Worker, en plus du cache Cloudflare (absent sur workers.dev).
 let memo = null; // { total, latestVersion, fetchedAt } : lus sur GitHub à l'instant fetchedAt (ms)
 let lastFailure = 0;
 
-/** Total des téléchargements de l'installateur dans une page de releases, ou null si la réponse est inattendue. */
+/**
+ * Total des téléchargements de l'installateur dans une page de releases, ou null si la réponse est inattendue.
+ * Seules les versions publiées comptent : pré-versions de test et brouillons sont exclus (page d'accueil, /api/stats,
+ * et donc aussi +stats et le salon compteur du bot, qui lisent /api/stats).
+ */
 export function sumSetupDownloads(releases) {
   if (!Array.isArray(releases)) return null;
   let total = 0;
   for (const release of releases) {
     if (!release || !Array.isArray(release.assets)) return null;
+    if (release.prerelease || release.draft) continue;
     for (const a of release.assets) {
       if (!a || typeof a.name !== "string" || !SETUP.test(a.name)) continue;
       if (!Number.isSafeInteger(a.download_count) || a.download_count < 0) return null;

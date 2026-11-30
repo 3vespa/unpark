@@ -52,6 +52,23 @@ test("Total de l'installateur seulement, et dernière version publiée (ni broui
   assert.equal(w.latestVersion([]), null);
 });
 
+test("Pré-versions et brouillons exclus du total (page d'accueil, /api/stats, donc +stats et le compteur du bot)", async () => {
+  const w = await load();
+  const withTests = [
+    release("v1.0.2", [["Unpark-Setup-v1.0.2.exe", 7], ["Unpark-v1.0.2.exe", 3]], { prerelease: true }),
+    release("v1.0.1", [["Unpark-Setup-v1.0.1.exe", 2]], { draft: true }),
+    ...RELEASES,
+  ];
+  assert.equal(w.sumSetupDownloads(withTests), 100);
+  assert.equal(w.latestVersion(withTests), "1.0.1"); // ni la pré-version v1.0.2, ni le brouillon
+
+  fakes(() => json(withTests));
+  const fresh = await load();
+  const body = await (await fresh.default.fetch(get("/api/stats"), env, ctx)).json();
+  assert.equal(body.setupDownloads, 100);
+  assert.equal(body.latestVersion, "1.0.1");
+});
+
 test("/api/stats : même chiffre que la page d'accueil, même cache (un seul appel à GitHub)", async () => {
   const calls = fakes(() => json(RELEASES));
   const w = await load();
