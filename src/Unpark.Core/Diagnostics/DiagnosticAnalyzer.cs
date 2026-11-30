@@ -196,19 +196,80 @@ public static class DiagnosticAnalyzer
                     ? new(prefix + "Température GPU", DiagStatus.Orange, $"{t} °C", "Chaud pour une carte peu sollicitée : vérifie la ventilation.")
                     : new(prefix + "Température GPU", DiagStatus.Green, $"{t} °C", "Température normale.");
 
-        if (nv.PcieWidthCurrent is { } w && nv.PcieWidthMax is { } wMax && w < wMax)
-            yield return new(prefix + "Liaison PCIe", DiagStatus.Orange, $"x{w} au lieu de x{wMax}",
-                "La carte graphique a moins de lignes PCIe que prévu : vérifie qu'elle est dans le port PCIe principal (le plus haut) et bien enfoncée.");
-        else if (nv.PcieGenCurrent is { } gen && nv.PcieGenMax is { } genMax)
-            yield return new(prefix + "Liaison PCIe", gen < genMax ? DiagStatus.Info : DiagStatus.Green,
-                $"PCIe {gen}.0 (max {genMax}.0){(nv.PcieWidthCurrent is { } cw ? $" x{cw}" : "")}",
-                gen < genMax ? "Normal au repos : la carte baisse la vitesse PCIe pour économiser l'énergie, et remonte en jeu." : "Liaison PCIe à pleine vitesse.");
+        if (Pcie(prefix, name, nv) is { } pcie) yield return pcie;
 
         if (nv.Bar1TotalMiB is { } bar && DiagnosticParsers.SupportsResizableBar(name))
             yield return bar > 256
                 ? new(prefix + "Resizable BAR", DiagStatus.Green, "Activé", "Le processeur accède à toute la mémoire vidéo : petit gain dans certains jeux.")
                 : new(prefix + "Resizable BAR", DiagStatus.Orange, "Désactivé",
                     "Peut apporter quelques % dans certains jeux. À activer dans le BIOS : « Above 4G Decoding » puis « Resizable BAR » (et CSM désactivé).");
+    }
+
+    /// <summary>
+    /// Liaison PCIe comparée au maximum que la carte supporte VRAIMENT (GpuPcie), pas à x16 ni au maximum annoncé par nvidia-smi :
+    /// - largeur : avertissement seulement si elle est inférieure à celle de la carte (une RTX 5060 en x8 est normale) ;
+    /// - génération : la vitesse actuelle baisse au repos (normal) ; on compare donc la génération que le PC permet
+    ///   (carte + carte mère/processeur) à celle de la carte. Avertissement pour une carte x8 ou moins, où chaque génération
+    ///   perdue divise la bande passante par deux ; simple information pour une carte x16 (impact faible).
+    /// </summary>
+    public static DiagCheck? Pcie(string prefix, string name, NvidiaData nv)
+    {
+        var spec = GpuPcie.For(name);
+        var title = prefix + "Liaison PCIe";
+        int? cardWidth = spec?.MaxWidth ?? nv.PcieWidthMax;
+        int? cardGen = nv.PcieGenGpuMax ?? spec?.MaxGen ?? nv.PcieGenMax;
+        int? systemGen = nv.PcieGenMax;
+        if (nv.PcieWidthCurrent is null && nv.PcieGenCurrent is null) return null;
+
+        var status = DiagStatus.Green;
+        var notes = new List<string>();
+        void Raise(DiagStatus s) { if (Rank(s) > Rank(status)) status = s; }
+
+        // Largeur.
+        if (nv.PcieWidthCurrent is { } w && cardWidth is { } cw)
+        {
+            if (w < cw && spec is not null)
+            {
+                Raise(DiagStatus.Orange);
+                notes.Add($"La carte fonctionne en x{w} alors qu'elle supporte x{cw} : vérifie qu'elle est dans le port PCIe principal (le plus haut, relié au processeur) et bien enfoncée.");
+            }
+            else if (w < cw)
+            {
+                // Carte absente de la table (portable, modèle récent) : nvidia-smi peut annoncer x16 pour une carte x8.
+                Raise(DiagStatus.Info);
+                notes.Add($"Liaison en x{w} (nvidia-smi indique x{cw} possible). Beaucoup de cartes récentes n'ont que 8 lignes : si la tienne est une x16 (fiche technique du fabricant), vérifie qu'elle est dans le port PCIe principal et bien enfoncée.");
+            }
+            else if (cw < 16 && spec is not null)
+            {
+                notes.Add($"x{cw} : c'est le maximum de cette carte, tout est normal.");
+            }
+        }
+
+        // Génération.
+        if (systemGen is { } sg && cardGen is { } cg && sg < cg)
+        {
+            var narrow = (cardWidth ?? 16) <= 8;
+            Raise(narrow ? DiagStatus.Orange : DiagStatus.Info);
+            notes.Add($"La liaison est limitée à PCIe {sg}.0 alors que la carte supporte PCIe {cg}.0 (carte mère, processeur ou port utilisé). " +
+                      (narrow
+                          ? $"Pour une carte x{cardWidth}, c'est la moitié de la bande passante par génération perdue : perte réelle dans certains jeux, surtout quand la mémoire vidéo est pleine. Vérifie qu'elle est dans le port PCIe principal ; sinon, c'est une limite de la carte mère ou du processeur (rien à régler dans Windows)."
+                          : "Avec une carte x16, l'impact est faible (quelques % au plus). Rien à régler dans Windows."));
+        }
+        else if (nv.PcieGenCurrent is { } gen && systemGen is { } max && gen < max)
+        {
+            Raise(DiagStatus.Info);
+            notes.Add("Vitesse réduite au repos : normal, la carte baisse la vitesse PCIe pour économiser l'énergie, et remonte en jeu.");
+        }
+
+        if (notes.Count == 0 || (status == DiagStatus.Green && notes.All(n => n.Contains("tout est normal"))))
+            notes.Add("Liaison PCIe à pleine capacité.");
+        var current = $"PCIe {(nv.PcieGenCurrent is { } g ? $"{g}.0" : "?")}{(nv.PcieWidthCurrent is { } cwid ? $" x{cwid}" : "")}";
+        var maximum = spec is not null || nv.PcieGenGpuMax is not null
+            ? $" (maximum de la carte : PCIe {(cardGen is { } c ? $"{c}.0" : "?")}{(cardWidth is { } cwd ? $" x{cwd}" : "")})"
+            : systemGen is { } sm ? $" (max {sm}.0)" : "";
+        return new(title, status, current + maximum, string.Join(" ", notes));
+
+        static int Rank(DiagStatus s) => s switch { DiagStatus.Red => 3, DiagStatus.Orange => 2, DiagStatus.Info => 1, _ => 0 };
     }
 
     // ---------- Stabilité ----------

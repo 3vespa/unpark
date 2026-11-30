@@ -12,7 +12,11 @@ public sealed record DisplayData(string Name, int Width, int Height, int Current
 /// <summary>Fabricant de la carte mère et du PC (Win32_BaseBoard, Win32_ComputerSystem) et du processeur, pour le guide XMP / EXPO.</summary>
 public sealed record BoardData(string BoardManufacturer, string BoardProduct, string SystemManufacturer, string SystemModel, string CpuManufacturer);
 
-public sealed record NvidiaData(int? TemperatureC, int? PcieGenCurrent, int? PcieGenMax, int? PcieWidthCurrent, int? PcieWidthMax, long? Bar1TotalMiB);
+/// <param name="PcieGenMax">Génération maximale possible avec ce système (carte ET carte mère/processeur), selon nvidia-smi.</param>
+/// <param name="PcieWidthMax">Largeur annoncée par nvidia-smi : pas fiable comme maximum de la carte (voir GpuPcie).</param>
+/// <param name="PcieGenGpuMax">Génération maximale de la carte seule (« pcie.link.gen.gpumax »), si le pilote la donne.</param>
+public sealed record NvidiaData(int? TemperatureC, int? PcieGenCurrent, int? PcieGenMax, int? PcieWidthCurrent, int? PcieWidthMax, long? Bar1TotalMiB,
+    int? PcieGenGpuMax = null);
 
 public sealed record GpuData(string Name, string DriverVersion, DateTime? DriverDate, NvidiaData? Nvidia, bool NvidiaSmiMissing);
 

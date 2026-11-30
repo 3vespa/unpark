@@ -137,6 +137,15 @@ Sur la ligne du problème, sans changer de page :
 - **Pilote graphique ancien** : **« Mettre à jour »** ouvre la page officielle de NVIDIA, AMD ou Intel selon ta carte. Unpark ne télécharge et n'installe jamais de pilote.
 - **Intégrité de la mémoire désactivée alors que Riot Vanguard est installé** : ligne en **orange** avec un bouton **« Réactiver »**. Si c'est Unpark qui l'avait désactivée, le bouton annule ce réglage (valeur d'origine remise, redémarrage nécessaire). Sinon, Unpark n'y touche pas lui-même : il ouvre **Sécurité Windows → Isolation du noyau**, où tu la réactives. Le rapport copié le signale aussi. Si elle est activée, la ligne est verte et Unpark ne propose pas de la désactiver.
 
+### Liaison PCIe de la carte graphique (Diagnostic, cartes NVIDIA)
+
+La liaison est comparée au **maximum que la carte supporte vraiment**, pas à x16 :
+
+- **Largeur** : les RTX 5050, 5060, 5060 Ti, 4060, 4060 Ti et 3050 de bureau sont câblées en **x8** d'origine. En x8, elles sont en vert (« c'est le maximum de cette carte »). Avertissement seulement si une carte fonctionne en dessous de son maximum (une RTX 3070 en x8, une RTX 4060 dans un port x4), avec le conseil de vérifier le port PCIe principal.
+- **Génération** : la vitesse baisse au repos (Gen 1), c'est normal : simple information. Unpark compare la génération que le PC permet (carte mère, processeur, port) à celle de la carte (Gen 3, 4 ou 5). Si le PC la limite : avertissement pour une carte x8 (chaque génération perdue divise la bande passante par deux), simple information pour une carte x16 (impact faible).
+- Le maximum de la carte vient de sa fiche technique (table des GeForce de bureau, séries 10 à 50) et du pilote (génération maximale de la carte). nvidia-smi annonce parfois x16 pour une carte x8 : ce chiffre n'est plus utilisé comme référence. Carte inconnue (portable, dont les lignes dépendent du fabricant du PC, ou modèle plus récent) : simple information, jamais d'avertissement.
+- Cartes AMD et Intel : la liaison PCIe n'est pas lue (outil nvidia-smi seulement).
+
 > Le mode dynamique a été retiré en v0.9.1. Si tu l'avais activé avec une ancienne version, **Tout annuler** supprime encore sa tâche de démarrage.
 
 ## 4. Compatibilité anti-triche

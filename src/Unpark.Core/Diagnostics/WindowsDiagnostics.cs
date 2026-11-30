@@ -123,6 +123,13 @@ public sealed class WindowsDiagnostics(
                 var temp = commands.Run(smi, "-q -d TEMPERATURE");
                 if (temp.Ok) nvidia = nvidia with { TemperatureC = DiagnosticParsers.ParseNvidiaTemperature(temp.Output) };
             }
+            if (nvidia is not null)
+            {
+                // Génération maximale de la carte seule : requête à part, car un pilote ancien qui ne connaît pas ce champ
+                // ferait échouer toute la requête principale (température, PCIe).
+                var gpuMax = commands.Run(smi, "--query-gpu=pcie.link.gen.gpumax --format=csv,noheader,nounits");
+                if (gpuMax.Ok) nvidia = nvidia with { PcieGenGpuMax = DiagnosticParsers.ParseNvidiaInt(gpuMax.Output) };
+            }
         }
 
         return gpus.Select(g =>

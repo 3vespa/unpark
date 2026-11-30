@@ -22,6 +22,13 @@ public static partial class DiagnosticParsers
         return new NvidiaData(N(f[0]), N(f[1]), N(f[2]), N(f[3]), N(f[4]), bar1TotalMiB);
     }
 
+    /// <summary>Une seule valeur entière (ex. « pcie.link.gen.gpumax ») ; « [N/A] », vide ou erreur : null.</summary>
+    public static int? ParseNvidiaInt(string output)
+    {
+        var line = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
+        return int.TryParse(line, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) && v > 0 ? v : null;
+    }
+
     /// <summary>Température dans « nvidia-smi -q -d TEMPERATURE » (« GPU Current Temp : 41 C »), en secours.</summary>
     public static int? ParseNvidiaTemperature(string output)
     {
