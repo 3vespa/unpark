@@ -171,3 +171,6 @@ ol.steps li { margin-bottom: 8px; }
 .policy-status p { margin: 0; }
 .policy hr { border: 0; border-top: 1px solid var(--border); margin: 48px 0 0; }
 .policy .btn { margin-top: 32px; }
+.signing-note { font-size: 13px; color: var(--dim); margin: 14px 0 0; }
+.signing-note a { color: var(--dim); text-decoration: underline; }
+.hero .signing-note { margin: 0 auto 22px; max-width: 680px; }

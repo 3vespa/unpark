@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Confidentialité — Unpark</title>
+  <meta name="description" content="Unpark ne collecte aucune donnée. Sa seule connexion : la vérification des mises à jour sur GitHub, désactivable.">
+  <meta name="theme-color" content="#0F1115">
+  <link rel="canonical" href="https://unpark.fr/confidentialite">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="/" aria-label="Unpark, accueil">
+        <img src="/logo.svg" alt="" width="32" height="32">
+        <span>Unpark</span>
+      </a>
+      <nav aria-label="Navigation">
+        <a href="/">Accueil</a>
+        <a class="nav-cta" href="/#telechargement">Télécharger</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="section policy">
+    <div class="wrap">
+      <h1>Confidentialité</h1>
+      <p class="lead">Privacy policy</p>
+
+      <div class="card policy-status">
+        <p><strong>Unpark ne collecte aucune donnée.</strong> Pas de compte, pas de statistiques d'utilisation, pas de publicité, rien n'est envoyé à l'auteur d'Unpark.</p>
+      </div>
+
+      <h2>La seule connexion : les mises à jour</h2>
+      <p>Si l'option <strong>« Mettre à jour Unpark automatiquement »</strong> est cochée (Accueil, cochée par défaut), Unpark vérifie à chaque lancement
+        s'il existe une nouvelle version sur GitHub (<code>api.github.com</code>, dépôt <code>3vespa/unpark</code>) et, si oui, la télécharge depuis <code>github.com</code>.</p>
+      <ul>
+        <li>GitHub reçoit alors ce que reçoit tout site : ton adresse IP et l'identifiant <code>Unpark-Updater/&lt;version&gt;</code>. Rien d'autre n'est envoyé.
+          Voir la <a href="https://docs.github.com/fr/site-policy/privacy-policies/github-general-privacy-statement">déclaration de confidentialité de GitHub</a>.</li>
+        <li><strong>Option décochée : Unpark ne se connecte à rien.</strong></li>
+      </ul>
+
+      <h2>Sur ton PC</h2>
+      <ul>
+        <li>Les journaux, le diagnostic, les préférences et la sauvegarde « Tout annuler » restent dans <code>%AppData%\Unpark</code>. Ils ne sont jamais envoyés : c'est toi qui choisis de les partager, par exemple sur le Discord.</li>
+        <li>Les liens (site, Discord, pilotes NVIDIA, AMD, Intel) s'ouvrent dans ton navigateur seulement quand tu cliques dessus.</li>
+      </ul>
+
+      <h2>Ce site</h2>
+      <p>unpark.fr n'a ni cookie, ni script, ni outil de statistiques. Il est hébergé par Cloudflare, qui traite les requêtes (adresse IP comprise) pour servir les pages.
+        Le nombre de téléchargements affiché vient de GitHub, lu par le serveur du site, jamais par ton navigateur. Les fichiers se téléchargent depuis GitHub.</p>
+
+      <hr>
+      <div lang="en">
+        <h2>Privacy policy (English summary)</h2>
+        <p>Unpark collects no data: no accounts, no telemetry, no ads. Its only network connection is the automatic update check (enabled by default, can be turned off on the Home page),
+          which queries <code>api.github.com</code> for the latest release and downloads it from <code>github.com</code>. With the option off, Unpark makes no network connection.
+          Logs and diagnostics stay on the PC. This website uses no cookies, scripts or analytics.</p>
+      </div>
+
+      <p><a class="btn" href="/">Retour à l'accueil</a></p>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>Unpark · logiciel libre (GPL-3.0), gratuit, sans pub ni collecte de données.</span>
+      <span class="muted"><a href="/signature">Politique de signature du code</a> · <a href="https://discord.unpark.fr" target="_blank" rel="noopener">Discord</a> · Non affilié à Microsoft, NVIDIA, AMD, Intel ou Discord.</span>
+    </div>
+  </footer>
+</body>
+</html>
