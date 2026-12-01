@@ -79,13 +79,15 @@ public sealed partial class OneClickViewModel : PageViewModel
                 .Where(s => s.Id != GamingSettings.MemoryIntegrityId)
                 .Where(s => s is not IConditionalSetting c || c.UnavailableReason() is null)
                 .ToList());
-            // Réseau : économies d'énergie de la carte et envoi P2P cochés ; Wi-Fi (roaming, 5 GHz) décoché, utile seulement si le PC ne bouge pas.
+            // Réseau : économies d'énergie de la carte cochées ; Wi-Fi (roaming, 5 GHz) décoché, utile seulement si le PC ne bouge pas ;
+            // envoi P2P décoché (Paramètres affiche alors « géré par votre organisation », expliqué sous la ligne).
             foreach (var s in available)
-                Items.Add(new OneClickItemViewModel(s, s.Id is not (GamingSettings.HagsId or GamingSettings.MouseId or NetworkSettings.WifiRoamingId),
+                Items.Add(new OneClickItemViewModel(s, s.Id is not (GamingSettings.HagsId or GamingSettings.MouseId or NetworkSettings.WifiRoamingId or NetworkSettings.DeliveryOptimizationId),
                     s.Id switch
                     {
                         GamingSettings.MouseId => "Optionnel : aucun effet sur les FPS, rend seulement la visée constante.",
                         NetworkSettings.WifiRoamingId => "Optionnel : seulement si ton PC reste au même endroit et capte bien le 5 GHz.",
+                        NetworkSettings.DeliveryOptimizationId => DeliveryOptimizationSetting.ManagedNote,
                         _ => null,
                     }));
         }

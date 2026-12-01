@@ -20,6 +20,8 @@ public sealed class FakeNetworkApi : INetworkApi
     public IReadOnlyList<NetAdapterInfo> Adapters() => AdapterList;
     public IReadOnlyList<NetAdvancedProperty> AdvancedProperties() => Properties;
     public WifiLink? Wifi() => Link;
+    public bool? Metered { get; set; }
+    public bool? IsMetered() => Metered;
 
     public void SetAdvancedProperties(string adapterGuid, IReadOnlyList<(string Keyword, string Value)> values)
     {
@@ -337,6 +339,40 @@ public class NetworkTests : IDisposable
         Assert.Equal(DiagStatus.Info, DiagnosticAnalyzer.Bufferbloat(new BufferbloatResult(15, null, null, 0, 0)).Status);
         Assert.Equal(2.5, NetworkLatency.Median([1, 2, 3, 4]));
         Assert.Null(NetworkLatency.Median([]));
+    }
+
+    [Fact]
+    public async Task Ping_sous_charge_bloque_sur_connexion_limitee_et_avertissement_sur_les_donnees()
+    {
+        Assert.True(NetworkRules.IsMeteredCost(0x2));      // forfait fixe
+        Assert.True(NetworkRules.IsMeteredCost(0x4));      // forfait variable
+        Assert.True(NetworkRules.IsMeteredCost(0x40001));  // itinérance
+        Assert.False(NetworkRules.IsMeteredCost(0x1));     // illimitée
+        Assert.False(NetworkRules.IsMeteredCost(0));       // inconnu
+        Assert.NotNull(NetworkLatency.MeteredBlockReason(true));
+        Assert.Null(NetworkLatency.MeteredBlockReason(false));
+        Assert.Null(NetworkLatency.MeteredBlockReason(null)); // illisible : l'avertissement reste affiché
+        Assert.Contains("1 à 2 Go", NetworkLatency.DataWarning);
+        Assert.Contains("forfait", NetworkLatency.DataWarning);
+        // Refusé dans le test lui-même, avant toute connexion.
+        var e = await Assert.ThrowsAsync<InvalidOperationException>(() => NetworkLatency.RunBufferbloatAsync("test", true, null));
+        Assert.Contains("limitée", e.Message);
+        // L'interface vérifie avant d'afficher l'avertissement, puis transmet l'état au test.
+        var vm = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "DiagnosticViewModel.cs"));
+        Assert.True(vm.IndexOf("MeteredBlockReason(metered)", StringComparison.Ordinal) < vm.IndexOf("NetworkLatency.DataWarning", StringComparison.Ordinal));
+        Assert.Contains("RunBufferbloatAsync(Unpark.Core.AppInfo.Version, metered, progress)", vm);
+    }
+
+    [Fact]
+    public void Envoi_P2P_decoche_dans_le_1_clic_avec_l_explication()
+    {
+        var oneClick = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "OneClickViewModel.cs"));
+        Assert.Matches(@"s\.Id is not \([^)]*NetworkSettings\.DeliveryOptimizationId\)", oneClick);
+        Assert.Contains("NetworkSettings.DeliveryOptimizationId => DeliveryOptimizationSetting.ManagedNote", oneClick);
+        Assert.Contains("gérés par votre organisation", DeliveryOptimizationSetting.ManagedNote);
+        var gaming = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "GamingViewModel.cs"));
+        var recommended = gaming[gaming.IndexOf("private async Task ApplyAllAsync", StringComparison.Ordinal)..];
+        Assert.DoesNotContain("DeliveryOptimizationId", recommended); // pas dans « Tout appliquer (recommandés) » non plus
     }
 
     [Fact]

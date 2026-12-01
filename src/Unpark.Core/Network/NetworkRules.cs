@@ -133,6 +133,15 @@ public static class NetworkRules
     /// <summary>Qualité Windows (0-100) → dBm approximatif, quand la puissance n'est pas donnée : 0 % ≈ -100 dBm, 100 % ≈ -50 dBm.</summary>
     public static int QualityToDbm(int quality) => Math.Clamp(quality, 0, 100) / 2 - 100;
 
+    // ---------- Connexion limitée (forfait) ----------
+
+    /// <summary>
+    /// Coût de la connexion selon Windows (NLM_CONNECTION_COST) : limitée si le forfait est fixe ou variable, en itinérance,
+    /// proche ou au-delà de sa limite. 0 (inconnu) ou « illimitée » : pas limitée.
+    /// </summary>
+    public static bool IsMeteredCost(uint cost) =>
+        (cost & (0x2u /* FIXED */ | 0x4u /* VARIABLE */ | 0x10000u /* OVERDATALIMIT */ | 0x40000u /* ROAMING */ | 0x80000u /* APPROACHINGDATALIMIT */)) != 0;
+
     // ---------- VPN et cartes virtuelles ----------
 
     private static readonly Regex VpnText = new(

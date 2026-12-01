@@ -12,6 +12,8 @@ public interface INetworkApi
     IReadOnlyList<NetAdvancedProperty> AdvancedProperties();
     /// <summary>Liaison Wi-Fi en cours, ou null (pas de Wi-Fi connecté).</summary>
     WifiLink? Wifi();
+    /// <summary>Connexion marquée comme limitée par Windows (forfait mobile, « connexion limitée ») ; null si illisible.</summary>
+    bool? IsMetered();
     /// <summary>
     /// Change des propriétés avancées d'une carte par l'outil officiel de Windows (Set-NetAdapterAdvancedProperty), puis redémarre
     /// la carte une seule fois pour qu'elles prennent effet (la connexion coupe quelques secondes).
@@ -203,6 +205,11 @@ public sealed class DeliveryOptimizationSetting(SettingContext ctx) : RegistrySe
     [new(PolicyPath, RegValue.DWord(0))]), IConditionalSetting
 {
     public static readonly RegPath PolicyPath = new(RegHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode");
+
+    /// <summary>Remarque affichée sous le réglage (page Gaming et Gaming en 1 clic, où il est décoché par défaut).</summary>
+    public const string ManagedNote =
+        "Optionnel. Tant que ce réglage est actif, Paramètres → Windows Update → Optimisation de la distribution affiche « Certains paramètres sont gérés " +
+        "par votre organisation » : c'est normal, Unpark passe par la stratégie officielle de Windows. Ton PC n'est géré par personne d'autre, et « Annuler » fait disparaître la mention.";
     /// <summary>Modes sans échange entre PC : 0 (HTTP seulement), 99 (simple), 100 (contournement).</summary>
     public static bool IsNoPeering(long mode) => mode is 0 or 99 or 100;
 

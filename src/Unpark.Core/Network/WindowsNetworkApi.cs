@@ -95,6 +95,36 @@ public sealed class WindowsNetworkApi(ICommandRunner commands) : INetworkApi
             throw new InvalidOperationException($"Windows a refusé de changer les propriétés de la carte réseau ({result.Text}).");
     }
 
+    // ---------- Connexion limitée (INetworkCostManager, API documentée de Windows) ----------
+
+    public bool? IsMetered()
+    {
+        object? manager = null;
+        try
+        {
+            var type = Type.GetTypeFromCLSID(new Guid("DCB00C01-570F-4A9B-8D69-199FDBA5723B")); // NetworkListManager
+            manager = type is null ? null : Activator.CreateInstance(type);
+            if (manager is not INetworkCostManager costs) return null;
+            return costs.GetCost(out var cost, IntPtr.Zero) == 0 ? NetworkRules.IsMeteredCost(cost) : null;
+        }
+        catch
+        {
+            return null;
+        }
+        finally
+        {
+            if (manager is not null && Marshal.IsComObject(manager)) Marshal.ReleaseComObject(manager);
+        }
+    }
+
+    [ComImport, Guid("DCB00008-570F-4A9B-8D69-199FDBA5723B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface INetworkCostManager
+    {
+        [PreserveSig] int GetCost(out uint cost, IntPtr destIPAddr);
+        [PreserveSig] int GetDataPlanStatus(IntPtr dataPlanStatus, IntPtr destIPAddr);
+        [PreserveSig] int SetDestinationAddresses(uint length, IntPtr destIPAddrList, short append);
+    }
+
     // ---------- Wi-Fi (wlanapi.dll, API documentée) ----------
 
     public WifiLink? Wifi()

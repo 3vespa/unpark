@@ -171,16 +171,27 @@ public sealed partial class DiagCheckViewModel : ObservableObject
     /// </summary>
     private async Task RunBufferbloatAsync()
     {
+        var s = AppServices.Current;
+        // Connexion limitée (forfait mobile) : test bloqué, avant même l'avertissement.
+        bool? metered;
+        try { metered = await Task.Run(s.Network.IsMetered); }
+        catch { metered = null; }
+        if (Unpark.Core.Network.NetworkLatency.MeteredBlockReason(metered) is { } blocked)
+        {
+            s.Log.Info("Diagnostic : ping sous charge refusé (connexion limitée)");
+            Dialogs.Info(blocked);
+            return;
+        }
         if (!Dialogs.Confirm("Tester le ping sous charge ?\n\n" +
                              "Unpark mesure ton ping au repos, puis pendant un téléchargement et pendant un envoi qui remplissent ta connexion " +
-                             "(serveur de test de débit de Cloudflare). Environ 25 secondes ; jusqu'à 1 à 2 Go transférés sur une fibre rapide.\n\n" +
-                             "Pour un résultat juste, n'utilise pas Internet pendant le test."))
+                             "(serveur de test de débit de Cloudflare), pendant environ 25 secondes.\n\n" +
+                             Unpark.Core.Network.NetworkLatency.DataWarning + "\n\n" +
+                             "Pour un résultat juste, n'utilise pas Internet pendant le test.", danger: true))
             return;
-        var s = AppServices.Current;
         try
         {
             var result = await s.RunBusyAsync("Test du ping sous charge… (environ 25 secondes)",
-                progress => Unpark.Core.Network.NetworkLatency.RunBufferbloatAsync(Unpark.Core.AppInfo.Version, progress));
+                progress => Unpark.Core.Network.NetworkLatency.RunBufferbloatAsync(Unpark.Core.AppInfo.Version, metered, progress));
             var check = DiagnosticAnalyzer.Bufferbloat(result);
             s.Log.Info($"Diagnostic : ping sous charge : {check.Value}");
             _tested = true;

@@ -69,12 +69,26 @@ public static class NetworkLatency
     private static readonly TimeSpan RampUp = TimeSpan.FromSeconds(1.5);
     private const int Streams = 4;
 
+    /// <summary>Avertissement affiché avant le test, à confirmer.</summary>
+    public const string DataWarning =
+        "Ce test télécharge puis envoie beaucoup de données pour remplir ta connexion : jusqu'à 1 à 2 Go sur une fibre rapide, " +
+        "plusieurs centaines de Mo en 4G ou 5G. Ne le lance pas avec un forfait limité ni avec le partage de connexion de ton téléphone.";
+
+    /// <summary>Raison de refuser le test (connexion marquée comme limitée par Windows), ou null s'il peut se lancer.</summary>
+    public static string? MeteredBlockReason(bool? metered) => metered == true
+        ? "Ta connexion est marquée comme limitée dans Windows (forfait mobile, « connexion limitée ») : le test de ping sous charge est bloqué " +
+          "pour ne pas consommer ton forfait. Pour le lancer, utilise une connexion illimitée (box), ou retire l'option « Connexion limitée » " +
+          "dans Paramètres → Réseau et Internet si elle est cochée par erreur."
+        : null;
+
     /// <summary>
     /// Environ 25 secondes : ping au repos (4 s), puis pendant un téléchargement (8 s) et pendant un envoi (8 s), en 4 connexions
     /// vers le serveur de test de débit de Cloudflare. Peut transférer de 1 à 2 Go sur une fibre rapide.
+    /// Refusé si Windows marque la connexion comme limitée (<paramref name="metered"/>), vérifié ici aussi.
     /// </summary>
-    public static async Task<BufferbloatResult> RunBufferbloatAsync(string userAgentVersion, IProgress<string>? progress, CancellationToken cancel = default)
+    public static async Task<BufferbloatResult> RunBufferbloatAsync(string userAgentVersion, bool? metered, IProgress<string>? progress, CancellationToken cancel = default)
     {
+        if (MeteredBlockReason(metered) is { } blocked) throw new InvalidOperationException(blocked);
         var target = IPAddress.Parse(PingTarget);
         using var http = new HttpClient(new SocketsHttpHandler { MaxConnectionsPerServer = Streams * 2, AutomaticDecompression = DecompressionMethods.None })
         {
