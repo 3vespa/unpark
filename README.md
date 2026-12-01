@@ -232,7 +232,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
 
 - Fichiers signés : l'installateur, l'exe et le désinstalleur d'Unpark, compilés à partir de ce dépôt par GitHub Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml)). Chaque demande de signature est approuvée à la main.
 - Auteurs, relecteurs et approbateurs : [3vespa](https://github.com/3vespa).
-- Confidentialité : Unpark ne contacte que GitHub, pour la mise à jour automatique (désactivable sur l'Accueil). Il n'y a ni statistiques ni compte, et les journaux restent sur le PC.
+- Confidentialité : Unpark se connecte tout seul seulement à GitHub, pour la mise à jour automatique (désactivable sur l'Accueil). Le Diagnostic, quand tu le lances, envoie des pings vers 1.1.1.1 et la box. Il n'y a ni statistiques ni compte, et les journaux restent sur le PC.
   Politique de confidentialité : https://unpark.fr/confidentialite.
 
 La politique complète est sur https://unpark.fr/signature.

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Confidentialité — Unpark</title>
-  <meta name="description" content="Unpark ne collecte aucune donnée. Sa seule connexion : la vérification des mises à jour sur GitHub, désactivable.">
+  <meta name="description" content="Unpark ne collecte aucune donnée. Il se connecte seulement pour vérifier les mises à jour sur GitHub (désactivable) et pour les mesures réseau du Diagnostic, quand tu le lances.">
   <meta name="theme-color" content="#0F1115">
   <link rel="canonical" href="https://unpark.fr/confidentialite">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -34,7 +34,7 @@
         <p><strong>Unpark ne collecte aucune donnée.</strong> Pas de compte, pas de statistiques d'utilisation, pas de publicité, rien n'est envoyé à l'auteur d'Unpark.</p>
       </div>
 
-      <h2>La seule connexion : les mises à jour</h2>
+      <h2>Connexion automatique : les mises à jour</h2>
       <p>Si l'option <strong>« Mettre à jour Unpark automatiquement »</strong> est cochée (Accueil, cochée par défaut), Unpark vérifie à chaque lancement
         s'il existe une nouvelle version sur GitHub (<code>api.github.com</code>, dépôt <code>3vespa/unpark</code>) et, si oui, la télécharge depuis <code>github.com</code>.</p>
       <ul>
@@ -42,6 +42,13 @@
           Voir la <a href="https://docs.github.com/fr/site-policy/privacy-policies/github-general-privacy-statement">déclaration de confidentialité de GitHub</a>.</li>
         <li><strong>Option décochée : Unpark ne se connecte à rien.</strong></li>
       </ul>
+
+      <h2>Diagnostic : seulement quand tu le lances</h2>
+      <p>Le Diagnostic ne se lance que quand tu cliques sur « Lancer le diagnostic ». Il mesure alors ta connexion, sans rien envoyer sur toi ni sur ton PC :</p>
+      <ul>
+        <li>ping de <code>1.1.1.1</code> (Cloudflare) et de ta box, pendant 20 secondes.</li>
+      </ul>
+      <p>Cloudflare voit ton adresse IP, comme pour toute connexion. Le résultat reste sur ton PC.</p>
 
       <h2>Sur ton PC</h2>
       <ul>
@@ -56,9 +63,9 @@
       <hr>
       <div lang="en">
         <h2>Privacy policy (English summary)</h2>
-        <p>Unpark collects no data: no accounts, no telemetry, no ads. Its only network connection is the automatic update check (enabled by default, can be turned off on the Home page),
-          which queries <code>api.github.com</code> for the latest release and downloads it from <code>github.com</code>. With the option off, Unpark makes no network connection.
-          Logs and diagnostics stay on the PC. This website uses no cookies, scripts or analytics.</p>
+        <p>Unpark collects no data: no accounts, no telemetry, no ads. It connects automatically only for the update check (enabled by default, can be turned off on the Home page),
+          which queries <code>api.github.com</code> for the latest release and downloads it from <code>github.com</code>. When the user runs the Diagnostic, it also pings <code>1.1.1.1</code> and the router.
+          Nothing about the user or the PC is sent. Logs and diagnostics stay on the PC. This website uses no cookies, scripts or analytics.</p>
       </div>
 
       <p><a class="btn" href="/">Retour à l'accueil</a></p>
