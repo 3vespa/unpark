@@ -57,6 +57,30 @@ public static partial class DiagnosticParsers
         return (Math.Max(0, totalPercent - selfPercent - helpers), top);
     }
 
+    /// <summary>
+    /// Octets envoyés à d'autres PC ce mois-ci, dans la sortie JSON de Get-DeliveryOptimizationPerfSnapThisMonth :
+    /// somme des champs « Upload…Bytes » (réseau local et Internet). null si la sortie est illisible ou sans ces champs.
+    /// </summary>
+    public static long? ParseDeliveryOptimizationUpload(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement.ValueKind == JsonValueKind.Array && doc.RootElement.GetArrayLength() > 0 ? doc.RootElement[0] : doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return null;
+            long? total = null;
+            foreach (var p in root.EnumerateObject())
+                if (p.Name.StartsWith("Upload", StringComparison.OrdinalIgnoreCase) && p.Name.EndsWith("Bytes", StringComparison.OrdinalIgnoreCase)
+                    && p.Value.ValueKind == JsonValueKind.Number && p.Value.TryGetInt64(out var v))
+                    total = (total ?? 0) + Math.Max(0, v);
+            return total;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Taille totale de la zone BAR1 dans « nvidia-smi -q -d MEMORY » (256 Mio = Resizable BAR désactivé).</summary>
     public static long? ParseBar1TotalMiB(string output)
     {

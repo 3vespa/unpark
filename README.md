@@ -56,12 +56,15 @@ Unpark ne garde que des réglages à l'effet reconnu, et dit honnêtement ce que
 | **Optimisations pour les jeux en fenêtre** (Windows 11) | Latence plus basse en fenêtre sans bordure, Auto HDR et VRR en fenêtré. | ✅ |
 | **HAGS** | Nécessaire pour DLSS Frame Generation (RTX 40/50, recommandé seulement là). Ailleurs, effet quasi nul et peut réserver de la mémoire vidéo sur les cartes de 6-8 Go. Redémarrage requis. | ✅ |
 | **Accélération de la souris désactivée** | Aucun gain de FPS : rend la visée constante. | ✅ |
+| **Économies d'énergie de la carte réseau désactivées** | Coupe Energy Efficient Ethernet, Green Ethernet, Power Saving Mode… (propriétés officielles du pilote, onglet « Avancé »). Effet souvent faible ; un peu plus de consommation sur un portable. La connexion coupe quelques secondes à l'application. | ✅ valeur d'origine de chaque propriété remise |
+| **Wi-Fi : roaming réduit et 5 GHz préféré** (décoché par défaut) | La carte cherche moins souvent une autre borne et préfère le 5 GHz. Utile seulement si le PC ne bouge pas et capte bien le 5 GHz ; jamais appliqué à la bande si la carte est en 6 GHz. | ✅ |
+| **Envoi des mises à jour à d'autres PC désactivé** | Optimisation de la distribution : Windows n'envoie plus de morceaux de mises à jour à d'autres PC, la connexion montante reste libre. Les mises à jour arrivent toujours. Stratégie officielle `DODownloadMode = 0` : Paramètres affiche « géré par ton organisation » sur cette page tant que c'est actif. | ✅ stratégie retirée |
 | **Intégrité de la mémoire désactivée** | 0 à ~10 % selon le processeur et le jeu, **mais moins de sécurité**. Jamais dans le profil 1 clic, avertissement avant. Redémarrage requis. **Bloqué si Riot Vanguard est installé** (voir [Compatibilité anti-triche](#4-compatibilité-anti-triche)). | ✅ (« Annuler » reste toujours possible) |
 | **Démarrage** | Windows démarre plus vite ; en jeu, utile seulement si ces programmes consomment en fond. Les programmes des anti-triche et de Sécurité Windows ne peuvent pas être désactivés. | ✅ réactiver remet l'état d'origine |
 | **Nettoyage** | Espace disque uniquement, aucun effet sur les FPS (corbeille décochée par défaut). | ❌ fichiers supprimés pour de bon |
 | **Optimisation des lecteurs** (page Nettoyage) | Entretien du disque : temps de chargement et longévité, aucun effet direct sur les FPS. TRIM pour un SSD, défragmentation pour un disque dur, jamais de défragmentation sur un SSD. | — entretien normal de Windows ; l'activation de l'optimisation planifiée, elle, est annulable ✅ |
 | **Debloat** | Rangement : quasi aucun effet sur les FPS. Seules les applis connues de la liste d'Unpark sont proposées : jamais le Store, la Calculatrice, Photos, le Terminal, les applis Xbox, Sécurité Windows, un jeu (Store / Game Pass) ni une appli inconnue. | ⚠️ réinstallation depuis le Microsoft Store (bouton dans la page) |
-| **Diagnostic** | Lecture seule : RAM (XMP/EXPO, double canal), fréquence de l'écran, pilote graphique, erreurs, disques, réseau… avec des corrections directement sur la ligne (voir ci-dessous). **« Copier le rapport »** pour Discord. | ✅ la fréquence de l'écran (« Tout annuler ») |
+| **Diagnostic** | Lecture seule : RAM (XMP/EXPO, double canal), fréquence de l'écran, pilote graphique, erreurs, disques, réseau (voir [Réseau](#réseau-diagnostic-et-gaming))… avec des corrections directement sur la ligne (voir ci-dessous). **« Copier le rapport »** pour Discord. | ✅ la fréquence de l'écran (« Tout annuler ») |
 | **Infos système** | Processeur, carte graphique, mémoire, disques… Bouton **« Copier le résumé »**. | — |
 
 ### Plan d'alimentation : ce qui est réglé
@@ -139,6 +142,24 @@ Sur la ligne du problème, sans changer de page :
 - **Pilote graphique ancien** : **« Mettre à jour »** ouvre la page officielle de NVIDIA, AMD ou Intel selon ta carte. Unpark ne télécharge et n'installe jamais de pilote.
 - **Intégrité de la mémoire désactivée alors que Riot Vanguard est installé** : ligne en **orange** avec un bouton **« Réactiver »**. Si c'est Unpark qui l'avait désactivée, le bouton annule ce réglage (valeur d'origine remise, redémarrage nécessaire). Sinon, Unpark n'y touche pas lui-même : il ouvre **Sécurité Windows → Isolation du noyau**, où tu la réactives. Le rapport copié le signale aussi. Si elle est activée, la ligne est verte et Unpark ne propose pas de la désactiver.
 
+### Réseau (Diagnostic et Gaming)
+
+Section **Réseau** du Diagnostic (lecture seule, sans nouveau menu) :
+
+- **Type de connexion** : Ethernet ou Wi-Fi, et vitesse de liaison. Ethernet **négocié sous 1 Gb/s** : orange (câble abîmé, trop ancien ou mal enfoncé, port limité).
+- **Wi-Fi** : signal (en % et en dBm), bande **2,4 / 5 / 6 GHz** (API Wi-Fi documentée de Windows, le nom du réseau n'est pas lu), ping jusqu'à la box, et réglages de la carte améliorables (roaming, bande préférée).
+- **Économies d'énergie de la carte réseau** actives (Energy Efficient Ethernet, Green Ethernet…).
+- **Envoi des mises à jour à d'autres PC** (Optimisation de la distribution), avec le volume envoyé ce mois-ci.
+- **Programmes qui utilisent le réseau** pendant la mesure (événements réseau de Windows, en lecture seule : aucun processus n'est ouvert, les anti-triche ne sont jamais listés).
+- **VPN actif** et **cartes réseau virtuelles** connectées (Hyper-V, WSL, VirtualBox, ZeroTier, Tailscale…).
+- **Âge du pilote réseau** (orange au-delà de 2 ans ; bouton vers la page officielle Intel pour les cartes Intel).
+- **Ping vers les serveurs de jeu européens** : temps d'ouverture d'une connexion vers des centres de données Amazon Web Services (Paris, Francfort, Londres, Madrid, Stockholm), utilisés par de nombreux jeux, en plus du ping de 1.1.1.1.
+- **Ping sous charge (bufferbloat)**, seulement quand tu cliques sur **« Tester »** : ping au repos, puis pendant un téléchargement et un envoi qui remplissent la connexion (serveur de test de débit de Cloudflare, environ 25 s, jusqu'à 1 à 2 Go sur une fibre rapide). Vert jusqu'à +30 ms, orange jusqu'à +100 ms, rouge au-delà, avec un conseil pour activer la **QoS** sur les box françaises (Freebox, Livebox, box SFR, Bbox) quand le résultat est mauvais.
+
+Dans **Gaming** et le **Gaming en 1 clic** : « Économies d'énergie de la carte réseau désactivées » et « Envoi des mises à jour à d'autres PC désactivé » (cochés), et « Wi-Fi : roaming réduit et 5 GHz préféré » (décoché, optionnel). Tout s'annule, un par un ou avec « Tout annuler ».
+
+Ce qu'Unpark **ne fait pas** : aucun réglage TCP caché (Nagle, `TcpAckFrequency`, `NetworkThrottlingIndex`…), dont l'effet en jeu n'est pas démontré ; aucun pilote. Les propriétés des cartes sont changées par les commandes officielles de Windows (`Set-NetAdapterAdvancedProperty`, puis un seul `Restart-NetAdapter` par carte).
+
 ### Liaison PCIe de la carte graphique (Diagnostic, cartes NVIDIA)
 
 La liaison est comparée au **maximum que la carte supporte vraiment**, pas à x16 :
@@ -173,6 +194,8 @@ Ces garanties sont vérifiées par des tests automatiques à chaque compilation 
 | Mode Jeu, enregistrement Game Bar, jeux en fenêtre | Aucun | — |
 | HAGS (planification GPU) | Aucun | Fonction d'affichage, pas de sécurité |
 | Accélération de la souris | Aucun | — |
+| Économies d'énergie de la carte réseau, roaming et bande Wi-Fi | Aucun | Propriétés officielles du pilote de la carte (`Set-NetAdapterAdvancedProperty`), aucun pilote, aucun réglage TCP |
+| Envoi des mises à jour à d'autres PC | Aucun | Stratégie officielle de Windows (`DODownloadMode`) |
 | **Intégrité de la mémoire désactivée** | **Incompatible avec Riot Vanguard** ; à surveiller pour les autres | **Bloqué si Vanguard est installé**, jamais dans le 1 clic, avertissement sinon |
 | Gaming en 1 clic | Aucun | N'inclut jamais l'Intégrité de la mémoire |
 | Démarrage | À surveiller (désactiver l'icône d'un anti-triche ou de Sécurité Windows) | **Corrigé** : ces programmes sont protégés |
@@ -180,7 +203,7 @@ Ces garanties sont vérifiées par des tests automatiques à chaque compilation 
 | Nettoyage (temporaires, cache Windows Update, corbeille) | Aucun | Fichiers en cours d'utilisation et de moins de 2 h épargnés ; Windows Update seulement mis en pause, puis relancé |
 | Optimisation des lecteurs (TRIM / défragmentation) | Aucun | Outil de Windows (`defrag.exe`) |
 | Fréquence de l'écran (Diagnostic) | Aucun | — |
-| Diagnostic | Aucun (lecture seule) | **Durci** : les processus des anti-triche ne sont jamais ouverts |
+| Diagnostic | Aucun (lecture seule) | **Durci** : les processus des anti-triche ne sont jamais ouverts. Réseau : événements de Windows lus sans ouvrir de processus, anti-triche jamais listés |
 | Mises à jour d'Unpark, point de restauration | Aucun | — |
 
 ## 5. Mises à jour
@@ -232,7 +255,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
 
 - Fichiers signés : l'installateur, l'exe et le désinstalleur d'Unpark, compilés à partir de ce dépôt par GitHub Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml)). Chaque demande de signature est approuvée à la main.
 - Auteurs, relecteurs et approbateurs : [3vespa](https://github.com/3vespa).
-- Confidentialité : Unpark se connecte tout seul seulement à GitHub, pour la mise à jour automatique (désactivable sur l'Accueil). Le Diagnostic, quand tu le lances, envoie des pings vers 1.1.1.1 et la box. Il n'y a ni statistiques ni compte, et les journaux restent sur le PC.
+- Confidentialité : Unpark se connecte tout seul seulement à GitHub, pour la mise à jour automatique (désactivable sur l'Accueil). Le Diagnostic, quand tu le lances, mesure ta connexion (ping de 1.1.1.1 et de la box, centres de données de jeux, test de débit à la demande). Il n'y a ni statistiques ni compte, et les journaux restent sur le PC.
   Politique de confidentialité : https://unpark.fr/confidentialite.
 
 La politique complète est sur https://unpark.fr/signature.

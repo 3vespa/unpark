@@ -8,6 +8,7 @@ using System.Runtime.Versioning;
 using Unpark.Core.Commands;
 using Unpark.Core.Display;
 using Unpark.Core.Logging;
+using Unpark.Core.Network;
 using Unpark.Core.Power;
 using Unpark.Core.Registry;
 using Unpark.Core.Startup;
@@ -22,9 +23,9 @@ namespace Unpark.Core.Diagnostics;
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class WindowsDiagnostics(
-    IRegistry registry, IPowerApi power, StartupService startup, ICommandRunner commands, IActionLog log)
+    IRegistry registry, IPowerApi power, StartupService startup, ICommandRunner commands, IActionLog log, INetworkApi network)
 {
-    private const string PingTarget = "1.1.1.1";
+    private const string PingTarget = NetworkLatency.PingTarget;
     private static readonly TimeSpan CpuSample = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan NetworkSample = TimeSpan.FromSeconds(20);
 
@@ -33,7 +34,10 @@ public sealed class WindowsDiagnostics(
     {
         log.Info("Diagnostic : début (lecture seule)");
         // Le réseau se mesure pendant les lectures ; le processeur est mesuré APRÈS, quand Unpark ne lit plus rien.
+        // Les lectures réseau lourdes (WMI, PowerShell, ping des serveurs) sont faites avant la mesure du processeur.
         var netTask = Task.Run(() => MeasureNetwork(cancel), cancel);
+        progress.Report("Lecture des cartes réseau et ping des serveurs de jeu…");
+        var netContext = await Task.Run(() => Safe("cartes réseau", () => ReadNetworkContext(cancel)), cancel);
 
         progress.Report("Lecture de la mémoire, de l'écran et de la carte graphique…");
         var ram = await Task.Run(() => Safe("RAM", ReadRam), cancel);
@@ -49,7 +53,7 @@ public sealed class WindowsDiagnostics(
 
         progress.Report("Mesure du processeur au repos (30 s)… ne touche à rien pendant ce temps.");
         var (cpu, top) = await Task.Run(() => MeasureIdleCpu(cancel), cancel);
-        var network = await netTask;
+        var network = Complete(await netTask, netContext);
         var windows = Safe("Windows", () => ReadWindows(cpu, top));
 
         log.Info("Diagnostic : terminé");
@@ -310,7 +314,83 @@ public sealed class WindowsDiagnostics(
 
     // ---------- Réseau ----------
 
-    /// <summary>Ping de 1.1.1.1 toutes les 0,5 s pendant 20 s (moyenne, gigue, pertes), et de la box en parallèle.</summary>
+    /// <summary>Cartes réseau, Wi-Fi, économies d'énergie, Optimisation de la distribution, VPN et ping des serveurs de jeu.</summary>
+    private sealed record NetworkContext(
+        NetAdapterInfo? Main, WifiLink? Wifi, IReadOnlyList<string> PowerSaving, IReadOnlyList<string> WifiTuning,
+        DeliveryOptimizationState? DeliveryOptimization, IReadOnlyList<VirtualAdapter> Virtuals, IReadOnlyList<ServerPing> Servers);
+
+    private NetworkContext ReadNetworkContext(CancellationToken cancel)
+    {
+        var adapters = Safe("cartes réseau (WMI)", () => network.Adapters().ToList()) ?? [];
+        var interfaces = NetworkInterface.GetAllNetworkInterfaces();
+        var routeIndex = BestInterfaceIndex(PingTarget);
+
+        // Carte de la connexion Internet : celle de la route vers Internet si c'est une vraie carte ; sinon (VPN) la vraie carte connectée qui a une passerelle.
+        var withGateway = interfaces
+            .Where(n => n.OperationalStatus == OperationalStatus.Up && n.GetIPProperties().GatewayAddresses.Any(g => g.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork))
+            .Select(n => n.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var main = adapters.FirstOrDefault(a => a.Physical && a.Up && a.InterfaceIndex == routeIndex)
+                   ?? adapters.FirstOrDefault(a => a.Physical && a.Up && withGateway.Contains(a.Guid))
+                   ?? adapters.FirstOrDefault(a => a.Physical && a.Up);
+
+        WifiLink? wifi = null;
+        if (adapters.Any(a => a.Up && a.Kind == NetKind.Wifi))
+        {
+            try { wifi = network.Wifi(); }
+            catch (Exception e) { log.Warn($"Diagnostic : lecture du Wi-Fi impossible ({e.Message})"); }
+        }
+
+        var connected = adapters.Where(a => a.Up && a.Physical).ToDictionary(a => a.Guid, StringComparer.OrdinalIgnoreCase);
+        var properties = Safe("propriétés des cartes réseau", () => network.AdvancedProperties().Where(p => connected.ContainsKey(p.AdapterGuid)).ToList()) ?? [];
+        var powerSaving = properties.Where(p => NetworkRules.PowerSavingFix(p) is not null)
+            .Select(p => $"{p.AdapterName} : {p.DisplayName} ({p.DisplayValue})").ToList();
+        var band = wifi?.Band ?? WifiBand.Unknown;
+        var wifiTuning = properties.Where(p => connected[p.AdapterGuid].Kind == NetKind.Wifi && NetworkRules.WifiFix(p, band) is not null)
+            .Select(p => $"{p.DisplayName} : {p.DisplayValue}").ToList();
+
+        // VPN et cartes virtuelles connectés (liste des interfaces de Windows, sans les pseudo-interfaces).
+        var virtuals = interfaces
+            .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+            .Where(n => !connected.ContainsKey(n.Id) || !connected[n.Id].Physical)
+            .Where(n => NetworkRules.IsVirtual(n.Name, n.Description) || n.NetworkInterfaceType is NetworkInterfaceType.Ppp or NetworkInterfaceType.Tunnel)
+            .Where(n => !n.Description.Contains("Teredo", StringComparison.OrdinalIgnoreCase) && !n.Description.Contains("ISATAP", StringComparison.OrdinalIgnoreCase))
+            .Select(n => new VirtualAdapter(n.Name, n.Description,
+                NetworkRules.IsVpn(n.Name, n.Description) || n.NetworkInterfaceType == NetworkInterfaceType.Ppp,
+                Index(n) is { } i && i == routeIndex))
+            .ToList();
+
+        var servers = Safe("ping des serveurs de jeu", () => NetworkLatency.PingGameRegions(cancel).ToList()) ?? [];
+        return new NetworkContext(main, wifi, powerSaving, wifiTuning, Safe("Optimisation de la distribution", ReadDeliveryOptimization), virtuals, servers);
+    }
+
+    private static int? Index(NetworkInterface n)
+    {
+        try { return n.GetIPProperties().GetIPv4Properties()?.Index; }
+        catch { return null; }
+    }
+
+    /// <summary>Optimisation de la distribution : stratégie, choix de Paramètres (lecture seule) et octets envoyés à d'autres PC ce mois-ci.</summary>
+    private DeliveryOptimizationState ReadDeliveryOptimization()
+    {
+        var policy = registry.Get(Unpark.Core.Network.DeliveryOptimizationSetting.PolicyPath) is { Kind: RegKind.DWord } p ? (int)p.Number : (int?)null;
+        int? settings = null;
+        try
+        {
+            // Choix fait dans Paramètres : rangé dans le profil du service réseau (lecture seule, jamais modifié par Unpark).
+            using var users = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.Users, Microsoft.Win32.RegistryView.Registry64);
+            using var key = users.OpenSubKey(@"S-1-5-20\Software\Microsoft\Windows\CurrentVersion\DeliveryOptimization\Settings");
+            if (key?.GetValue("DownloadMode") is int mode) settings = mode;
+        }
+        catch { /* profil non chargé */ }
+        long? uploaded = null;
+        var powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        var result = commands.Run(powershell, "-NoProfile -NonInteractive -Command \"Get-DeliveryOptimizationPerfSnapThisMonth | ConvertTo-Json -Compress\"");
+        if (result.Ok) uploaded = DiagnosticParsers.ParseDeliveryOptimizationUpload(result.Output);
+        else log.Info($"Diagnostic : statistiques de l'Optimisation de la distribution illisibles ({result.Text})");
+        return new DeliveryOptimizationState(policy, settings, uploaded);
+    }
+
+    /// <summary>Ping de 1.1.1.1 toutes les 0,5 s pendant 20 s (moyenne, gigue, pertes), de la box en parallèle, et programmes qui utilisent le réseau.</summary>
     private NetworkData? MeasureNetwork(CancellationToken cancel)
     {
         try
@@ -322,20 +402,52 @@ public sealed class WindowsDiagnostics(
                 .Select(g => g.Address).FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork);
             var isWifi = nic?.NetworkInterfaceType == NetworkInterfaceType.Wireless80211;
 
+            var usageTask = Task.Run(() => NetworkUsageMonitor.Measure(NetworkSample, log, cancel), cancel);
             var gatewayTask = gateway is null ? Task.FromResult<List<long>>([]) : Task.Run(() => PingSeries(gateway, 20, cancel), cancel);
             var count = (int)(NetworkSample.TotalMilliseconds / 500);
             var rtts = PingSeries(IPAddress.Parse(PingTarget), count, cancel);
             var gw = gatewayTask.Result;
+            IReadOnlyList<ProcessNetUsage> top;
+            try { top = usageTask.Result; }
+            catch { top = []; }
 
             double? jitter = rtts.Count > 1 ? rtts.Zip(rtts.Skip(1), (a, b) => (double)Math.Abs(a - b)).Average() : null;
             return new NetworkData(PingTarget, count, rtts.Count, rtts.Count > 0 ? rtts.Average() : null, jitter,
-                gw.Count > 0 ? gw.Average() : null, isWifi);
+                gw.Count > 0 ? gw.Average() : null, isWifi, TopProcesses: top.Take(5).ToList());
         }
         catch (Exception e)
         {
             log.Warn($"Diagnostic : mesure réseau impossible ({e.Message})");
             return null;
         }
+    }
+
+    /// <summary>Ajoute aux mesures de ping ce qui a été lu sur les cartes réseau.</summary>
+    private static NetworkData? Complete(NetworkData? measured, NetworkContext? context)
+    {
+        if (measured is null || context is null) return measured;
+        return measured with
+        {
+            IsWifi = context.Main is { } m ? m.Kind == NetKind.Wifi : measured.IsWifi,
+            Adapter = context.Main,
+            Wifi = context.Wifi,
+            PowerSaving = context.PowerSaving,
+            WifiTuning = context.WifiTuning,
+            DeliveryOptimization = context.DeliveryOptimization,
+            VirtualAdapters = context.Virtuals,
+            GameServers = context.Servers,
+        };
+    }
+
+    /// <summary>Carte que Windows utilise pour joindre une adresse (GetBestInterface), ou null.</summary>
+    private static int? BestInterfaceIndex(string address)
+    {
+        try
+        {
+            var bytes = IPAddress.Parse(address).GetAddressBytes();
+            return GetBestInterface(BitConverter.ToUInt32(bytes, 0), out var index) == 0 ? (int)index : null;
+        }
+        catch { return null; }
     }
 
     private static List<long> PingSeries(IPAddress target, int count, CancellationToken cancel)
@@ -370,6 +482,9 @@ public sealed class WindowsDiagnostics(
     private static long Long(object? v) => v is null ? 0 : Convert.ToInt64(v);
 
     // ---------- API Windows (documentées) ----------
+
+    [DllImport("iphlpapi.dll")]
+    private static extern int GetBestInterface(uint destAddr, out uint bestIfIndex);
 
     [DllImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -46,9 +46,11 @@
       <h2>Diagnostic : seulement quand tu le lances</h2>
       <p>Le Diagnostic ne se lance que quand tu cliques sur « Lancer le diagnostic ». Il mesure alors ta connexion, sans rien envoyer sur toi ni sur ton PC :</p>
       <ul>
-        <li>ping de <code>1.1.1.1</code> (Cloudflare) et de ta box, pendant 20 secondes.</li>
+        <li>ping de <code>1.1.1.1</code> (Cloudflare) et de ta box ;</li>
+        <li>à partir de la v1.1.0 : temps de connexion vers des centres de données européens d'Amazon Web Services (<code>dynamodb.eu-west-3.amazonaws.com</code> et équivalents à Francfort, Londres, Madrid et Stockholm), utilisés par de nombreux jeux ;</li>
+        <li>à partir de la v1.1.0, et seulement si tu cliques sur « Tester » sur la ligne « Ping sous charge » : téléchargement puis envoi de données sans contenu vers le serveur de test de débit de Cloudflare (<code>speed.cloudflare.com</code>), pendant environ 16 secondes.</li>
       </ul>
-      <p>Cloudflare voit ton adresse IP, comme pour toute connexion. Le résultat reste sur ton PC.</p>
+      <p>Ces services voient ton adresse IP, comme pour toute connexion. Le résultat reste sur ton PC.</p>
 
       <h2>Sur ton PC</h2>
       <ul>
@@ -64,7 +66,8 @@
       <div lang="en">
         <h2>Privacy policy (English summary)</h2>
         <p>Unpark collects no data: no accounts, no telemetry, no ads. It connects automatically only for the update check (enabled by default, can be turned off on the Home page),
-          which queries <code>api.github.com</code> for the latest release and downloads it from <code>github.com</code>. When the user runs the Diagnostic, it also pings <code>1.1.1.1</code> and the router.
+          which queries <code>api.github.com</code> for the latest release and downloads it from <code>github.com</code>. When the user runs the Diagnostic, it also measures the connection:
+          ping to <code>1.1.1.1</code> and the router, connection time to Amazon Web Services data centres in Europe, and, only on request, a load test against <code>speed.cloudflare.com</code>.
           Nothing about the user or the PC is sent. Logs and diagnostics stay on the PC. This website uses no cookies, scripts or analytics.</p>
       </div>
 

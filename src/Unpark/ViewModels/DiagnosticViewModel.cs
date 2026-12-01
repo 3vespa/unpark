@@ -35,13 +35,14 @@ public sealed partial class DiagCheckViewModel : ObservableObject
     private DiagAction? _action;
 
     /// <summary>Bouton sur la ligne : correction directe (fréquence, pilote) ou page qui corrige.</summary>
-    public bool HasFix => Action is RefreshRateAction or DriverPageAction or MemoryIntegrityReenableAction || (Action is null && _check.Fix != DiagFix.None);
+    public bool HasFix => Action is RefreshRateAction or DriverPageAction or MemoryIntegrityReenableAction or BufferbloatTestAction || (Action is null && _check.Fix != DiagFix.None);
     public bool IsAccentFix => Action is RefreshRateAction or MemoryIntegrityReenableAction;
     public string FixText => Action switch
     {
         RefreshRateAction r => $"Passer à {r.TargetHz} Hz",
         DriverPageAction => "Mettre à jour",
         MemoryIntegrityReenableAction => "Réactiver",
+        BufferbloatTestAction => _tested ? "Refaire le test" : "Tester",
         _ => _check.Fix switch
         {
             DiagFix.DisplaySettings or DiagFix.GraphicsSettings or DiagFix.WindowsUpdate => "Ouvrir les paramètres",
@@ -70,6 +71,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
             case RefreshRateAction r: ChangeRefreshRate(r); return;
             case DriverPageAction d: OpenWebPage(d.Url); return;
             case MemoryIntegrityReenableAction: _ = ReenableMemoryIntegrityAsync(); return;
+            case BufferbloatTestAction: _ = RunBufferbloatAsync(); return;
         }
         var s = AppServices.Current;
         switch (_check.Fix)
@@ -158,6 +160,43 @@ public sealed partial class DiagCheckViewModel : ObservableObject
         _changed();
     }
 
+    private bool _tested;
+
+    /// <summary>Ligne telle qu'affichée maintenant (après une correction ou un test), pour le rapport à copier.</summary>
+    public DiagCheck Current => new(Title, Status, Value, Explanation);
+
+    /// <summary>
+    /// Test du ping sous charge, seulement à la demande : ping au repos, puis pendant un téléchargement et un envoi qui remplissent la connexion.
+    /// Le résultat remplace la ligne (le test peut être refait).
+    /// </summary>
+    private async Task RunBufferbloatAsync()
+    {
+        if (!Dialogs.Confirm("Tester le ping sous charge ?\n\n" +
+                             "Unpark mesure ton ping au repos, puis pendant un téléchargement et pendant un envoi qui remplissent ta connexion " +
+                             "(serveur de test de débit de Cloudflare). Environ 25 secondes ; jusqu'à 1 à 2 Go transférés sur une fibre rapide.\n\n" +
+                             "Pour un résultat juste, n'utilise pas Internet pendant le test."))
+            return;
+        var s = AppServices.Current;
+        try
+        {
+            var result = await s.RunBusyAsync("Test du ping sous charge… (environ 25 secondes)",
+                progress => Unpark.Core.Network.NetworkLatency.RunBufferbloatAsync(Unpark.Core.AppInfo.Version, progress));
+            var check = DiagnosticAnalyzer.Bufferbloat(result);
+            s.Log.Info($"Diagnostic : ping sous charge : {check.Value}");
+            _tested = true;
+            Status = check.Status;
+            Value = check.Value;
+            Explanation = check.Explanation;
+            OnPropertyChanged(nameof(FixText));
+            _changed();
+        }
+        catch (Exception e)
+        {
+            s.Log.Error("Test du ping sous charge impossible", e);
+            Dialogs.Error($"Le test du ping sous charge n'a pas pu se faire : {e.Message}");
+        }
+    }
+
     private static void Open(string uri) => Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
 
     /// <summary>
@@ -185,7 +224,7 @@ public sealed record DiagSectionViewModel(string Title, IReadOnlyList<DiagCheckV
 public sealed partial class DiagnosticViewModel : PageViewModel
 {
     private static AppServices S => AppServices.Current;
-    private string? _report;
+    private DiagnosticData? _data;
 
     public DiagnosticViewModel() : base("Diagnostic", "")
     {
@@ -217,7 +256,7 @@ public sealed partial class DiagnosticViewModel : PageViewModel
 
     private void Show(DiagnosticData data, IReadOnlyList<DiagSection> sections)
     {
-        _report = DiagnosticAnalyzer.Report(data, sections);
+        _data = data;
         Sections.Clear();
         foreach (var section in sections)
             Sections.Add(new DiagSectionViewModel(section.Title, section.Checks.Select(c => new DiagCheckViewModel(c, Recount)).ToList()));
@@ -266,10 +305,12 @@ public sealed partial class DiagnosticViewModel : PageViewModel
     [RelayCommand]
     private void CopyReport()
     {
-        if (_report is null) return;
+        if (_data is null) return;
+        // Rapport fait à partir des lignes affichées : il reprend les corrections et les tests faits depuis (fréquence, ping sous charge…).
+        var report = DiagnosticAnalyzer.Report(_data, Sections.Select(x => new DiagSection(x.Title, x.Checks.Select(c => c.Current).ToList())).ToList());
         try
         {
-            Clipboard.SetText(_report);
+            Clipboard.SetText(report);
             Dialogs.Success("Rapport copié : colle-le sur Discord (Ctrl+V) pour demander de l'aide.");
         }
         catch (Exception e)

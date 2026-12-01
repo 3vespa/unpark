@@ -7,6 +7,8 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Unpark.Core</RootNamespace>
+    <!-- Lecture des événements réseau de Windows (Network/NetworkUsageMonitor.cs) : pointeurs vers les structures natives d'ETW. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <!-- WMI (points de restauration, infos système). Fonctionne seulement sous Windows. -->

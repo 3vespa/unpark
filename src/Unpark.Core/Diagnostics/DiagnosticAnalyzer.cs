@@ -1,4 +1,5 @@
 using System.Text;
+using Unpark.Core.Network;
 
 namespace Unpark.Core.Diagnostics;
 
@@ -22,7 +23,7 @@ public static class DiagnosticAnalyzer
             new("Stabilité (30 derniers jours)", Stability(d.Stability)),
             new("Stockage", Storage(d.Disks, d.Volumes, d.GameFolders)),
             new("Windows", Windows(d.Windows, d.Gpus)),
-            new("Réseau", Network(d.Network)),
+            new("Réseau", Network(d.Network, d.Now)),
             new("Processeur", [new DiagCheck("Température du processeur", DiagStatus.Info, "Non disponible", CpuTemperatureText)]),
         };
         return sections.Where(s => s.Checks.Count > 0).ToList();
@@ -406,13 +407,14 @@ public static class DiagnosticAnalyzer
 
     // ---------- Réseau ----------
 
-    public static IReadOnlyList<DiagCheck> Network(NetworkData? n)
+    public static IReadOnlyList<DiagCheck> Network(NetworkData? n, DateTime? now = null)
     {
         if (n is null) return [];
         if (n.Received == 0)
             return [new("Connexion", DiagStatus.Red, $"Aucune réponse de {n.Target}", "Pas de réponse : pas de connexion Internet, ou le ping est bloqué par un pare-feu.")];
 
         var checks = new List<DiagCheck>();
+        if (ConnectionType(n) is { } type) checks.Add(type);
         var loss = 100.0 * (n.Sent - n.Received) / n.Sent;
         checks.Add(loss > 2
             ? new("Perte de paquets", DiagStatus.Red, $"{loss:0.#} %", "Des paquets se perdent : téléportations et coupures en jeu. Essaie en câble Ethernet ; si ça continue, contacte ton fournisseur.")
@@ -434,11 +436,187 @@ public static class DiagnosticAnalyzer
                     ? new("Gigue (stabilité du ping)", DiagStatus.Orange, $"{jitter:0} ms", "Ping un peu irrégulier.")
                     : new("Gigue (stabilité du ping)", DiagStatus.Green, $"{jitter:0} ms", "Ping stable."));
 
+        if (GameServers(n.GameServers) is { } servers) checks.Add(servers);
+
         if (n.IsWifi)
+        {
             checks.Add(n.GatewayAverageMs is > 10
                 ? new("Wi-Fi", DiagStatus.Orange, $"{n.GatewayAverageMs:0} ms jusqu'à la box", "Le Wi-Fi ajoute de la latence avant même Internet. Un câble Ethernet donne un ping plus bas et plus stable.")
                 : new("Wi-Fi", DiagStatus.Info, n.GatewayAverageMs is { } g ? $"{g:0} ms jusqu'à la box" : "Connecté en Wi-Fi", "En Wi-Fi : un câble Ethernet reste plus stable pour jouer."));
+            if (n.Wifi is { } w) checks.AddRange(Wifi(w));
+            if (n.WifiTuning is { Count: > 0 } tuning)
+                checks.Add(new("Réglages Wi-Fi de la carte", DiagStatus.Info, string.Join(" · ", tuning),
+                    "La carte peut chercher moins souvent une autre borne (moins de petites coupures) et préférer la bande 5 GHz. Utile si ton PC ne bouge pas " +
+                    "et capte bien le 5 GHz. Réglage officiel de la carte, annulable.", DiagFix.Gaming));
+        }
+
+        if (n.Adapter is { Kind: NetKind.Ethernet, LinkSpeedBps: > 0 and < 1_000_000_000 } eth)
+            checks.Add(new("Vitesse de la liaison Ethernet", DiagStatus.Orange, Format.BitRate(eth.LinkSpeedBps),
+                "La carte s'est connectée en dessous de 1 Gb/s : souvent un câble abîmé, trop ancien (catégorie 5 ou moins) ou mal enfoncé, " +
+                "ou un port limité sur la box ou le switch. Peu d'effet sur le ping, mais le débit est plafonné."));
+
+        if (n.PowerSaving is { } saving && n.Adapter is not null)
+            checks.Add(saving.Count > 0
+                ? new("Économies d'énergie de la carte réseau", DiagStatus.Orange, string.Join(" · ", saving),
+                    "Ces options mettent la liaison en veille entre deux paquets. Effet souvent faible, mais sur un PC fixe elles n'apportent rien pour jouer. " +
+                    "Réglage officiel de la carte, annulable.", DiagFix.Gaming)
+                : new("Économies d'énergie de la carte réseau", DiagStatus.Green, "Aucune active", "Rien ne met la carte en veille entre deux paquets."));
+
+        if (n.DeliveryOptimization is { } dop) checks.Add(DeliveryOptimization(dop));
+        if (NetworkPrograms(n.TopProcesses) is { } programs) checks.Add(programs);
+        checks.AddRange(Virtuals(n.VirtualAdapters));
+        if (n.Adapter is { } adapter && NetworkDriver(adapter, now ?? DateTime.Now) is { } driver) checks.Add(driver);
+        checks.Add(BufferbloatPending());
         return checks;
+    }
+
+    private static DiagCheck? ConnectionType(NetworkData n)
+    {
+        if (n.Adapter is not { } a) return null;
+        var speed = a.LinkSpeedBps > 0 ? $" — {Format.BitRate(a.LinkSpeedBps)}" : "";
+        return a.Kind switch
+        {
+            NetKind.Ethernet => new("Type de connexion", DiagStatus.Green, $"Ethernet (câble){speed}", $"Connexion filaire ({a.Description}) : le plus stable pour jouer."),
+            NetKind.Wifi => new("Type de connexion", DiagStatus.Info,
+                n.Wifi is { } w ? $"Wi-Fi {NetworkRules.BandText(w.Band)}{speed}" : $"Wi-Fi{speed}",
+                $"Connexion sans fil ({a.Description}). Un câble Ethernet reste plus stable si c'est possible."),
+            _ => new("Type de connexion", DiagStatus.Info, a.Description, "Connexion ni Ethernet ni Wi-Fi (partage de connexion USB, carte cellulaire…)."),
+        };
+    }
+
+    public static IReadOnlyList<DiagCheck> Wifi(WifiLink w)
+    {
+        var checks = new List<DiagCheck>();
+        var dbm = w.RssiDbm ?? NetworkRules.QualityToDbm(w.SignalPercent);
+        var value = w.RssiDbm is { } r ? $"{w.SignalPercent} % ({r} dBm)" : $"{w.SignalPercent} %";
+        checks.Add(dbm >= -60
+            ? new("Signal Wi-Fi", DiagStatus.Green, value, "Bon signal.")
+            : dbm >= -70
+                ? new("Signal Wi-Fi", DiagStatus.Orange, value, "Signal moyen : le débit baisse et le ping peut varier. Rapproche le PC de la box, ou évite les murs et les meubles entre les deux.")
+                : new("Signal Wi-Fi", DiagStatus.Red, value, "Signal faible : pertes et variations de ping probables. Rapproche le PC de la box, ajoute un répéteur ou un point d'accès, ou passe en câble Ethernet."));
+        var channel = w.Channel > 0 ? $" (canal {w.Channel})" : "";
+        checks.Add(w.Band switch
+        {
+            WifiBand.Ghz24 => new("Bande Wi-Fi", DiagStatus.Orange, "2,4 GHz" + channel,
+                "Bande plus encombrée (voisins, Bluetooth, micro-ondes) : ping souvent moins stable. Le 5 GHz est préférable si tu le captes bien " +
+                "(même nom de réseau ou réseau « 5G » de la box).", DiagFix.Gaming),
+            WifiBand.Ghz5 => new("Bande Wi-Fi", DiagStatus.Green, "5 GHz" + channel, "Bande moins encombrée que le 2,4 GHz."),
+            WifiBand.Ghz6 => new("Bande Wi-Fi", DiagStatus.Green, "6 GHz" + channel, "Bande la moins encombrée (Wi-Fi 6E ou 7)."),
+            _ => new("Bande Wi-Fi", DiagStatus.Info, "Inconnue" + channel, "La bande n'a pas pu être lue."),
+        });
+        return checks;
+    }
+
+    public static DiagCheck? GameServers(IReadOnlyList<ServerPing>? servers)
+    {
+        if (servers is not { Count: > 0 }) return null;
+        const string title = "Ping vers les serveurs de jeu (Europe)";
+        const string what = "Temps d'ouverture d'une connexion vers des centres de données d'Amazon Web Services, utilisés par de nombreux jeux en ligne. " +
+                            "En jeu, le ping dépend du serveur que le jeu choisit.";
+        var reached = servers.Where(s => s.Ms is not null).ToList();
+        if (reached.Count == 0) return new(title, DiagStatus.Info, "Injoignables", "Aucun centre de données n'a répondu (pare-feu ou réseau d'entreprise ?).");
+        var value = string.Join(" · ", servers.Select(s => s.Ms is { } ms ? $"{s.Label} {ms:0} ms" : $"{s.Label} —"));
+        var best = reached.Min(s => s.Ms!.Value);
+        return best <= 35 ? new(title, DiagStatus.Green, value, what)
+            : best <= 70 ? new(title, DiagStatus.Orange, value, what + " Le plus proche répond en plus de 35 ms : vérifie qu'aucun téléchargement ne tourne, ou essaie en câble.")
+            : new(title, DiagStatus.Red, value, what + " Même le plus proche répond lentement : connexion chargée, Wi-Fi faible, VPN, ou souci chez le fournisseur.");
+    }
+
+    public static DiagCheck DeliveryOptimization(DeliveryOptimizationState d)
+    {
+        const string title = "Envoi des mises à jour à d'autres PC";
+        var sent = d.UploadedThisMonthBytes is { } b ? $", {Format.Bytes(b)} envoyés ce mois-ci" : "";
+        if (d.PolicyMode is { } policy && Unpark.Core.Network.DeliveryOptimizationSetting.IsNoPeering(policy))
+            return new(title, DiagStatus.Green, "Désactivé" + sent, "Windows ne partage pas ses mises à jour avec d'autres PC.");
+        if (d.PolicyMode is not null)
+            return new(title, DiagStatus.Info, "Imposé par une stratégie" + sent, "Réglé par une stratégie de groupe (PC d'entreprise ou d'école) : Unpark n'y touche pas.");
+        if (d.SettingsMode == 0)
+            return new(title, DiagStatus.Green, "Désactivé dans Paramètres" + sent, "Windows ne partage pas ses mises à jour avec d'autres PC.");
+        if (d.UploadedThisMonthBytes is > 100L * 1024 * 1024)
+            return new(title, DiagStatus.Orange, "Activé" + sent,
+                "Windows envoie des morceaux de ses mises à jour à d'autres PC (Optimisation de la distribution). Il limite cet envoi, mais il peut occuper " +
+                "ta connexion montante pendant une partie. Désactivable sans perdre les mises à jour.", DiagFix.Gaming);
+        return new(title, DiagStatus.Info, "Activé" + sent,
+            "Windows peut envoyer des morceaux de ses mises à jour à d'autres PC (Optimisation de la distribution). Peu d'envois ce mois-ci ; " +
+            "désactivable sans perdre les mises à jour.", DiagFix.Gaming);
+    }
+
+    /// <summary>Programmes qui utilisent le réseau pendant la mesure (au moins 50 Ko/s) ; orange à partir d'environ 4 Mb/s.</summary>
+    public static DiagCheck? NetworkPrograms(IReadOnlyList<ProcessNetUsage>? top)
+    {
+        if (top is null) return null;
+        const string title = "Programmes qui utilisent le réseau";
+        var busy = top.Where(p => p.BytesPerSecond >= 50 * 1024).Take(3).ToList();
+        if (busy.Count == 0) return new(title, DiagStatus.Green, "Rien de notable pendant la mesure", "Aucun programme ne charge la connexion pendant que tu ne fais rien.");
+        var value = string.Join(", ", busy.Select(p => $"{p.Name} {Format.BitRate((long)(p.BytesPerSecond * 8))}"));
+        return busy[0].BytesPerSecond >= 500 * 1024
+            ? new(title, DiagStatus.Orange, value,
+                "Un programme télécharge ou envoie beaucoup pendant que tu ne fais rien (Steam, OneDrive, navigateur, logiciel de partage…). " +
+                "Ça fait grimper le ping en jeu : mets-le en pause pendant que tu joues.")
+            : new(title, DiagStatus.Info, value, "Un peu d'activité réseau en fond, sans gravité.");
+    }
+
+    public static IEnumerable<DiagCheck> Virtuals(IReadOnlyList<VirtualAdapter>? virtuals)
+    {
+        if (virtuals is not { Count: > 0 }) yield break;
+        var vpn = virtuals.FirstOrDefault(v => v.IsVpn && v.CarriesInternet);
+        if (vpn is not null)
+            yield return new("VPN actif", DiagStatus.Orange, vpn.Description.Length > 0 ? vpn.Description : vpn.Name,
+                "Ton trafic Internet passe par un VPN : le ping dépend alors du serveur VPN, souvent plus haut. Coupe-le pour jouer si tu n'en as pas besoin.");
+        var others = virtuals.Where(v => v != vpn).Select(v => v.Description.Length > 0 ? v.Description : v.Name).Distinct().ToList();
+        if (others.Count > 0)
+            yield return new("Cartes réseau virtuelles connectées", DiagStatus.Info, string.Join(", ", others),
+                "VPN en veille, machines virtuelles (Hyper-V, WSL, VirtualBox…) ou réseaux privés (ZeroTier, Tailscale…). En général sans effet sur le jeu " +
+                "tant que le trafic Internet ne passe pas par eux.");
+    }
+
+    public static DiagCheck? NetworkDriver(NetAdapterInfo a, DateTime now)
+    {
+        if (a.DriverDate is not { } date) return null;
+        var value = $"{a.Description} — pilote {a.DriverVersion} du {date:dd/MM/yyyy}";
+        var months = (now - date).TotalDays / 30.4;
+        var intel = a.Description.Contains("Intel", StringComparison.OrdinalIgnoreCase);
+        return months > 24
+            ? new DiagCheck("Pilote réseau", DiagStatus.Orange, value,
+                "Pilote de plus de 2 ans : une version récente (site du fabricant de la carte mère ou de la carte réseau : Intel, Realtek, Killer…) " +
+                "corrige souvent des bugs de connexion." + (intel ? " « Mettre à jour » ouvre la page officielle Intel : Unpark n'installe rien." : ""))
+            {
+                Action = intel ? new DriverPageAction("Intel", DriverPages.Intel) : null,
+            }
+            : new DiagCheck("Pilote réseau", DiagStatus.Green, value, "Pilote de moins de 2 ans.");
+    }
+
+    // ---------- Ping sous charge (bufferbloat) ----------
+
+    public const string BufferbloatTitle = "Ping sous charge (bufferbloat)";
+
+    /// <summary>Ligne « pas encore testé », avec le bouton qui lance le test.</summary>
+    public static DiagCheck BufferbloatPending() =>
+        new(BufferbloatTitle, DiagStatus.Info, "Pas encore testé",
+            "Mesure combien ton ping monte quand la connexion est pleine (téléchargement, puis envoi). Environ 25 secondes ; " +
+            "transfère beaucoup de données (jusqu'à 1 à 2 Go sur une fibre rapide).")
+        { Action = new BufferbloatTestAction() };
+
+    /// <summary>Conseil QoS pour les box françaises, quand le ping monte trop sous charge.</summary>
+    public const string QosAdvice =
+        "Active la QoS (ou la « priorité jeu ») de ta box si elle en a une : ouvre son interface (Freebox : mafreebox.freebox.fr ; Livebox et box SFR : 192.168.1.1 ; " +
+        "Bbox : mabbox.bytel.fr) et cherche « QoS », « priorité » ou « mode jeu ». Toutes les box ne le proposent pas. Sinon, évite les gros téléchargements " +
+        "et envois (mises à jour, vidéos, sauvegarde en ligne) pendant les parties.";
+
+    public static DiagCheck Bufferbloat(BufferbloatResult r)
+    {
+        var parts = new List<string> { $"repos {r.IdleMs:0} ms" };
+        if (r.DownloadMs is { } d) parts.Add($"téléchargement {d:0} ms");
+        if (r.UploadMs is { } u) parts.Add($"envoi {u:0} ms");
+        var rate = $"débit ≈ {r.DownloadMbps:0} / {r.UploadMbps:0} Mb/s";
+        if (r.WorstIncreaseMs is not { } inc)
+            return new(BufferbloatTitle, DiagStatus.Info, string.Join(", ", parts), "Pas de mesure sous charge : le serveur de test n'a pas répondu.");
+        var value = $"+{inc:0} ms sous charge ({string.Join(", ", parts)}) — {rate}";
+        return inc <= 30
+            ? new(BufferbloatTitle, DiagStatus.Green, value, "Bon : le ping reste stable même quand la connexion est pleine.")
+            : inc <= 100
+                ? new(BufferbloatTitle, DiagStatus.Orange, value, "Le ping monte quand la connexion est chargée (quelqu'un qui télécharge ou regarde une vidéo). " + QosAdvice)
+                : new(BufferbloatTitle, DiagStatus.Red, value, "Le ping grimpe fortement dès que la connexion est chargée : lag garanti si quelqu'un télécharge pendant ta partie. " + QosAdvice);
     }
 
     // ---------- Rapport ----------

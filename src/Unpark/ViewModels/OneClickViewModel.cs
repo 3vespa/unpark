@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Unpark.Core;
 using Unpark.Core.Cleanup;
 using Unpark.Core.Gaming;
+using Unpark.Core.Network;
 using Unpark.Core.Settings;
 using Unpark.Services;
 
@@ -78,9 +79,15 @@ public sealed partial class OneClickViewModel : PageViewModel
                 .Where(s => s.Id != GamingSettings.MemoryIntegrityId)
                 .Where(s => s is not IConditionalSetting c || c.UnavailableReason() is null)
                 .ToList());
+            // Réseau : économies d'énergie de la carte et envoi P2P cochés ; Wi-Fi (roaming, 5 GHz) décoché, utile seulement si le PC ne bouge pas.
             foreach (var s in available)
-                Items.Add(new OneClickItemViewModel(s, s.Id is not (GamingSettings.HagsId or GamingSettings.MouseId),
-                    s.Id == GamingSettings.MouseId ? "Optionnel : aucun effet sur les FPS, rend seulement la visée constante." : null));
+                Items.Add(new OneClickItemViewModel(s, s.Id is not (GamingSettings.HagsId or GamingSettings.MouseId or NetworkSettings.WifiRoamingId),
+                    s.Id switch
+                    {
+                        GamingSettings.MouseId => "Optionnel : aucun effet sur les FPS, rend seulement la visée constante.",
+                        NetworkSettings.WifiRoamingId => "Optionnel : seulement si ton PC reste au même endroit et capte bien le 5 GHz.",
+                        _ => null,
+                    }));
         }
         catch (Exception e)
         {
@@ -139,7 +146,9 @@ public sealed partial class OneClickViewModel : PageViewModel
                 ? "\n\nPortable : le plan Unpark chauffe davantage le PC sur secteur ; sur batterie, il garde les réglages économes du plan Équilibré."
                 : "";
         var restart = todo.Any(i => i.RequiresRestart) ? "\n\nUn redémarrage sera nécessaire à la fin." : "";
-        if (!Dialogs.Confirm($"Unpark va faire :\n\n{string.Join("\n", lines)}{laptop}{restart}\n\n" +
+        var network = todo.Any(i => i.Setting is NetAdapterPropertiesSetting)
+            ? "\n\nLa connexion réseau coupera quelques secondes, le temps de redémarrer la carte réseau." : "";
+        if (!Dialogs.Confirm($"Unpark va faire :\n\n{string.Join("\n", lines)}{laptop}{network}{restart}\n\n" +
                              "Tout reste annulable avec « Tout annuler ». Continuer ?"))
             return;
 

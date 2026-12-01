@@ -43,7 +43,20 @@ public sealed record WindowsData(
     bool RiotVanguard = false,
     bool? ModernStandby = null);
 
-public sealed record NetworkData(string Target, int Sent, int Received, double? AverageMs, double? JitterMs, double? GatewayAverageMs, bool IsWifi);
+/// <param name="Adapter">Carte qui porte la connexion Internet (la vraie carte, même si un VPN est actif).</param>
+/// <param name="PowerSaving">Économies d'énergie actives sur les cartes connectées (« Ethernet : Energy Efficient Ethernet (Activé) »).</param>
+/// <param name="WifiTuning">Réglages Wi-Fi de la carte qui peuvent être améliorés (roaming, bande préférée).</param>
+/// <param name="TopProcesses">Programmes qui ont utilisé le réseau pendant la mesure, du plus gourmand au moins gourmand.</param>
+/// <param name="GameServers">Ping vers des centres de données européens de serveurs de jeu.</param>
+public sealed record NetworkData(string Target, int Sent, int Received, double? AverageMs, double? JitterMs, double? GatewayAverageMs, bool IsWifi,
+    Unpark.Core.Network.NetAdapterInfo? Adapter = null,
+    Unpark.Core.Network.WifiLink? Wifi = null,
+    IReadOnlyList<string>? PowerSaving = null,
+    IReadOnlyList<string>? WifiTuning = null,
+    Unpark.Core.Network.DeliveryOptimizationState? DeliveryOptimization = null,
+    IReadOnlyList<Unpark.Core.Network.ProcessNetUsage>? TopProcesses = null,
+    IReadOnlyList<Unpark.Core.Network.VirtualAdapter>? VirtualAdapters = null,
+    IReadOnlyList<Unpark.Core.Network.ServerPing>? GameServers = null);
 
 public sealed record DiagnosticData(
     DateTime Now,
@@ -89,5 +102,11 @@ public sealed record DriverPageAction(string Vendor, string Url) : DiagAction;
 /// désactivée, sinon ouvre Sécurité Windows → Isolation du noyau (Unpark n'écrit rien qu'il ne sait pas annuler).
 /// </summary>
 public sealed record MemoryIntegrityReenableAction : DiagAction;
+
+/// <summary>
+/// Bouton « Tester » du ping sous charge (bufferbloat) : lancé seulement à la demande (environ 25 s, transfère beaucoup de données),
+/// le résultat remplace la ligne.
+/// </summary>
+public sealed record BufferbloatTestAction : DiagAction;
 
 public sealed record DiagSection(string Title, IReadOnlyList<DiagCheck> Checks);

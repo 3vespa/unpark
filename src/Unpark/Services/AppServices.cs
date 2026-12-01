@@ -8,6 +8,7 @@ using Unpark.Core.Diagnostics;
 using Unpark.Core.Disks;
 using Unpark.Core.Display;
 using Unpark.Core.Gaming;
+using Unpark.Core.Network;
 using Unpark.Core.Legacy;
 using Unpark.Core.Logging;
 using Unpark.Core.Power;
@@ -41,7 +42,9 @@ public sealed class AppServices
         PowerMode = new PowerModeSetting(Context, Power);
         CoolMode = new CoolModeSetting(Context, Power, Commands);
         var systemUi = new WindowsSystemUiApi();
-        Gaming = GamingSettings.Create(Context, systemUi, WindowsVersionInfo.Read(Registry).Build);
+        Network = new WindowsNetworkApi(Commands);
+        // Réglages réseau (économies d'énergie de la carte, Wi-Fi, envoi P2P des mises à jour) : sur la page Gaming et dans le Gaming en 1 clic.
+        Gaming = [.. GamingSettings.Create(Context, systemUi, WindowsVersionInfo.Read(Registry).Build), .. NetworkSettings.Create(Context, Network)];
         var legacy = GamingSettings.Legacy(Context, systemUi);
         Cleanup = new CleanupService(new WindowsCleanupSystem(), Log, CleanupPaths.Default);
         Debloat = new DebloatService(new WindowsAppxApi(), Log, Paths.DebloatHistoryFile);
@@ -58,7 +61,7 @@ public sealed class AppServices
         Updates = new UpdateService(new HttpUpdateClient(AppInfo.Version), Log, Paths.UpdatesDir, AppInfo.Version);
         UpdateInstaller = new UpdateInstaller(Log);
         SystemInfo = new SystemInfoService(new WmiHardwareInfoApi(), Registry, Power, Startup);
-        Diagnostics = new WindowsDiagnostics(Registry, Power, Startup, Commands, Log);
+        Diagnostics = new WindowsDiagnostics(Registry, Power, Startup, Commands, Log, Network);
         _hags = new Lazy<Task<HagsAdvice>>(() => Task.Run(() =>
         {
             try { return HagsAdvice.For(new WmiHardwareInfoApi().Gpus().Select(g => g.Name)); }
@@ -91,6 +94,7 @@ public sealed class AppServices
     public PowerModeSetting PowerMode { get; }
     public CoolModeSetting CoolMode { get; }
     public IReadOnlyList<ISetting> Gaming { get; }
+    public INetworkApi Network { get; }
     public StartupService Startup { get; }
     public CleanupService Cleanup { get; }
     public DiskOptimizer Disks { get; }

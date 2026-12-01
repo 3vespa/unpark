@@ -254,11 +254,12 @@ public class DiagnosticAnalyzerTests
     public void Reseau_perte_gigue_ping_et_WiFi()
     {
         var good = DiagnosticAnalyzer.Network(new NetworkData("1.1.1.1", 40, 40, 14, 1.2, 2, false));
-        Assert.All(good, c => Assert.Equal(DiagStatus.Green, c.Status));
+        Assert.All(good.Where(c => c.Title != DiagnosticAnalyzer.BufferbloatTitle), c => Assert.Equal(DiagStatus.Green, c.Status));
+        Assert.IsType<BufferbloatTestAction>(good.Single(c => c.Title == DiagnosticAnalyzer.BufferbloatTitle).Action); // test à la demande
 
         var bad = DiagnosticAnalyzer.Network(new NetworkData("1.1.1.1", 40, 37, 95, 22, 25, true));
         Assert.Equal(DiagStatus.Red, bad.Single(c => c.Title == "Perte de paquets").Status);    // 7,5 %
-        Assert.Equal(DiagStatus.Red, bad.Single(c => c.Title.StartsWith("Ping")).Status);
+        Assert.Equal(DiagStatus.Red, bad.Single(c => c.Title.StartsWith("Ping (")).Status);
         Assert.Equal(DiagStatus.Red, bad.Single(c => c.Title.StartsWith("Gigue")).Status);
         Assert.Equal(DiagStatus.Orange, bad.Single(c => c.Title == "Wi-Fi").Status);
 
