@@ -260,7 +260,22 @@ public sealed class WindowsDiagnostics(
             PrivacyApplied: Unpark.Core.Privacy.PrivacySettings.Definitions.Count(d => Unpark.Core.Privacy.PrivacySettings.IsApplied(registry, d))
                 + (registry.Get(Unpark.Core.Network.DeliveryOptimizationSetting.PolicyPath) is { } dop && Unpark.Core.Network.DeliveryOptimizationSetting.IsNoPeering(dop.Number) ? 1 : 0),
             PrivacyTotal: Unpark.Core.Privacy.PrivacySettings.Definitions.Count + 1,
-            WindowsEdition: registry.Get(new RegPath(RegHive.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "EditionID"))?.Text);
+            WindowsEdition: registry.Get(new RegPath(RegHive.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "EditionID"))?.Text,
+            Hibernation: registry.Get(TrueShutdownSetting.HibernateEnabled) is not { Number: 0 },
+            FastStartup: registry.Get(TrueShutdownSetting.HibernateEnabled) is not { Number: 0 } && registry.Get(TrueShutdownSetting.FastStartup) is not { Number: 0 },
+            HiberfilBytes: HiberfilSize());
+    }
+
+    /// <summary>Taille de hiberfil.sys à la racine du disque système (lue dans la liste du dossier, sans ouvrir le fichier).</summary>
+    private static long? HiberfilSize()
+    {
+        try
+        {
+            var root = Path.GetPathRoot(Environment.SystemDirectory) ?? @"C:\";
+            var file = new DirectoryInfo(root).EnumerateFiles("hiberfil.sys", new System.IO.EnumerationOptions { AttributesToSkip = 0 }).FirstOrDefault();
+            return file?.Length;
+        }
+        catch { return null; }
     }
 
     // ---------- Cache de shaders ----------

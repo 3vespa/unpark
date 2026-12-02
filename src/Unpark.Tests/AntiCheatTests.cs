@@ -193,7 +193,8 @@ public class AntiCheatTests : IDisposable
     [Fact]
     public void Aucun_pilote_noyau_installe_ni_charge()
     {
-        Assert.Empty(Offenders(@"NtLoadDriver|ZwLoadDriver|CreateService[AW]?\b|SERVICE_KERNEL_DRIVER|pnputil|DriverStore|InstallHinfSection|SetupCopyOEMInf|DiInstallDriver|\.sys""|\.inf""", "*.cs"));
+        // Seule exception : « hiberfil.sys », fichier de veille prolongée de Windows, dont le Diagnostic lit seulement la taille.
+        Assert.Empty(Offenders(@"NtLoadDriver|ZwLoadDriver|CreateService[AW]?\b|SERVICE_KERNEL_DRIVER|pnputil|DriverStore|InstallHinfSection|SetupCopyOEMInf|DiInstallDriver|(?<!""hiberfil)\.sys""|\.inf""", "*.cs"));
         // Aucun fichier de pilote dans le dépôt.
         var root = Path.GetFullPath(Path.Combine(Src(), ".."));
         var drivers = Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories)

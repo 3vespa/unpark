@@ -20,6 +20,7 @@ public sealed partial class GamingViewModel : PageViewModel
                 Unpark.Core.Network.NetworkSettings.WifiRoamingId => "Optionnel : seulement si ton PC reste au même endroit et capte bien le 5 GHz.",
                 Unpark.Core.Network.NetworkSettings.DeliveryOptimizationId => Unpark.Core.Network.DeliveryOptimizationSetting.ManagedNote,
                 GameFoldersIndexingSetting.SettingId => "Optionnel : effet faible, utile surtout si la Recherche Windows indexe tout le PC.",
+                Unpark.Core.Power.TrueShutdownSetting.SettingId => "Optionnel : arrêt complet et démarrage propre, aucun gain de FPS.",
                 _ => null,
             }));
         S.StateChanged += () => { foreach (var item in Items) item.Refresh(); };

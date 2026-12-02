@@ -53,7 +53,10 @@ public sealed record WindowsData(
     IReadOnlyList<GameGpuPreference>? GameGpuPreferences = null,
     int? PrivacyApplied = null,
     int? PrivacyTotal = null,
-    string? WindowsEdition = null);
+    string? WindowsEdition = null,
+    bool? Hibernation = null,
+    bool? FastStartup = null,
+    long? HiberfilBytes = null);
 
 /// <summary>Choix « Paramètres → Affichage → Graphiques » pour un exe situé dans un dossier de jeux (1 = économie d'énergie, 2 = hautes performances).</summary>
 public sealed record GameGpuPreference(string Exe, int Preference);

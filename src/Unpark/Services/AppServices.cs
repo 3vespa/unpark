@@ -48,7 +48,9 @@ public sealed class AppServices
         SearchIndex = new WindowsSearchIndexApi();
         // Indexation : dossiers de jeux relus à chaque lecture (bibliothèques ajoutées ou déplacées entre-temps).
         var gameFolders = new GameFoldersIndexingSetting(Context, SearchIndex, () => GameLibraries.Find(Registry).Select(g => g.Path).ToList());
-        Gaming = [.. GamingSettings.Create(Context, systemUi, WindowsVersionInfo.Read(Registry).Build), .. NetworkSettings.Create(Context, Network), gameFolders];
+        // « Vrai arrêt du PC » : PC fixe = veille prolongée coupée ; portable = démarrage rapide seulement.
+        var trueShutdown = new TrueShutdownSetting(Context, Power, Commands);
+        Gaming = [.. GamingSettings.Create(Context, systemUi, WindowsVersionInfo.Read(Registry).Build), .. NetworkSettings.Create(Context, Network), gameFolders, trueShutdown];
         var legacy = GamingSettings.Legacy(Context, systemUi);
         Cleanup = new CleanupService(new WindowsCleanupSystem(), Log, CleanupPaths.Default);
         Debloat = new DebloatService(new WindowsAppxApi(), Log, Paths.DebloatHistoryFile);

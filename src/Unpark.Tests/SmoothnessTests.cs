@@ -245,9 +245,9 @@ public class SmoothnessTests : IDisposable
     public void Reglage_d_indexation_dans_Gaming_donc_dans_Tout_annuler_et_decoche_dans_le_1_clic()
     {
         var services = File.ReadAllText(Path.Combine(Src(), "Unpark", "Services", "AppServices.cs"));
-        Assert.Matches(@"Gaming = \[[^\]]*gameFolders\]", services);
+        Assert.Matches(@"Gaming = \[[^\]]*gameFolders[^\]]*\]", services);
         var oneClick = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "OneClickViewModel.cs"));
-        Assert.Matches(@"s\.Id is not \([^)]*GameFoldersIndexingSetting\.SettingId\)", oneClick);
+        Assert.Matches(@"s\.Id is not \([^)]*GameFoldersIndexingSetting\.SettingId[^)]*\)", oneClick);
         Assert.Matches(@"s\.Id is not \([^)]*GamingSettings\.MouseId", oneClick); // souris décochée par défaut
         Assert.Equal("gaming.searchindex", GameFoldersIndexingSetting.SettingId); // clé de sauvegarde : ne jamais la renommer
     }

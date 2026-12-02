@@ -22,7 +22,7 @@ public static class DiagnosticAnalyzer
             new("Carte graphique", [.. Gpus(d.Gpus, d.Windows, d.Now), .. ShaderCache(d.ShaderCache)]),
             new("Stabilité (30 derniers jours)", Stability(d.Stability)),
             new("Stockage", Storage(d.Disks, d.Volumes, d.GameFolders)),
-            new("Windows", [.. Windows(d.Windows, d.Gpus), .. GamingWindows(d.Windows), .. Privacy(d.Windows)]),
+            new("Windows", [.. Windows(d.Windows, d.Gpus), .. GamingWindows(d.Windows), .. Shutdown(d.Windows), .. Privacy(d.Windows)]),
             new("Réseau", Network(d.Network, d.Now)),
             new("Processeur", [new DiagCheck("Température du processeur", DiagStatus.Info, "Non disponible", CpuTemperatureText)]),
         };
@@ -514,6 +514,21 @@ public static class DiagnosticAnalyzer
                     "le PC est utilisé ; tu peux les exclure (réglage annulable).", DiagFix.Gaming)
                 : new("Indexation des dossiers de jeux", DiagStatus.Green, "Non indexés", "La Recherche Windows n'analyse pas les dossiers de jeux."));
         return checks;
+    }
+
+    /// <summary>Arrêt du PC : démarrage rapide et veille prolongée (information, aucun effet sur les FPS).</summary>
+    public static IReadOnlyList<DiagCheck> Shutdown(WindowsData? w)
+    {
+        if (w?.FastStartup is not { } fast || w.Hibernation is not { } hibernation) return [];
+        const string title = "Arrêt du PC";
+        var file = w.HiberfilBytes is long bytes && bytes > 0 ? $" (hiberfil.sys : {Format.Bytes(bytes)})" : "";
+        if (fast)
+            return [new(title, DiagStatus.Info, "Démarrage rapide actif" + file,
+                "« Arrêter » ne ferme pas complètement Windows : il met son cœur en veille prolongée et le reprend au démarrage suivant. " +
+                "« Vrai arrêt du PC » (page Gaming) le rend complet : démarrage propre, utile après une mise à jour de pilote" +
+                (w.IsLaptop ? "." : ", et sur un PC fixe hiberfil.sys est supprimé.") + " Aucun effet sur les FPS ; annulable.", DiagFix.Gaming)];
+        return [new(title, DiagStatus.Green, hibernation ? "Arrêt complet (veille prolongée disponible)" + file : "Arrêt complet (veille prolongée désactivée)",
+            "« Arrêter » éteint vraiment Windows : chaque démarrage repart de zéro.")];
     }
 
     /// <summary>Résumé de la confidentialité (vie privée, sans effet sur les FPS) : simple information, jamais orange.</summary>
