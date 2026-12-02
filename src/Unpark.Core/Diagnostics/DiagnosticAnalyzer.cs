@@ -22,7 +22,7 @@ public static class DiagnosticAnalyzer
             new("Carte graphique", [.. Gpus(d.Gpus, d.Windows, d.Now), .. ShaderCache(d.ShaderCache)]),
             new("Stabilité (30 derniers jours)", Stability(d.Stability)),
             new("Stockage", Storage(d.Disks, d.Volumes, d.GameFolders)),
-            new("Windows", [.. Windows(d.Windows, d.Gpus), .. GamingWindows(d.Windows)]),
+            new("Windows", [.. Windows(d.Windows, d.Gpus), .. GamingWindows(d.Windows), .. Privacy(d.Windows)]),
             new("Réseau", Network(d.Network, d.Now)),
             new("Processeur", [new DiagCheck("Température du processeur", DiagStatus.Info, "Non disponible", CpuTemperatureText)]),
         };
@@ -433,11 +433,11 @@ public static class DiagnosticAnalyzer
                     DiagFix.GraphicsSettings));
         var hz = displays.Count > 0 ? displays.Max(d => Math.Max(d.MaxHz, d.CurrentHz)) : 0;
         if (hz >= 60)
-            checks.Add(new("Limiteur de FPS (conseil)", DiagStatus.Info, $"{hz - 3} FPS avec G-Sync / FreeSync",
-                $"Avec G-Sync ou FreeSync : limite à {hz - 3} FPS, juste sous les {hz} Hz de l'écran, pour rester dans sa plage (ni déchirure, ni latence de la " +
-                "synchronisation verticale). Prends le limiteur du jeu en priorité, le plus réactif ; sinon « Nombre max d'images » du pilote NVIDIA ou RivaTuner " +
-                "(environ une image de délai). Active NVIDIA Reflex s'il est proposé. Sans G-Sync / FreeSync : un plafond que ton PC tient presque tout le temps " +
-                "rend les images plus régulières, au prix d'un peu de latence ; dans un jeu compétitif qui dépasse largement la fréquence de l'écran, tu peux aussi laisser sans limite."));
+            checks.Add(new("Limiteur de FPS (conseil)", DiagStatus.Info, $"Au choix : illimité, ou {hz - 3} FPS avec G-Sync / FreeSync",
+                "Deux options, selon ton cas. Illimité : la latence la plus basse. C'est le choix conseillé en compétitif quand ton PC dépasse largement " +
+                $"les {hz} Hz de l'écran ; active NVIDIA Reflex s'il est proposé. Limité à {hz - 3} FPS (2 à 3 sous la fréquence de l'écran) : " +
+                "seulement si tu utilises G-Sync / FreeSync (pour rester dans sa plage, sans déchirure ni latence de la synchronisation verticale), " +
+                "ou si tu as des saccades. Dans ce cas, prends le limiteur du jeu en priorité, sinon « Nombre max d'images » du pilote NVIDIA ou RivaTuner."));
         return checks;
     }
 
@@ -514,6 +514,19 @@ public static class DiagnosticAnalyzer
                     "le PC est utilisé ; tu peux les exclure (réglage annulable).", DiagFix.Gaming)
                 : new("Indexation des dossiers de jeux", DiagStatus.Green, "Non indexés", "La Recherche Windows n'analyse pas les dossiers de jeux."));
         return checks;
+    }
+
+    /// <summary>Résumé de la confidentialité (vie privée, sans effet sur les FPS) : simple information, jamais orange.</summary>
+    public static IReadOnlyList<DiagCheck> Privacy(WindowsData? w)
+    {
+        if (w?.PrivacyApplied is not { } applied || w.PrivacyTotal is not { } total) return [];
+        var home = w.WindowsEdition?.StartsWith("Core", StringComparison.OrdinalIgnoreCase) == true
+            ? " Windows Famille : les données de diagnostic obligatoires restent toujours envoyées, c'est le minimum de cette édition."
+            : "";
+        return [new("Confidentialité", DiagStatus.Info, $"{applied} réglage(s) sur {total} en place",
+            "Réglages de vie privée de Paramètres → Confidentialité et sécurité (identifiant de publicité, données de diagnostic facultatives, " +
+            "historique des activités, autorisations des applis…). Aucun effet sur les FPS. Page Debloat → Confidentialité pour les voir et les changer, " +
+            "chacun annulable." + home, DiagFix.Privacy)];
     }
 
     // ---------- Réseau ----------

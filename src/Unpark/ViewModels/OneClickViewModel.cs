@@ -24,6 +24,8 @@ public sealed partial class OneClickItemViewModel : ObservableObject
     public ISetting Setting { get; }
     public string Name => Setting.Name;
     public string Description => Setting.Description;
+    /// <summary>Groupe affiché au-dessus du nom (section Confidentialité : « Général », « Autorisations des applis »…), ou null.</summary>
+    public string? Group { get; init; }
     [ObservableProperty] private string? _note;
     public bool RequiresRestart => Setting.RequiresRestart;
 

@@ -26,7 +26,10 @@ public sealed partial class RemovedAppRowViewModel(RemovedApp app) : ObservableO
     private void OpenStore() => Process.Start(new ProcessStartInfo(app.StoreUrl) { UseShellExecute = true });
 }
 
-/// <summary>Page « Debloat » : applis préinstallées à retirer, avec une liste sûre cochée par défaut.</summary>
+/// <summary>
+/// Page « Debloat » : applis préinstallées à retirer (liste sûre cochée par défaut), et section « Confidentialité » : réglages de
+/// Paramètres → Confidentialité et sécurité, présentés comme de la vie privée (aucun gain de FPS), chacun annulable.
+/// </summary>
 public sealed partial class DebloatViewModel : PageViewModel
 {
     private static AppServices S => AppServices.Current;
@@ -34,6 +37,8 @@ public sealed partial class DebloatViewModel : PageViewModel
     public DebloatViewModel() : base("Debloat", "")
     {
         LoadHistory();
+        _privacyInit = InitPrivacyAsync();
+        S.StateChanged += RefreshPrivacy;
     }
 
     public ObservableCollection<DebloatRowViewModel> Rows { get; } = [];
@@ -76,6 +81,80 @@ public sealed partial class DebloatViewModel : PageViewModel
         {
             IsLoading = false;
         }
+    }
+
+    // ---------- Confidentialité ----------
+
+    public ObservableCollection<OneClickItemViewModel> PrivacyItems { get; } = [];
+    private readonly Task _privacyInit;
+    [ObservableProperty] private string _privacySummary = "";
+
+    /// <summary>Réglages disponibles sur ce PC (ceux imposés par une stratégie d'organisation sont écartés), plus l'envoi P2P des mises à jour.</summary>
+    private async Task InitPrivacyAsync()
+    {
+        try
+        {
+            var delivery = S.Gaming.Single(x => x.Id == Unpark.Core.Network.NetworkSettings.DeliveryOptimizationId);
+            var available = await Task.Run(() => S.Privacy.Append(delivery)
+                .Where(x => x is not Unpark.Core.Gaming.IConditionalSetting c || c.UnavailableReason() is null)
+                .ToList());
+            foreach (var setting in available)
+            {
+                var def = (setting as Unpark.Core.Privacy.PrivacySetting)?.Definition ?? (setting as Unpark.Core.Privacy.WarnedPrivacySetting)?.Definition;
+                PrivacyItems.Add(def is not null
+                    ? new OneClickItemViewModel(setting, def.DefaultChecked, def.Note) { Group = def.Group }
+                    : new OneClickItemViewModel(setting, false, Unpark.Core.Network.DeliveryOptimizationSetting.ManagedNote) { Group = "Optimisation de la distribution" });
+            }
+        }
+        catch (Exception e)
+        {
+            S.Log.Error("Confidentialité : lecture des réglages impossible", e);
+        }
+        RefreshPrivacy();
+    }
+
+    private void RefreshPrivacy()
+    {
+        foreach (var item in PrivacyItems) item.Refresh();
+        var changed = PrivacyItems.Count(i => S.Backup.Get(i.Setting.Id) is not null);
+        PrivacySummary = changed == 0 ? "Aucun réglage de confidentialité modifié par Unpark."
+            : $"{changed} réglage(s) de confidentialité modifié(s) par Unpark : « Annuler la confidentialité » ou « Tout annuler » remet l'état d'origine.";
+    }
+
+    [RelayCommand]
+    private async Task ApplyPrivacyAsync()
+    {
+        await _privacyInit;
+        foreach (var item in PrivacyItems) await item.RefreshAsync();
+        var todo = PrivacyItems.Where(i => i.IsChecked && !i.AlreadyApplied).Select(i => i.Setting).ToList();
+        if (todo.Count == 0)
+        {
+            Dialogs.Info("Tout ce qui est coché est déjà en place.");
+            return;
+        }
+        if (!Dialogs.Confirm($"Unpark va appliquer {todo.Count} réglage(s) de confidentialité :\n\n{string.Join("\n", todo.Select(t => "• " + t.Name))}\n\n" +
+                             "C'est de la vie privée : aucun effet sur les FPS. Tout reste annulable. Continuer ?"))
+            return;
+        await SafetyFlow.ApplyManyAsync(todo);
+    }
+
+    /// <summary>Annule seulement les réglages de cette section (« Tout annuler » sur l'Accueil annule tout).</summary>
+    [RelayCommand]
+    private async Task RevertPrivacyAsync()
+    {
+        await _privacyInit;
+        var done = PrivacyItems.Select(i => i.Setting).Where(x => S.Backup.Get(x.Id) is not null).ToList();
+        if (done.Count == 0)
+        {
+            Dialogs.Info("Aucun réglage de confidentialité à annuler.");
+            return;
+        }
+        if (!Dialogs.Confirm($"Remettre ces {done.Count} réglage(s) de confidentialité comme avant ?")) return;
+        var results = await S.RunBusyAsync("Annulation de la confidentialité…", () => done.Select(x => S.Engine.Revert(x)).ToList());
+        S.NotifyChanged();
+        var failed = results.Where(r => !r.Success).ToList();
+        if (failed.Count == 0) Dialogs.Info($"{results.Count} réglage(s) de confidentialité remis comme avant.");
+        else Dialogs.Warn($"{results.Count - failed.Count} réglage(s) remis, {failed.Count} en échec :\n\n{string.Join("\n", failed.Select(f => "• " + f.Message))}");
     }
 
     [RelayCommand]

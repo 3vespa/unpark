@@ -68,5 +68,50 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </StackPanel>
+
+        <!-- Confidentialité : vie privée, pas de gain de FPS -->
+        <TextBlock Text="Confidentialité" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,32,0,8" />
+        <TextBlock Style="{StaticResource DimText}"
+                   Text="Réglages de Paramètres → Confidentialité et sécurité. C'est de la vie privée : aucun effet sur les FPS. Chaque réglage est sauvegardé avant d'être changé, et « Tout annuler » remet tout comme avant. Les autorisations utilisées par Courrier, Calendrier ou Teams sont décochées par défaut." />
+        <WrapPanel Margin="0,16,0,0">
+            <Button Content="Appliquer la sélection" Style="{StaticResource AccentButton}" Command="{Binding ApplyPrivacyCommand}" Margin="0,0,12,8" />
+            <Button Content="Annuler la confidentialité" Command="{Binding RevertPrivacyCommand}" Margin="0,0,12,8" />
+        </WrapPanel>
+        <TextBlock Text="{Binding PrivacySummary}" Style="{StaticResource DimText}" Margin="0,4,0,12" />
+        <ItemsControl ItemsSource="{Binding PrivacyItems}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,8">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <CheckBox Grid.Column="0" IsChecked="{Binding IsChecked}" VerticalAlignment="Center" Margin="0,0,16,0" />
+                            <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                                <TextBlock Text="{Binding Group}" Style="{StaticResource DimText}" FontSize="11" />
+                                <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                                <TextBlock Text="{Binding Description}" Style="{StaticResource DimText}" FontSize="12" />
+                                <TextBlock Text="{Binding Note}" Style="{StaticResource BodyText}" Foreground="{StaticResource WarnBrush}" FontSize="12"
+                                           Visibility="{Binding Note, Converter={StaticResource NullToCollapsed}}" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="{Binding StateText}" VerticalAlignment="Center" FontSize="12">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{StaticResource TextDimBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding AlreadyApplied}" Value="True">
+                                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
     </StackPanel>
 </UserControl>

@@ -9,6 +9,7 @@ using Unpark.Core.Disks;
 using Unpark.Core.Display;
 using Unpark.Core.Gaming;
 using Unpark.Core.Network;
+using Unpark.Core.Privacy;
 using Unpark.Core.Legacy;
 using Unpark.Core.Logging;
 using Unpark.Core.Power;
@@ -57,7 +58,8 @@ public sealed class AppServices
         Disks = new DiskOptimizer(new WindowsDiskSystem(), Log);
         ScheduledOptimization = new ScheduledOptimizationSetting(Context, new WindowsScheduledOptimizationApi());
         RefreshRate = new RefreshRateChanger(Context, new WindowsDisplayModeApi());
-        Engine = new SettingsEngine(Context, [PowerPlan, PortablePlan, PowerMode, CoolMode, .. Gaming, .. legacy, ScheduledOptimization], SettingsEngine.SystemLastBootUtc,
+        Privacy = PrivacySettings.Create(Context);
+        Engine = new SettingsEngine(Context, [PowerPlan, PortablePlan, PowerMode, CoolMode, .. Gaming, .. Privacy, .. legacy, ScheduledOptimization], SettingsEngine.SystemLastBootUtc,
             id => id == LegacyDynamicAutostart.SettingId ? legacyDynamic : RefreshRate.Resolve(id) ?? Startup.Resolve(id));
         Preferences = new PreferencesStore(Paths.PreferencesFile, Log);
         LastDiagnostic = new DiagnosticStore(Paths.DiagnosticFile, Log);
@@ -98,6 +100,8 @@ public sealed class AppServices
     public CoolModeSetting CoolMode { get; }
     public IReadOnlyList<ISetting> Gaming { get; }
     public INetworkApi Network { get; }
+    /// <summary>Confidentialité (page Debloat) : vie privée, pas de gain de FPS.</summary>
+    public IReadOnlyList<ISetting> Privacy { get; }
     public ISearchIndexApi SearchIndex { get; }
     public StartupService Startup { get; }
     public CleanupService Cleanup { get; }

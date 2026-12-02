@@ -78,6 +78,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
         {
             case DiagFix.PowerPlan: s.Navigate(typeof(PowerPlanViewModel)); break;
             case DiagFix.Gaming: s.Navigate(typeof(GamingViewModel)); break;
+            case DiagFix.Privacy: s.Navigate(typeof(DebloatViewModel)); break;
             case DiagFix.Startup: s.Navigate(typeof(StartupViewModel)); break;
             case DiagFix.Cleanup: s.Navigate(typeof(CleanupViewModel)); break;
             case DiagFix.DisplaySettings: Open("ms-settings:display-advanced"); break;

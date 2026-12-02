@@ -50,7 +50,10 @@ public sealed record WindowsData(
     bool? VariableRefreshRate = null,
     IReadOnlyList<Unpark.Core.Gaming.BackgroundApp>? BackgroundApps = null,
     IReadOnlyList<string>? IndexedGameFolders = null,
-    IReadOnlyList<GameGpuPreference>? GameGpuPreferences = null);
+    IReadOnlyList<GameGpuPreference>? GameGpuPreferences = null,
+    int? PrivacyApplied = null,
+    int? PrivacyTotal = null,
+    string? WindowsEdition = null);
 
 /// <summary>Choix « Paramètres → Affichage → Graphiques » pour un exe situé dans un dossier de jeux (1 = économie d'énergie, 2 = hautes performances).</summary>
 public sealed record GameGpuPreference(string Exe, int Preference);
@@ -93,7 +96,7 @@ public sealed record DiagnosticData(
 public enum DiagStatus { Green, Orange, Red, Info }
 
 /// <summary>Page d'Unpark (ou de Windows) qui corrige le problème.</summary>
-public enum DiagFix { None, PowerPlan, Gaming, Startup, Cleanup, DisplaySettings, GraphicsSettings, WindowsUpdate, NotificationSettings }
+public enum DiagFix { None, PowerPlan, Gaming, Startup, Cleanup, DisplaySettings, GraphicsSettings, WindowsUpdate, NotificationSettings, Privacy }
 
 public sealed record DiagCheck(string Title, DiagStatus Status, string Value, string Explanation, DiagFix Fix = DiagFix.None)
 {

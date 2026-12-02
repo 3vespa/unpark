@@ -255,7 +255,12 @@ public sealed class WindowsDiagnostics(
             VariableRefreshRate: Unpark.Core.Gaming.GamingState.VariableRefreshRate(registry),
             BackgroundApps: Unpark.Core.Gaming.BackgroundApps.Identify(names),
             IndexedGameFolders: indexed,
-            GameGpuPreferences: Unpark.Core.Gaming.GamingState.GameGpuPreferences(registry, folders));
+            GameGpuPreferences: Unpark.Core.Gaming.GamingState.GameGpuPreferences(registry, folders),
+            // Confidentialité : réglages en place (lecture seule), Optimisation de la distribution comprise.
+            PrivacyApplied: Unpark.Core.Privacy.PrivacySettings.Definitions.Count(d => Unpark.Core.Privacy.PrivacySettings.IsApplied(registry, d))
+                + (registry.Get(Unpark.Core.Network.DeliveryOptimizationSetting.PolicyPath) is { } dop && Unpark.Core.Network.DeliveryOptimizationSetting.IsNoPeering(dop.Number) ? 1 : 0),
+            PrivacyTotal: Unpark.Core.Privacy.PrivacySettings.Definitions.Count + 1,
+            WindowsEdition: registry.Get(new RegPath(RegHive.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "EditionID"))?.Text);
     }
 
     // ---------- Cache de shaders ----------

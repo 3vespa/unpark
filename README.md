@@ -64,6 +64,7 @@ Unpark ne garde que des réglages à l'effet reconnu, et dit honnêtement ce que
 | **Démarrage** | Windows démarre plus vite ; en jeu, utile seulement si ces programmes consomment en fond. Les programmes des anti-triche et de Sécurité Windows ne peuvent pas être désactivés. | ✅ réactiver remet l'état d'origine |
 | **Nettoyage** | Espace disque uniquement, aucun effet sur les FPS (corbeille décochée par défaut). | ❌ fichiers supprimés pour de bon |
 | **Optimisation des lecteurs** (page Nettoyage) | Entretien du disque : temps de chargement et longévité, aucun effet direct sur les FPS. TRIM pour un SSD, défragmentation pour un disque dur, jamais de défragmentation sur un SSD. | — entretien normal de Windows ; l'activation de l'optimisation planifiée, elle, est annulable ✅ |
+| **Confidentialité** (page Debloat) | **Vie privée, aucun effet sur les FPS.** Réglages de Paramètres → Confidentialité et sécurité : identifiant de publicité, contenu suggéré dans Paramètres, suivi des lancements d'applis, liste des langues pour les sites, dictionnaire personnel de saisie, données de diagnostic facultatives, expériences personnalisées, demandes de commentaires, historique des activités, autorisations des applis (informations de compte, contacts, calendrier, historique des appels, tâches, diagnostics d'application) et envoi P2P des mises à jour. Contacts, calendrier et tâches décochés par défaut, avec un avertissement (Courrier, Calendrier, Outlook, Teams). | ✅ chacun, et « Tout annuler » |
 | **Debloat** | Rangement : quasi aucun effet sur les FPS. Seules les applis connues de la liste d'Unpark sont proposées : jamais le Store, la Calculatrice, Photos, le Terminal, les applis Xbox, Sécurité Windows, un jeu (Store / Game Pass) ni une appli inconnue. | ⚠️ réinstallation depuis le Microsoft Store (bouton dans la page) |
 | **Diagnostic** | Lecture seule : RAM (XMP/EXPO, double canal), fréquence de l'écran, pilote graphique, erreurs, disques, réseau (voir [Réseau](#réseau-diagnostic-et-gaming))… avec des corrections directement sur la ligne (voir ci-dessous). **« Copier le rapport »** pour Discord. | ✅ la fréquence de l'écran (« Tout annuler ») |
 | **Infos système** | Processeur, carte graphique, mémoire, disques… Bouton **« Copier le résumé »**. | — |
@@ -147,12 +148,23 @@ Sur la ligne du problème, sans changer de page :
 
 Lignes ajoutées au Diagnostic (lecture seule, sans nouveau menu) :
 
-- **Écran** : fréquence d'actualisation variable de Windows (Paramètres → Graphiques ; le réglage n'apparaît qu'avec un écran compatible) et **conseil sur le limiteur de FPS** chiffré selon l'écran (par exemple 141 FPS pour 144 Hz avec G-Sync / FreeSync, limiteur du jeu en priorité, Reflex s'il existe ; sans VRR, un plafond que le PC tient presque tout le temps).
+- **Écran** : fréquence d'actualisation variable de Windows (Paramètres → Graphiques ; le réglage n'apparaît qu'avec un écran compatible) et **conseil sur le limiteur de FPS** qui n'impose rien : illimité pour la latence la plus basse (conseillé en compétitif quand le PC dépasse largement la fréquence de l'écran, avec Reflex s'il existe), ou limité 2 à 3 FPS sous la fréquence de l'écran seulement avec G-Sync / FreeSync ou en cas de saccades (limiteur du jeu en priorité).
 - **Carte graphique** : place occupée par le **cache de shaders** du pilote, avec un conseil (NVIDIA : « Taille du cache du shader » à 10 Go si le disque a la place ; AMD : vérifier que le cache est activé). Unpark ne lit ni ne change ce réglage du pilote. Sur les portables à deux cartes, la carte choisie pour chaque **jeu détecté** (Paramètres → Graphiques) : orange si un jeu est forcé sur « Économie d'énergie ».
 - **Stockage** : jeux sur disque dur, pour Steam, Epic, **Riot (Valorant, LoL), Battle.net, EA app, Ubisoft Connect et Xbox**.
 - **Windows** : optimisations pour les jeux en fenêtré, captures de la Xbox Game Bar (orange si l'enregistrement en arrière-plan est actif), accélération de la souris, rappel « Ne pas déranger pendant les jeux » (Windows ne documente pas ce choix : bouton vers Paramètres → Notifications, Unpark ne le change pas), **overlays et programmes lourds** en cours (Discord, overlay NVIDIA, AMD Software, RivaTuner, Afterburner, OBS, Overwolf, Medal, Wallpaper Engine, logiciels RGB…) avec où les régler dans leurs propres paramètres, et dossiers de jeux indexés par la Recherche Windows.
 
 Les corrections passent par les réglages déjà présents dans **Gaming** (jeux en fenêtré, captures de la Game Bar, souris décochée par défaut) et par le nouveau réglage « Dossiers de jeux exclus de l'indexation ». Pas de minuteur système (timer resolution), pas de priorité forcée sur le jeu, aucun réglage des overlays ou des jeux modifié par Unpark.
+
+### Confidentialité (page Debloat)
+
+Section « Confidentialité » en bas de la page Debloat, sans nouveau menu, présentée comme de la **vie privée** : aucun de ces réglages ne change les FPS.
+
+- Mêmes valeurs que Paramètres → Confidentialité et sécurité (HKCU pour les réglages de l'utilisateur, `ConsentStore` pour les autorisations des applis). Données de diagnostic facultatives : `AllowTelemetry = 1` (« obligatoires seulement »). Historique des activités : stratégie officielle `PublishUserActivities` / `UploadUserActivities` (Paramètres peut alors afficher « géré par votre organisation »).
+- **Windows Famille** (et Professionnel) : les données de diagnostic obligatoires sont toujours envoyées, c'est le minimum de ces éditions ; Unpark n'écrit jamais `AllowTelemetry = 0`, réservé à Entreprise et Éducation. Le Diagnostic le rappelle sur Windows Famille.
+- Un réglage imposé par une stratégie d'organisation (PC d'entreprise ou d'école) n'est pas proposé.
+- Contacts, calendrier et tâches : décochés par défaut, avec une confirmation (Courrier, Calendrier, Outlook, Teams ou To Do peuvent en avoir besoin). Historique des appels : à laisser si tu passes tes appels avec « Lien avec le téléphone ».
+- Chaque réglage est sauvegardé avant d'être changé ; « Annuler la confidentialité » (section) ou « Tout annuler » (Accueil) remet l'état d'origine exact.
+- Diagnostic, section Windows : ligne « Confidentialité » (nombre de réglages en place, simple information) avec un bouton vers la section.
 
 ### Réseau (Diagnostic et Gaming)
 
@@ -208,6 +220,7 @@ Ces garanties sont vérifiées par des tests automatiques à chaque compilation 
 | Accélération de la souris | Aucun | — |
 | Économies d'énergie de la carte réseau, roaming et bande Wi-Fi | Aucun | Propriétés officielles du pilote de la carte (`Set-NetAdapterAdvancedProperty`), aucun pilote, aucun réglage TCP |
 | Envoi des mises à jour à d'autres PC | Aucun | Stratégie officielle de Windows (`DODownloadMode`) |
+| Confidentialité (Paramètres → Confidentialité et sécurité) | Aucun | Réglages de l'utilisateur et autorisations des applis ; aucune fonction de sécurité touchée |
 | Dossiers de jeux exclus de l'indexation | Aucun | API de la Recherche Windows (règles d'exclusion), aucun fichier de jeu touché |
 | **Intégrité de la mémoire désactivée** | **Incompatible avec Riot Vanguard** ; à surveiller pour les autres | **Bloqué si Vanguard est installé**, jamais dans le 1 clic, avertissement sinon |
 | Gaming en 1 clic | Aucun | N'inclut jamais l'Intégrité de la mémoire |

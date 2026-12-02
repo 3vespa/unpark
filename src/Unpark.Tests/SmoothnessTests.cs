@@ -125,8 +125,11 @@ public class SmoothnessTests : IDisposable
         Assert.Equal(DiagStatus.Info, vrr.Status);
         Assert.Equal(DiagFix.GraphicsSettings, vrr.Fix);
         var limiter = checks.Single(c => c.Title == "Limiteur de FPS (conseil)");
-        Assert.Equal("141 FPS avec G-Sync / FreeSync", limiter.Value);
+        Assert.Equal("Au choix : illimité, ou 141 FPS avec G-Sync / FreeSync", limiter.Value);
+        Assert.Contains("Illimité : la latence la plus basse", limiter.Explanation); // rien d'imposé : les deux options
         Assert.Contains("Reflex", limiter.Explanation);
+        Assert.Contains("seulement si tu utilises G-Sync / FreeSync", limiter.Explanation);
+        Assert.Contains("ou si tu as des saccades", limiter.Explanation);
         Assert.Equal(DiagStatus.Green, DiagnosticAnalyzer.DisplayGaming([], Win() with { VariableRefreshRate = true }).Single().Status);
     }
 
