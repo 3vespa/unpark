@@ -58,6 +58,7 @@ Unpark ne garde que des réglages à l'effet reconnu, et dit honnêtement ce que
 | **Accélération de la souris désactivée** | Aucun gain de FPS : rend la visée constante. | ✅ |
 | **Économies d'énergie de la carte réseau désactivées** | Coupe Energy Efficient Ethernet, Green Ethernet, Power Saving Mode… (propriétés officielles du pilote, onglet « Avancé »). Effet souvent faible ; un peu plus de consommation sur un portable. La connexion coupe quelques secondes à l'application. | ✅ valeur d'origine de chaque propriété remise |
 | **Wi-Fi : roaming réduit et 5 GHz préféré** (décoché par défaut) | La carte cherche moins souvent une autre borne et préfère le 5 GHz. Utile seulement si le PC ne bouge pas et capte bien le 5 GHz ; jamais appliqué à la bande si la carte est en 6 GHz. | ✅ |
+| **Dossiers de jeux exclus de l'indexation** (décoché par défaut) | La Recherche Windows n'analyse plus les dossiers de jeux. Effet faible (l'indexeur se met déjà en retrait quand le PC est utilisé) ; proposé seulement si un dossier de jeux est réellement indexé. API officielle de la Recherche Windows, comme « Options d'indexation ». | ✅ règle retirée, dossier de nouveau indexé |
 | **Envoi des mises à jour à d'autres PC désactivé** (décoché par défaut) | Optimisation de la distribution : Windows n'envoie plus de morceaux de mises à jour à d'autres PC, la connexion montante reste libre. Les mises à jour arrivent toujours. Stratégie officielle `DODownloadMode = 0` : Paramètres affiche « Certains paramètres sont gérés par votre organisation » sur cette page tant que c'est actif (c'est normal, la mention disparaît avec « Annuler »). | ✅ stratégie retirée |
 | **Intégrité de la mémoire désactivée** | 0 à ~10 % selon le processeur et le jeu, **mais moins de sécurité**. Jamais dans le profil 1 clic, avertissement avant. Redémarrage requis. **Bloqué si Riot Vanguard est installé** (voir [Compatibilité anti-triche](#4-compatibilité-anti-triche)). | ✅ (« Annuler » reste toujours possible) |
 | **Démarrage** | Windows démarre plus vite ; en jeu, utile seulement si ces programmes consomment en fond. Les programmes des anti-triche et de Sécurité Windows ne peuvent pas être désactivés. | ✅ réactiver remet l'état d'origine |
@@ -142,6 +143,17 @@ Sur la ligne du problème, sans changer de page :
 - **Pilote graphique ancien** : **« Mettre à jour »** ouvre la page officielle de NVIDIA, AMD ou Intel selon ta carte. Unpark ne télécharge et n'installe jamais de pilote.
 - **Intégrité de la mémoire désactivée alors que Riot Vanguard est installé** : ligne en **orange** avec un bouton **« Réactiver »**. Si c'est Unpark qui l'avait désactivée, le bouton annule ce réglage (valeur d'origine remise, redémarrage nécessaire). Sinon, Unpark n'y touche pas lui-même : il ouvre **Sécurité Windows → Isolation du noyau**, où tu la réactives. Le rapport copié le signale aussi. Si elle est activée, la ligne est verte et Unpark ne propose pas de la désactiver.
 
+### Fluidité en jeu (Diagnostic et Gaming)
+
+Lignes ajoutées au Diagnostic (lecture seule, sans nouveau menu) :
+
+- **Écran** : fréquence d'actualisation variable de Windows (Paramètres → Graphiques ; le réglage n'apparaît qu'avec un écran compatible) et **conseil sur le limiteur de FPS** chiffré selon l'écran (par exemple 141 FPS pour 144 Hz avec G-Sync / FreeSync, limiteur du jeu en priorité, Reflex s'il existe ; sans VRR, un plafond que le PC tient presque tout le temps).
+- **Carte graphique** : place occupée par le **cache de shaders** du pilote, avec un conseil (NVIDIA : « Taille du cache du shader » à 10 Go si le disque a la place ; AMD : vérifier que le cache est activé). Unpark ne lit ni ne change ce réglage du pilote. Sur les portables à deux cartes, la carte choisie pour chaque **jeu détecté** (Paramètres → Graphiques) : orange si un jeu est forcé sur « Économie d'énergie ».
+- **Stockage** : jeux sur disque dur, pour Steam, Epic, **Riot (Valorant, LoL), Battle.net, EA app, Ubisoft Connect et Xbox**.
+- **Windows** : optimisations pour les jeux en fenêtré, captures de la Xbox Game Bar (orange si l'enregistrement en arrière-plan est actif), accélération de la souris, rappel « Ne pas déranger pendant les jeux » (Windows ne documente pas ce choix : bouton vers Paramètres → Notifications, Unpark ne le change pas), **overlays et programmes lourds** en cours (Discord, overlay NVIDIA, AMD Software, RivaTuner, Afterburner, OBS, Overwolf, Medal, Wallpaper Engine, logiciels RGB…) avec où les régler dans leurs propres paramètres, et dossiers de jeux indexés par la Recherche Windows.
+
+Les corrections passent par les réglages déjà présents dans **Gaming** (jeux en fenêtré, captures de la Game Bar, souris décochée par défaut) et par le nouveau réglage « Dossiers de jeux exclus de l'indexation ». Pas de minuteur système (timer resolution), pas de priorité forcée sur le jeu, aucun réglage des overlays ou des jeux modifié par Unpark.
+
 ### Réseau (Diagnostic et Gaming)
 
 Section **Réseau** du Diagnostic (lecture seule, sans nouveau menu) :
@@ -196,6 +208,7 @@ Ces garanties sont vérifiées par des tests automatiques à chaque compilation 
 | Accélération de la souris | Aucun | — |
 | Économies d'énergie de la carte réseau, roaming et bande Wi-Fi | Aucun | Propriétés officielles du pilote de la carte (`Set-NetAdapterAdvancedProperty`), aucun pilote, aucun réglage TCP |
 | Envoi des mises à jour à d'autres PC | Aucun | Stratégie officielle de Windows (`DODownloadMode`) |
+| Dossiers de jeux exclus de l'indexation | Aucun | API de la Recherche Windows (règles d'exclusion), aucun fichier de jeu touché |
 | **Intégrité de la mémoire désactivée** | **Incompatible avec Riot Vanguard** ; à surveiller pour les autres | **Bloqué si Vanguard est installé**, jamais dans le 1 clic, avertissement sinon |
 | Gaming en 1 clic | Aucun | N'inclut jamais l'Intégrité de la mémoire |
 | Démarrage | À surveiller (désactiver l'icône d'un anti-triche ou de Sécurité Windows) | **Corrigé** : ces programmes sont protégés |

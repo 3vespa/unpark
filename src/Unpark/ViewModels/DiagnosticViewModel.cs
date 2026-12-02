@@ -45,7 +45,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
         BufferbloatTestAction => _tested ? "Refaire le test" : "Tester",
         _ => _check.Fix switch
         {
-            DiagFix.DisplaySettings or DiagFix.GraphicsSettings or DiagFix.WindowsUpdate => "Ouvrir les paramètres",
+            DiagFix.DisplaySettings or DiagFix.GraphicsSettings or DiagFix.WindowsUpdate or DiagFix.NotificationSettings => "Ouvrir les paramètres",
             _ => "Corriger dans Unpark",
         },
     };
@@ -83,6 +83,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
             case DiagFix.DisplaySettings: Open("ms-settings:display-advanced"); break;
             case DiagFix.GraphicsSettings: Open("ms-settings:display-advancedgraphics"); break;
             case DiagFix.WindowsUpdate: Open("ms-settings:windowsupdate"); break;
+            case DiagFix.NotificationSettings: Open("ms-settings:notifications"); break;
         }
     }
 

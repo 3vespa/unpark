@@ -23,7 +23,8 @@ namespace Unpark.Core.Diagnostics;
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class WindowsDiagnostics(
-    IRegistry registry, IPowerApi power, StartupService startup, ICommandRunner commands, IActionLog log, INetworkApi network)
+    IRegistry registry, IPowerApi power, StartupService startup, ICommandRunner commands, IActionLog log, INetworkApi network,
+    Unpark.Core.Gaming.ISearchIndexApi searchIndex)
 {
     private const string PingTarget = NetworkLatency.PingTarget;
     private static readonly TimeSpan CpuSample = TimeSpan.FromSeconds(30);
@@ -48,16 +49,18 @@ public sealed class WindowsDiagnostics(
         var stability = await Task.Run(() => Safe("journal", ReadStability), cancel);
         var disks = await Task.Run(() => Safe("disques", ReadDisks) ?? [], cancel);
         var volumes = await Task.Run(() => Safe("lecteurs", ReadVolumes) ?? [], cancel);
-        var games = await Task.Run(() => Safe("bibliothèques de jeux", ReadGameFolders) ?? [], cancel);
+        var games = await Task.Run(() => Safe("bibliothèques de jeux", () => Unpark.Core.Gaming.GameLibraries.Find(registry)) ?? [], cancel);
+        var shaderCache = await Task.Run(() => Safe("cache de shaders", () => ReadShaderCache(gpus)), cancel);
+        var indexed = await Task.Run(() => Safe("indexation des jeux", () => games.Where(g => searchIndex.IsIndexed(g.Path) == true).Select(g => g.Path).ToList()), cancel);
         var version = Safe("version de Windows", () => WindowsVersionInfo.Read(registry).ToString()) ?? Environment.OSVersion.VersionString;
 
         progress.Report("Mesure du processeur au repos (30 s)… ne touche à rien pendant ce temps.");
         var (cpu, top) = await Task.Run(() => MeasureIdleCpu(cancel), cancel);
         var network = Complete(await netTask, netContext);
-        var windows = Safe("Windows", () => ReadWindows(cpu, top));
+        var windows = Safe("Windows", () => ReadWindows(cpu, top, games, indexed));
 
         log.Info("Diagnostic : terminé");
-        return new DiagnosticData(DateTime.Now, version, ram, displays, gpus, stability, disks, volumes, games, windows, network, board);
+        return new DiagnosticData(DateTime.Now, version, ram, displays, gpus, stability, disks, volumes, games, windows, network, board, shaderCache);
     }
 
     private T? Safe<T>(string what, Func<T> read) where T : class
@@ -206,29 +209,9 @@ public sealed class WindowsDiagnostics(
             .Select(d => new VolumeData(d.Name.TrimEnd('\\'), d.TotalSize, d.AvailableFreeSpace))
             .ToList();
 
-    private IReadOnlyList<GameFolder> ReadGameFolders()
-    {
-        var list = new List<GameFolder>();
-        var steam = registry.Get(new RegPath(RegHive.CurrentUser, @"Software\Valve\Steam", "SteamPath"))?.Text;
-        if (steam is not null)
-        {
-            var vdf = Path.Combine(steam.Replace('/', '\\'), "steamapps", "libraryfolders.vdf");
-            if (File.Exists(vdf))
-                list.AddRange(DiagnosticParsers.ParseSteamLibraries(File.ReadAllText(vdf)).Select(p => new GameFolder("Steam", p)));
-        }
-        var epic = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Epic", "EpicGamesLauncher", "Data", "Manifests");
-        if (Directory.Exists(epic))
-        {
-            foreach (var item in Directory.EnumerateFiles(epic, "*.item"))
-                if (DiagnosticParsers.ParseEpicManifest(File.ReadAllText(item)) is { } location)
-                    list.Add(new GameFolder("Epic Games", location));
-        }
-        return list;
-    }
-
     // ---------- Windows ----------
 
-    private WindowsData ReadWindows(double? cpu, IReadOnlyList<ProcessUsage> top)
+    private WindowsData ReadWindows(double? cpu, IReadOnlyList<ProcessUsage> top, IReadOnlyList<GameFolder> games, IReadOnlyList<string>? indexed)
     {
         var active = power.GetActiveScheme();
         var plan = power.GetSchemeName(active) ?? active.ToString();
@@ -258,7 +241,54 @@ public sealed class WindowsDiagnostics(
         bool? modernStandby;
         try { modernStandby = power.IsModernStandby(); }
         catch { modernStandby = null; }
-        return new WindowsData(plan, gameMode, hags, hvci, startupEnabled, cpu, top, power.HasBattery(), highPerf, vanguard, modernStandby);
+        var build = Safe("version de Windows", () => (object)WindowsVersionInfo.Read(registry).Build) is int b ? b : 0;
+        var folders = games.Select(g => g.Path).ToList();
+        // Overlays et programmes lourds : noms de la liste des processus, sans ouvrir aucun processus.
+        var names = new List<string>();
+        foreach (var p in Process.GetProcesses()) using (p) names.Add(p.ProcessName);
+        return new WindowsData(plan, gameMode, hags, hvci, startupEnabled, cpu, top, power.HasBattery(), highPerf, vanguard, modernStandby,
+            WindowsBuild: build,
+            WindowedOptimizations: Unpark.Core.Gaming.GamingState.WindowedOptimizations(registry, build),
+            GameBarCaptures: Unpark.Core.Gaming.GamingState.GameBarCaptures(registry),
+            GameBarBackgroundRecording: Unpark.Core.Gaming.GamingState.GameBarBackgroundRecording(registry),
+            MouseAcceleration: Unpark.Core.Gaming.GamingState.MouseAcceleration(registry),
+            VariableRefreshRate: Unpark.Core.Gaming.GamingState.VariableRefreshRate(registry),
+            BackgroundApps: Unpark.Core.Gaming.BackgroundApps.Identify(names),
+            IndexedGameFolders: indexed,
+            GameGpuPreferences: Unpark.Core.Gaming.GamingState.GameGpuPreferences(registry, folders));
+    }
+
+    // ---------- Cache de shaders ----------
+
+    /// <summary>
+    /// Place occupée par le cache de shaders du pilote (NVIDIA : DXCache, GLCache ; AMD : DxCache, DxcCache, VkCache, GLCache),
+    /// et place libre sur son disque. Le réglage de taille lui-même (panneau NVIDIA) n'est pas lu.
+    /// </summary>
+    private static ShaderCacheData? ReadShaderCache(IReadOnlyList<GpuData> gpus)
+    {
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string vendor;
+        string[] dirs;
+        if (gpus.Any(g => g.Name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase)))
+        {
+            vendor = "NVIDIA";
+            dirs = [Path.Combine(local, "NVIDIA", "DXCache"), Path.Combine(local, "NVIDIA", "GLCache")];
+        }
+        else if (gpus.Any(g => g.Name.Contains("Radeon", StringComparison.OrdinalIgnoreCase) || g.Name.StartsWith("AMD", StringComparison.OrdinalIgnoreCase)))
+        {
+            vendor = "AMD";
+            dirs = [Path.Combine(local, "AMD", "DxCache"), Path.Combine(local, "AMD", "DxcCache"), Path.Combine(local, "AMD", "VkCache"), Path.Combine(local, "AMD", "GLCache")];
+        }
+        else return null;
+
+        long total = 0;
+        foreach (var dir in dirs.Where(Directory.Exists))
+            foreach (var file in new DirectoryInfo(dir).EnumerateFiles("*", new System.IO.EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }))
+                total += file.Length;
+        var root = Path.GetPathRoot(local) ?? "C:\\";
+        long? free = null;
+        try { free = new DriveInfo(root).AvailableFreeSpace; } catch { }
+        return new ShaderCacheData(vendor, total, root.TrimEnd('\\'), free);
     }
 
     /// <summary>Utilisation moyenne du processeur sur 30 s (GetSystemTimes) et les programmes qui consomment le plus.</summary>

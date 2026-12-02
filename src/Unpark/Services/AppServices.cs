@@ -44,7 +44,10 @@ public sealed class AppServices
         var systemUi = new WindowsSystemUiApi();
         Network = new WindowsNetworkApi(Commands);
         // Réglages réseau (économies d'énergie de la carte, Wi-Fi, envoi P2P des mises à jour) : sur la page Gaming et dans le Gaming en 1 clic.
-        Gaming = [.. GamingSettings.Create(Context, systemUi, WindowsVersionInfo.Read(Registry).Build), .. NetworkSettings.Create(Context, Network)];
+        SearchIndex = new WindowsSearchIndexApi();
+        // Indexation : dossiers de jeux relus à chaque lecture (bibliothèques ajoutées ou déplacées entre-temps).
+        var gameFolders = new GameFoldersIndexingSetting(Context, SearchIndex, () => GameLibraries.Find(Registry).Select(g => g.Path).ToList());
+        Gaming = [.. GamingSettings.Create(Context, systemUi, WindowsVersionInfo.Read(Registry).Build), .. NetworkSettings.Create(Context, Network), gameFolders];
         var legacy = GamingSettings.Legacy(Context, systemUi);
         Cleanup = new CleanupService(new WindowsCleanupSystem(), Log, CleanupPaths.Default);
         Debloat = new DebloatService(new WindowsAppxApi(), Log, Paths.DebloatHistoryFile);
@@ -61,7 +64,7 @@ public sealed class AppServices
         Updates = new UpdateService(new HttpUpdateClient(AppInfo.Version), Log, Paths.UpdatesDir, AppInfo.Version);
         UpdateInstaller = new UpdateInstaller(Log);
         SystemInfo = new SystemInfoService(new WmiHardwareInfoApi(), Registry, Power, Startup);
-        Diagnostics = new WindowsDiagnostics(Registry, Power, Startup, Commands, Log, Network);
+        Diagnostics = new WindowsDiagnostics(Registry, Power, Startup, Commands, Log, Network, SearchIndex);
         _hags = new Lazy<Task<HagsAdvice>>(() => Task.Run(() =>
         {
             try { return HagsAdvice.For(new WmiHardwareInfoApi().Gpus().Select(g => g.Name)); }
@@ -95,6 +98,7 @@ public sealed class AppServices
     public CoolModeSetting CoolMode { get; }
     public IReadOnlyList<ISetting> Gaming { get; }
     public INetworkApi Network { get; }
+    public ISearchIndexApi SearchIndex { get; }
     public StartupService Startup { get; }
     public CleanupService Cleanup { get; }
     public DiskOptimizer Disks { get; }

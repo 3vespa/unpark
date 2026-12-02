@@ -19,6 +19,7 @@ public sealed partial class GamingViewModel : PageViewModel
                 GamingSettings.MemoryIntegrityId => "Optionnel : compromis entre sécurité et FPS. Un avertissement s'affiche avant.",
                 Unpark.Core.Network.NetworkSettings.WifiRoamingId => "Optionnel : seulement si ton PC reste au même endroit et capte bien le 5 GHz.",
                 Unpark.Core.Network.NetworkSettings.DeliveryOptimizationId => Unpark.Core.Network.DeliveryOptimizationSetting.ManagedNote,
+                GameFoldersIndexingSetting.SettingId => "Optionnel : effet faible, utile surtout si la Recherche Windows indexe tout le PC.",
                 _ => null,
             }));
         S.StateChanged += () => { foreach (var item in Items) item.Refresh(); };

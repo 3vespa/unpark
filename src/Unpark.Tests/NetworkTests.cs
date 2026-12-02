@@ -367,7 +367,7 @@ public class NetworkTests : IDisposable
     public void Envoi_P2P_decoche_dans_le_1_clic_avec_l_explication()
     {
         var oneClick = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "OneClickViewModel.cs"));
-        Assert.Matches(@"s\.Id is not \([^)]*NetworkSettings\.DeliveryOptimizationId\)", oneClick);
+        Assert.Matches(@"s\.Id is not \([^)]*NetworkSettings\.DeliveryOptimizationId[^)]*\)", oneClick);
         Assert.Contains("NetworkSettings.DeliveryOptimizationId => DeliveryOptimizationSetting.ManagedNote", oneClick);
         Assert.Contains("gérés par votre organisation", DeliveryOptimizationSetting.ManagedNote);
         var gaming = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "GamingViewModel.cs"));

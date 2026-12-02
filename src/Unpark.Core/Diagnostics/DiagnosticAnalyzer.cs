@@ -18,11 +18,11 @@ public static class DiagnosticAnalyzer
         var sections = new List<DiagSection>
         {
             new("Mémoire (RAM)", Ram(d.Ram, d.Board, d.Windows?.IsLaptop == true)),
-            new("Écran", Displays(d.Displays)),
-            new("Carte graphique", Gpus(d.Gpus, d.Windows, d.Now)),
+            new("Écran", [.. Displays(d.Displays), .. DisplayGaming(d.Displays, d.Windows)]),
+            new("Carte graphique", [.. Gpus(d.Gpus, d.Windows, d.Now), .. ShaderCache(d.ShaderCache)]),
             new("Stabilité (30 derniers jours)", Stability(d.Stability)),
             new("Stockage", Storage(d.Disks, d.Volumes, d.GameFolders)),
-            new("Windows", Windows(d.Windows, d.Gpus)),
+            new("Windows", [.. Windows(d.Windows, d.Gpus), .. GamingWindows(d.Windows)]),
             new("Réseau", Network(d.Network, d.Now)),
             new("Processeur", [new DiagCheck("Température du processeur", DiagStatus.Info, "Non disponible", CpuTemperatureText)]),
         };
@@ -178,7 +178,19 @@ public static class DiagnosticAnalyzer
         }
 
         var hybrid = gpus.Any(g => DiagnosticParsers.IsIntegratedGpu(g.Name)) && gpus.Any(g => !DiagnosticParsers.IsIntegratedGpu(g.Name) && !g.Name.Contains("Microsoft Basic", StringComparison.OrdinalIgnoreCase));
-        if (windows?.IsLaptop == true && hybrid)
+        if (windows?.IsLaptop == true && hybrid && windows.GameGpuPreferences is { Count: > 0 } prefs)
+        {
+            var saving = prefs.Where(p => p.Preference == 1).Select(p => p.Exe).Distinct().ToList();
+            var high = prefs.Count(p => p.Preference == 2);
+            checks.Add(saving.Count > 0
+                ? new("Carte utilisée par les jeux (portable)", DiagStatus.Orange, $"{saving.Count} jeu(x) sur « Économie d'énergie » : {string.Join(", ", saving.Take(5))}",
+                    "Ces jeux sont forcés sur la puce graphique intégrée, beaucoup moins puissante : Paramètres → Affichage → Graphiques → choisis le jeu → " +
+                    "« Hautes performances ».", DiagFix.GraphicsSettings)
+                : new("Carte utilisée par les jeux (portable)", DiagStatus.Green, $"{high} jeu(x) sur « Hautes performances »",
+                    "Ces jeux utilisent la carte dédiée. Les autres suivent le choix de Windows, qui prend en général la carte dédiée pour un jeu ; " +
+                    "si l'un d'eux semble lent, vérifie-le dans Paramètres → Affichage → Graphiques.", DiagFix.GraphicsSettings));
+        }
+        else if (windows?.IsLaptop == true && hybrid)
         {
             checks.Add(new("Carte utilisée par les jeux (portable)", DiagStatus.Orange,
                 windows.AppsOnHighPerformanceGpu > 0 ? $"{windows.AppsOnHighPerformanceGpu} appli(s) réglée(s) sur « Hautes performances »" : "Aucune appli réglée",
@@ -402,6 +414,105 @@ public static class DiagnosticAnalyzer
                     ? new("Processeur au repos", DiagStatus.Orange, value, "Un peu d'activité en fond : regarde les programmes listés.")
                     : new("Processeur au repos", DiagStatus.Green, value, "Le processeur est calme au repos."));
         }
+        return checks;
+    }
+
+    // ---------- Fluidité en jeu (écran, cache de shaders, Windows) ----------
+
+    /// <summary>Fréquence d'actualisation variable de Windows et conseil sur le limiteur de FPS, selon la fréquence de l'écran.</summary>
+    public static IReadOnlyList<DiagCheck> DisplayGaming(IReadOnlyList<DisplayData> displays, WindowsData? w)
+    {
+        var checks = new List<DiagCheck>();
+        if (w?.VariableRefreshRate is { } vrr)
+            checks.Add(vrr
+                ? new("Fréquence d'actualisation variable (Windows)", DiagStatus.Green, "Activée",
+                    "Les jeux DirectX 11 en plein écran qui ne la gèrent pas eux-mêmes profitent aussi de G-Sync / FreeSync.")
+                : new("Fréquence d'actualisation variable (Windows)", DiagStatus.Info, "Désactivée (ou écran non compatible)",
+                    "Si ton écran est compatible G-Sync ou FreeSync, active « Fréquence d'actualisation variable » dans Paramètres → Affichage → Graphiques " +
+                    "(le réglage n'apparaît qu'avec un écran compatible). Vérifie aussi que G-Sync / FreeSync est activé dans le pilote et dans le menu de l'écran.",
+                    DiagFix.GraphicsSettings));
+        var hz = displays.Count > 0 ? displays.Max(d => Math.Max(d.MaxHz, d.CurrentHz)) : 0;
+        if (hz >= 60)
+            checks.Add(new("Limiteur de FPS (conseil)", DiagStatus.Info, $"{hz - 3} FPS avec G-Sync / FreeSync",
+                $"Avec G-Sync ou FreeSync : limite à {hz - 3} FPS, juste sous les {hz} Hz de l'écran, pour rester dans sa plage (ni déchirure, ni latence de la " +
+                "synchronisation verticale). Prends le limiteur du jeu en priorité, le plus réactif ; sinon « Nombre max d'images » du pilote NVIDIA ou RivaTuner " +
+                "(environ une image de délai). Active NVIDIA Reflex s'il est proposé. Sans G-Sync / FreeSync : un plafond que ton PC tient presque tout le temps " +
+                "rend les images plus régulières, au prix d'un peu de latence ; dans un jeu compétitif qui dépasse largement la fréquence de l'écran, tu peux aussi laisser sans limite."));
+        return checks;
+    }
+
+    /// <summary>Cache de shaders du pilote : place occupée et conseil (le réglage de taille, lui, n'est pas lu).</summary>
+    public static IReadOnlyList<DiagCheck> ShaderCache(ShaderCacheData? c)
+    {
+        if (c is null) return [];
+        var free = c.FreeBytes is { } f ? $" ({Format.Bytes(f)} libres)" : "";
+        var value = $"{Format.Bytes(c.Bytes)} utilisés sur {c.Drive}{free}";
+        const string reset = " Le pilote vide ce cache à chaque mise à jour : la première partie qui suit peut saccader le temps de le reconstruire, c'est normal.";
+        if (c.Vendor == "NVIDIA")
+        {
+            var room = c.FreeBytes is < 15L * 1024 * 1024 * 1024
+                ? $" Le disque {c.Drive} a peu de place : garde plutôt la taille par défaut."
+                : " Si tu as de la place, règle « Taille du cache du shader » sur 10 Go (Panneau de configuration NVIDIA → Gérer les paramètres 3D) : " +
+                  "moins de shaders recompilés, donc moins de saccades au début des parties dans les jeux concernés.";
+            return [new("Cache de shaders NVIDIA", DiagStatus.Info, value,
+                "Le pilote garde les shaders déjà compilés pour ne pas les recompiler à chaque partie." + room + reset +
+                " Unpark ne lit pas ce réglage, il donne seulement la place occupée.")];
+        }
+        return [new("Cache de shaders AMD", DiagStatus.Info, value,
+            "Le pilote garde les shaders déjà compilés pour ne pas les recompiler à chaque partie. Vérifie que « Cache de shader » est activé dans " +
+            "AMD Software → Jeux → Graphiques (« Optimisé AMD » ou « Activé »)." + reset)];
+    }
+
+    /// <summary>Réglages de Windows utiles en jeu : jeux en fenêtré, Game Bar, souris, Ne pas déranger, overlays, indexation.</summary>
+    public static IReadOnlyList<DiagCheck> GamingWindows(WindowsData? w)
+    {
+        if (w is null) return [];
+        var checks = new List<DiagCheck>();
+        if (w.WindowedOptimizations is { } windowed)
+            checks.Add(windowed
+                ? new("Optimisations pour les jeux en fenêtré", DiagStatus.Green, "Activées",
+                    "Jeux DirectX 10/11 en fenêtré sans bordure : présentation moderne (« flip »), latence plus basse, Auto HDR et VRR en fenêtré.")
+                : new("Optimisations pour les jeux en fenêtré", DiagStatus.Orange, "Désactivées",
+                    "Les jeux DirectX 10/11 en fenêtré sans bordure gardent l'ancienne présentation : latence plus haute. Réglage officiel de Windows 11, annulable.",
+                    DiagFix.Gaming));
+
+        if (w.GameBarCaptures is { } captures)
+            checks.Add(w.GameBarBackgroundRecording == true
+                ? new("Captures de la Xbox Game Bar", DiagStatus.Orange, "Enregistrement en arrière-plan actif",
+                    "La Game Bar enregistre en continu les dernières minutes de jeu : quelques % de FPS et des écritures sur le disque en plus. " +
+                    "Désactive-le si tu ne t'en sers pas.", DiagFix.Gaming)
+                : captures
+                    ? new("Captures de la Xbox Game Bar", DiagStatus.Info, "À la demande seulement",
+                        "Pas d'enregistrement en arrière-plan : les captures ne se font que quand tu les demandes (Win+Alt+R). Tu peux aussi les couper complètement.",
+                        DiagFix.Gaming)
+                    : new("Captures de la Xbox Game Bar", DiagStatus.Green, "Désactivées", "La Game Bar n'enregistre rien."));
+
+        if (w.MouseAcceleration is { } accel)
+            checks.Add(accel
+                ? new("Accélération de la souris", DiagStatus.Info, "Activée",
+                    "« Améliorer la précision du pointeur » fait varier la distance parcourue selon la vitesse du geste : visée moins régulière. " +
+                    "Optionnel, aucun effet sur les FPS.", DiagFix.Gaming)
+                : new("Accélération de la souris", DiagStatus.Green, "Désactivée", "Le curseur parcourt toujours la même distance pour le même geste."));
+
+        if (w.WindowsBuild >= 22000)
+            checks.Add(new("Ne pas déranger pendant les jeux", DiagStatus.Info, "À vérifier dans Paramètres",
+                "Windows 11 peut activer « Ne pas déranger » tout seul pendant les jeux : Paramètres → Système → Notifications → Activer automatiquement " +
+                "Ne pas déranger → « Lors de l'exécution d'un jeu ». Windows ne documente pas ce choix : Unpark ne peut ni le lire ni le changer de façon sûre. " +
+                "Le Mode Jeu bloque aussi les notifications pendant la partie.", DiagFix.NotificationSettings));
+
+        if (w.BackgroundApps is { } apps)
+            checks.Add(apps.Count > 0
+                ? new("Overlays et programmes en fond", DiagStatus.Info, string.Join(", ", apps.Select(a => a.Label)),
+                    "Leur effet dépend du jeu : souvent nul, parfois des saccades. Si tu en constates : " +
+                    string.Join(" ; ", apps.Select(a => $"{a.Label} : {a.Advice}")) + ". Unpark ne modifie pas leurs réglages.")
+                : new("Overlays et programmes en fond", DiagStatus.Green, "Aucun connu en cours", "Aucun overlay ni logiciel lourd connu ne tourne en ce moment."));
+
+        if (w.IndexedGameFolders is { } indexed)
+            checks.Add(indexed.Count > 0
+                ? new("Indexation des dossiers de jeux", DiagStatus.Info, string.Join(", ", indexed),
+                    "La Recherche Windows analyse ces dossiers de jeux (des dizaines de milliers de fichiers). Effet faible, car elle se met en retrait quand " +
+                    "le PC est utilisé ; tu peux les exclure (réglage annulable).", DiagFix.Gaming)
+                : new("Indexation des dossiers de jeux", DiagStatus.Green, "Non indexés", "La Recherche Windows n'analyse pas les dossiers de jeux."));
         return checks;
     }
 

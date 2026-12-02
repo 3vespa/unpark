@@ -41,7 +41,22 @@ public sealed record WindowsData(
     bool IsLaptop,
     int AppsOnHighPerformanceGpu,
     bool RiotVanguard = false,
-    bool? ModernStandby = null);
+    bool? ModernStandby = null,
+    int WindowsBuild = 0,
+    bool? WindowedOptimizations = null,
+    bool? GameBarCaptures = null,
+    bool? GameBarBackgroundRecording = null,
+    bool? MouseAcceleration = null,
+    bool? VariableRefreshRate = null,
+    IReadOnlyList<Unpark.Core.Gaming.BackgroundApp>? BackgroundApps = null,
+    IReadOnlyList<string>? IndexedGameFolders = null,
+    IReadOnlyList<GameGpuPreference>? GameGpuPreferences = null);
+
+/// <summary>Choix « Paramètres → Affichage → Graphiques » pour un exe situé dans un dossier de jeux (1 = économie d'énergie, 2 = hautes performances).</summary>
+public sealed record GameGpuPreference(string Exe, int Preference);
+
+/// <summary>Cache de shaders du pilote graphique : place occupée, et place libre sur son disque.</summary>
+public sealed record ShaderCacheData(string Vendor, long Bytes, string Drive, long? FreeBytes);
 
 /// <param name="Adapter">Carte qui porte la connexion Internet (la vraie carte, même si un VPN est actif).</param>
 /// <param name="PowerSaving">Économies d'énergie actives sur les cartes connectées (« Ethernet : Energy Efficient Ethernet (Activé) »).</param>
@@ -70,14 +85,15 @@ public sealed record DiagnosticData(
     IReadOnlyList<GameFolder> GameFolders,
     WindowsData? Windows,
     NetworkData? Network,
-    BoardData? Board = null);
+    BoardData? Board = null,
+    ShaderCacheData? ShaderCache = null);
 
 // Résultat de l'analyse.
 
 public enum DiagStatus { Green, Orange, Red, Info }
 
 /// <summary>Page d'Unpark (ou de Windows) qui corrige le problème.</summary>
-public enum DiagFix { None, PowerPlan, Gaming, Startup, Cleanup, DisplaySettings, GraphicsSettings, WindowsUpdate }
+public enum DiagFix { None, PowerPlan, Gaming, Startup, Cleanup, DisplaySettings, GraphicsSettings, WindowsUpdate, NotificationSettings }
 
 public sealed record DiagCheck(string Title, DiagStatus Status, string Value, string Explanation, DiagFix Fix = DiagFix.None)
 {
