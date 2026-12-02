@@ -136,6 +136,14 @@ public sealed partial class DebloatViewModel : PageViewModel
                              "C'est de la vie privée : aucun effet sur les FPS. Tout reste annulable. Continuer ?"))
             return;
         await SafetyFlow.ApplyManyAsync(todo);
+        await RefreshPrivacyNowAsync();
+    }
+
+    /// <summary>Relecture de l'état de chaque ligne juste après une application ou une annulation.</summary>
+    private async Task RefreshPrivacyNowAsync()
+    {
+        await Task.WhenAll(PrivacyItems.Select(i => i.RefreshAsync()));
+        RefreshPrivacy();
     }
 
     /// <summary>Annule seulement les réglages de cette section (« Tout annuler » sur l'Accueil annule tout).</summary>
@@ -152,6 +160,7 @@ public sealed partial class DebloatViewModel : PageViewModel
         if (!Dialogs.Confirm($"Remettre ces {done.Count} réglage(s) de confidentialité comme avant ?")) return;
         var results = await S.RunBusyAsync("Annulation de la confidentialité…", () => done.Select(x => S.Engine.Revert(x)).ToList());
         S.NotifyChanged();
+        await RefreshPrivacyNowAsync();
         var failed = results.Where(r => !r.Success).ToList();
         if (failed.Count == 0) Dialogs.Info($"{results.Count} réglage(s) de confidentialité remis comme avant.");
         else Dialogs.Warn($"{results.Count - failed.Count} réglage(s) remis, {failed.Count} en échec :\n\n{string.Join("\n", failed.Select(f => "• " + f.Message))}");

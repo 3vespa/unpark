@@ -56,5 +56,6 @@ public sealed partial class GamingViewModel : PageViewModel
             .Where(s => !s.IsApplied())
             .ToList());
         await SafetyFlow.ApplyManyAsync(todo);
+        await Task.WhenAll(Items.Select(i => i.RefreshAsync()));
     }
 }

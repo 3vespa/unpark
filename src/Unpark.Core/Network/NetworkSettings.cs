@@ -76,7 +76,10 @@ public abstract class NetAdapterPropertiesSetting(SettingContext ctx, INetworkAp
 
     private IReadOnlyList<NetAdvancedProperty> Relevant()
     {
-        var adapters = Api.Adapters().Where(a => a.Up && a.Physical && Concerns(a)).Select(a => a.Guid).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Cartes connectées, et celles déjà modifiées par Unpark même si elles redémarrent encore (sinon l'état relu juste après serait faux).
+        var saved = Ctx.Backup.Get(Id)?.Originals.Keys.Select(NetworkSettings.ParseBackupKey).Where(k => k is not null).Select(k => k!.Value.Guid)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
+        var adapters = Api.Adapters().Where(a => (a.Up || saved.Contains(a.Guid)) && a.Physical && Concerns(a)).Select(a => a.Guid).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return Api.AdvancedProperties().Where(p => adapters.Contains(p.AdapterGuid)).ToList();
     }
 

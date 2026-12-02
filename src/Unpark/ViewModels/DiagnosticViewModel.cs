@@ -11,7 +11,7 @@ namespace Unpark.ViewModels;
 
 public sealed partial class DiagCheckViewModel : ObservableObject
 {
-    private readonly DiagCheck _check;
+    private DiagCheck _check;
     private readonly Action _changed;
 
     public DiagCheckViewModel(DiagCheck check, Action changed)
@@ -26,6 +26,19 @@ public sealed partial class DiagCheckViewModel : ObservableObject
     }
 
     public string Title => _check.Title;
+
+    /// <summary>Remplace le contenu de la ligne par une version relue (après une application ou une annulation de réglage).</summary>
+    public void Update(DiagCheck fresh)
+    {
+        _check = fresh;
+        Status = fresh.Status;
+        Value = fresh.Value;
+        Explanation = fresh.Explanation;
+        Action = fresh.Action;
+        OnPropertyChanged(nameof(HasFix));
+        OnPropertyChanged(nameof(FixText));
+        OnPropertyChanged(nameof(IsAccentFix));
+    }
     [ObservableProperty] private string _value;
     [ObservableProperty] private string _explanation;
     [ObservableProperty] private DiagStatus _status;
@@ -231,7 +244,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
     }
 }
 
-public sealed record DiagSectionViewModel(string Title, IReadOnlyList<DiagCheckViewModel> Checks);
+public sealed record DiagSectionViewModel(string Title, ObservableCollection<DiagCheckViewModel> Checks);
 
 /// <summary>Page « Diagnostic » : lecture seule, résultat vert / orange / rouge, rapport à copier pour Discord.</summary>
 public sealed partial class DiagnosticViewModel : PageViewModel
@@ -242,6 +255,50 @@ public sealed partial class DiagnosticViewModel : PageViewModel
     public DiagnosticViewModel() : base("Diagnostic", "")
     {
         _ = LoadSavedAsync();
+        S.StateChanged += () => _ = RefreshLiveAsync();
+    }
+
+    private int _liveVersion;
+
+    /// <summary>
+    /// Après une application ou une annulation : relit l'état des réglages (sans refaire les mesures) et met à jour les lignes concernées
+    /// (DiagnosticAnalyzer.LiveTitles), en ajoutant ou retirant celles qui apparaissent ou disparaissent. Les autres lignes ne bougent pas
+    /// (mesures, fréquence changée sur la ligne, ping sous charge déjà testé).
+    /// </summary>
+    private async Task RefreshLiveAsync()
+    {
+        if (_data is not { } current) return;
+        var version = ++_liveVersion;
+        DiagnosticData fresh;
+        IReadOnlyList<DiagSection> sections;
+        try
+        {
+            (fresh, sections) = await Task.Run(() =>
+            {
+                var d = S.Diagnostics.RefreshSettingsState(current);
+                return (d, DiagnosticAnalyzer.Analyze(d));
+            });
+        }
+        catch (Exception e)
+        {
+            S.Log.Warn($"Diagnostic : relecture des réglages impossible ({e.Message})");
+            return;
+        }
+        if (version != _liveVersion || !ReferenceEquals(current, _data)) return; // un diagnostic plus récent a priorité
+        _data = fresh;
+        foreach (var section in sections)
+        {
+            if (Sections.FirstOrDefault(x => x.Title == section.Title) is not { } shown) continue;
+            var live = section.Checks.Where(c => DiagnosticAnalyzer.LiveTitles.Contains(c.Title)).ToList();
+            foreach (var row in shown.Checks.Where(c => DiagnosticAnalyzer.LiveTitles.Contains(c.Title)).ToList())
+            {
+                if (live.FirstOrDefault(c => c.Title == row.Title) is { } update) row.Update(update);
+                else shown.Checks.Remove(row);
+            }
+            foreach (var added in live.Where(c => shown.Checks.All(r => r.Title != c.Title)))
+                shown.Checks.Add(new DiagCheckViewModel(added, Recount));
+        }
+        Recount(); // pas d'enregistrement : la date du résultat reste celle des mesures
     }
 
     /// <summary>« Résultat du … : relance le diagnostic pour l'actualiser. » quand le résultat affiché vient d'un lancement précédent.</summary>
@@ -272,7 +329,7 @@ public sealed partial class DiagnosticViewModel : PageViewModel
         _data = data;
         Sections.Clear();
         foreach (var section in sections)
-            Sections.Add(new DiagSectionViewModel(section.Title, section.Checks.Select(c => new DiagCheckViewModel(c, Recount)).ToList()));
+            Sections.Add(new DiagSectionViewModel(section.Title, new ObservableCollection<DiagCheckViewModel>(section.Checks.Select(c => new DiagCheckViewModel(c, Recount)))));
         Recount();
         HasResult = true;
     }

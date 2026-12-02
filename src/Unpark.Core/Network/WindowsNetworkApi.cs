@@ -85,7 +85,10 @@ public sealed class WindowsNetworkApi(ICommandRunner commands) : INetworkApi
         script.AppendLine("if (-not $a) { [Console]::Error.WriteLine('Carte réseau introuvable.'); exit 3 }");
         foreach (var (k, v) in values)
             script.AppendLine($"Set-NetAdapterAdvancedProperty -Name $a.Name -RegistryKeyword '{k}' -RegistryValue '{v}' -NoRestart");
+        script.AppendLine("$wasUp = $a.Status -eq 'Up'");
         script.AppendLine("Restart-NetAdapter -Name $a.Name -Confirm:$false");
+        // Carte connectée avant : on attend qu'elle le soit de nouveau (20 s au plus), pour que l'état relu juste après soit le bon.
+        script.AppendLine("if ($wasUp) { $end = (Get-Date).AddSeconds(20); while ((Get-NetAdapter -Name $a.Name).Status -ne 'Up' -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 500 } }");
 
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script.ToString()));
         var powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");

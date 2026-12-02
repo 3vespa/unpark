@@ -162,6 +162,7 @@ public sealed partial class OneClickViewModel : PageViewModel
         if (todo.Count > 0)
         {
             var results = await SafetyFlow.ApplyManyAsync(todo.Select(i => i.Setting).ToList());
+            await Task.WhenAll(Items.Select(i => i.RefreshAsync()));
             if (results.Count == 0) return; // abandon au moment du point de restauration
         }
         if (ProposeCleanup) await CleanupAsync();
@@ -188,5 +189,10 @@ public sealed partial class OneClickViewModel : PageViewModel
     }
 
     [RelayCommand]
-    private Task RevertAllAsync() => SafetyFlow.RevertAllAsync();
+    private async Task RevertAllAsync()
+    {
+        await SafetyFlow.RevertAllAsync();
+        await Task.WhenAll(Items.Select(i => i.RefreshAsync()));
+        Refresh();
+    }
 }

@@ -141,7 +141,38 @@ public sealed class AppServices
 
     /// <summary>Prévient les écrans qu'un réglage a changé (bandeau de redémarrage, compteurs…).</summary>
     public event Action? StateChanged;
-    public void NotifyChanged() => StateChanged?.Invoke();
+
+    private int _notifyVersion;
+
+    /// <summary>
+    /// Un réglage vient d'être appliqué ou annulé : chaque page relit son état tout de suite, puis une seconde fois 2 s plus tard
+    /// (Windows peut mettre un instant à refléter certains changements, comme le redémarrage d'une carte réseau).
+    /// Chaque page est prévenue séparément : une erreur dans l'une n'empêche jamais les autres de se mettre à jour.
+    /// </summary>
+    public void NotifyChanged()
+    {
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is not null && !dispatcher.CheckAccess())
+        {
+            dispatcher.InvokeAsync(NotifyChanged); // toujours sur le fil de l'interface
+            return;
+        }
+        RaiseStateChanged();
+        var version = ++_notifyVersion;
+        _ = Task.Delay(TimeSpan.FromSeconds(2)).ContinueWith(_ => dispatcher?.InvokeAsync(() =>
+        {
+            if (version == _notifyVersion) RaiseStateChanged(); // seulement la dernière demande (pas de rafale)
+        }));
+    }
+
+    private void RaiseStateChanged()
+    {
+        foreach (var handler in StateChanged?.GetInvocationList() ?? [])
+        {
+            try { ((Action)handler)(); }
+            catch (Exception e) { Log.Error("Mise à jour de l'affichage impossible", e); }
+        }
+    }
 
     /// <summary>Opération longue en cours (texte affiché par-dessus l'appli), null sinon.</summary>
     public event Action<string?>? BusyChanged;

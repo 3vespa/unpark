@@ -13,6 +13,18 @@ public static class DiagnosticAnalyzer
         "Non disponible : lire la température du processeur demande un pilote noyau (type WinRing0), souvent bloqué par les antivirus. " +
         "Unpark n'en installe aucun. Pour la voir, utilise HWiNFO.";
 
+    /// <summary>
+    /// Lignes qui dépendent de réglages qu'Unpark (ou l'utilisateur) peut changer depuis l'appli : relues et mises à jour juste après chaque
+    /// application ou annulation, sans relancer le Diagnostic. Les autres (mesures, matériel) gardent le résultat du dernier lancement.
+    /// </summary>
+    public static IReadOnlySet<string> LiveTitles { get; } = new HashSet<string>
+    {
+        "Plan d'alimentation", "Mode Jeu", "Planification GPU (HAGS)", "Intégrité de la mémoire", "Programmes au démarrage",
+        "Optimisations pour les jeux en fenêtré", "Captures de la Xbox Game Bar", "Accélération de la souris", "Indexation des dossiers de jeux",
+        "Fréquence d'actualisation variable (Windows)", "Arrêt du PC", "Confidentialité",
+        "Économies d'énergie de la carte réseau", "Réglages Wi-Fi de la carte", "Envoi des mises à jour à d'autres PC",
+    };
+
     public static IReadOnlyList<DiagSection> Analyze(DiagnosticData d)
     {
         var sections = new List<DiagSection>

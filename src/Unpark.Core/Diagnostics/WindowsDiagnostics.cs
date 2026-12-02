@@ -362,6 +362,55 @@ public sealed class WindowsDiagnostics(
         return map;
     }
 
+    // ---------- Relecture rapide après un réglage ----------
+
+    /// <summary>
+    /// Relit seulement l'état des réglages (registre, cartes réseau, indexation), sans refaire les mesures (processeur, ping, disques…),
+    /// pour mettre à jour les lignes du Diagnostic juste après une application ou une annulation. Quelques dixièmes de seconde.
+    /// </summary>
+    public DiagnosticData RefreshSettingsState(DiagnosticData d)
+    {
+        var windows = d.Windows;
+        if (windows is not null)
+        {
+            var indexed = Safe("indexation des jeux", () => d.GameFolders.Where(g => searchIndex.IsIndexed(g.Path) == true).Select(g => g.Path).ToList());
+            windows = Safe("Windows", () => ReadWindows(windows.IdleCpuPercent, windows.TopProcesses, d.GameFolders, indexed)) ?? windows;
+        }
+        var net = d.Network;
+        if (net is not null)
+        {
+            if (Safe("réglages des cartes réseau", ReadAdapterTuning) is { } tuning)
+                net = net with { PowerSaving = tuning.PowerSaving, WifiTuning = tuning.WifiTuning };
+            if (net.DeliveryOptimization is { } dop)
+                net = net with
+                {
+                    DeliveryOptimization = dop with
+                    {
+                        PolicyMode = registry.Get(Unpark.Core.Network.DeliveryOptimizationSetting.PolicyPath) is { Kind: RegKind.DWord } p ? (int)p.Number : null,
+                    },
+                };
+        }
+        return d with { Windows = windows, Network = net };
+    }
+
+    private sealed record AdapterTuning(IReadOnlyList<string> PowerSaving, IReadOnlyList<string> WifiTuning);
+
+    private AdapterTuning ReadAdapterTuning()
+    {
+        var connected = network.Adapters().Where(a => a.Up && a.Physical).ToDictionary(a => a.Guid, StringComparer.OrdinalIgnoreCase);
+        var properties = network.AdvancedProperties().Where(p => connected.ContainsKey(p.AdapterGuid)).ToList();
+        WifiLink? wifi = null;
+        if (connected.Values.Any(a => a.Kind == NetKind.Wifi))
+        {
+            try { wifi = network.Wifi(); } catch { }
+        }
+        var band = wifi?.Band ?? WifiBand.Unknown;
+        return new AdapterTuning(
+            properties.Where(p => NetworkRules.PowerSavingFix(p) is not null).Select(p => $"{p.AdapterName} : {p.DisplayName} ({p.DisplayValue})").ToList(),
+            properties.Where(p => connected[p.AdapterGuid].Kind == NetKind.Wifi && NetworkRules.WifiFix(p, band) is not null)
+                .Select(p => $"{p.DisplayName} : {p.DisplayValue}").ToList());
+    }
+
     // ---------- Réseau ----------
 
     /// <summary>Cartes réseau, Wi-Fi, économies d'énergie, Optimisation de la distribution, VPN et ping des serveurs de jeu.</summary>

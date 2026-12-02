@@ -73,9 +73,18 @@ public sealed partial class SettingItemViewModel : ObservableObject
         }
     }
 
+    // Après chaque opération, la carte relit son état elle-même (en plus de la notification commune à toutes les pages).
     [RelayCommand]
-    private Task ApplyAsync() => SafetyFlow.ApplyAsync(Setting);
+    private async Task ApplyAsync()
+    {
+        await SafetyFlow.ApplyAsync(Setting);
+        await RefreshAsync();
+    }
 
     [RelayCommand]
-    private Task RevertAsync() => SafetyFlow.RevertAsync(Setting);
+    private async Task RevertAsync()
+    {
+        await SafetyFlow.RevertAsync(Setting);
+        await RefreshAsync();
+    }
 }
