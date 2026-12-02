@@ -297,6 +297,14 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 Résultats : tableau à l'écran et fichier CSV sur le Bureau. Un exe qui plante est noté en erreur sans arrêter les autres.
 
+### Comparer des variantes du plan d'alimentation (sur le PC Windows)
+
+`scripts/power-variants.ps1` crée des plans de test sans passer par l'appli, pour les comparer en jeu avec le même protocole. PowerShell en administrateur : `-Installer`, puis `-Utiliser Equilibre|Unpark|V1|V2|V3` avant chaque série, `-Exporter` (valeurs réelles de chaque plan, fichier sur le Bureau), et `-Retirer` à la fin (plan et mode d'origine remis, plans de test supprimés).
+
+- **Equilibre** : plan Équilibré de Windows, mode par défaut. **Unpark** : Unpark Performance actuel.
+- **V1** : Équilibré + mode « Meilleures performances ». **V2** : copie d'Équilibré avec les cœurs jamais stationnés + « Meilleures performances ». **V3** : V2 + préférence performances/énergie à 10 et boost « Agressif ».
+- Protocole : même jeu, même scène, mêmes réglages graphiques ; 1 minute d'attente après chaque changement de plan ; au moins 5 passages par variante, en alternant l'ordre (A B C D E, puis E D C B A) pour ne pas avantager une variante par la chaleur ; noter FPS moyen et 1 % low de chaque passage, plus la température et la fréquence du processeur (HWiNFO).
+
 ### Logo, site et publication
 
 ```bash
