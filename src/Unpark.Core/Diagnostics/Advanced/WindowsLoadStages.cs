@@ -57,7 +57,11 @@ public static class WindowsLoadStages
             StandardOutputEncoding = System.Text.Encoding.UTF8,
         };
         using var child = System.Diagnostics.Process.Start(info) ?? throw new InvalidOperationException("processus de charge non lancé");
-        child.OutputDataReceived += (_, e) => { lock (gate) state = GpuLoadProtocol.Apply(state, e.Data); };
+        child.OutputDataReceived += (_, e) =>
+        {
+            if (e.Data?.StartsWith("info ", StringComparison.Ordinal) == true) log.Info($"Diagnostic avancé : charge graphique, {e.Data[5..]}");
+            lock (gate) state = GpuLoadProtocol.Apply(state, e.Data);
+        };
         child.BeginOutputReadLine();
         progress.Report($"carte graphique ({GraphicsLoad.TotalSeconds:0} s)…");
         var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -99,7 +103,9 @@ public static class WindowsLoadStages
         var m = new GpuMeasures(name, final.Dispatches, final.Errors, final.Elapsed, sensors,
             Average(samples.Select(x => (double?)x.ClockMhz)), nvml?.MaxClockMhz, GpuReference.BoostMhz(name),
             Average(samples.Select(x => (double?)x.UtilizationPercent)), samples.Max(x => x.TemperatureC), sensors ? reasons & ~NvmlGpuBits.GpuIdle : 0);
+        // « file vide » : fois où la carte a pu rester un instant sans calcul ; proche de 0 = la charge est restée continue (score comparable).
         log.Info($"Diagnostic avancé : carte graphique « {name} » {final.Dispatches} lancements, {final.Errors} erreurs, {m.Score:0} pts, " +
+                 $"file vide {final.Starved} fois, dernier lot {final.Batch} lancements, " +
                  $"{m.ClockMhz:0} MHz (prévu {m.RatedBoostMhz}), utilisation {m.UtilizationPercent:0} %, max {m.MaxTemperatureC} °C, bridage 0x{m.ThrottleReasons:X}");
         return AdvancedRules.Graphics(m);
     }

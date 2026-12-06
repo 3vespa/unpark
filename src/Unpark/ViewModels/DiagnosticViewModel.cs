@@ -443,7 +443,8 @@ public sealed partial class DiagnosticViewModel : PageViewModel
                 catch { return ""; }
             });
             var runner = new AdvancedDiagnosticRunner((p, stop) => S.Diagnostics.RunAsync(p, stop), since => WindowsDiagnostics.WheaSince(since), checks, S.Log,
-                stages: WindowsLoadStages.Create(S.Log, Environment.ProcessPath));
+                stages: WindowsLoadStages.Create(S.Log, Environment.ProcessPath),
+                stageChanged: c => SoftwareRendering(c == AdvancedComponent.Graphics));
             var outcome = await S.RunStoppableAsync("Diagnostic avancé…", (p, stop) => runner.RunAsync(cpu, p, stop));
 
             if (outcome.Quick is { } data)
@@ -462,6 +463,23 @@ public sealed partial class DiagnosticViewModel : PageViewModel
             S.Log.Error("Diagnostic avancé impossible", e);
             Dialogs.Error($"Le diagnostic avancé n'a pas pu se terminer : {e.Message}");
         }
+    }
+
+    /// <summary>
+    /// Pendant la charge graphique seulement : la fenêtre d'Unpark est dessinée par le processeur (alors libre) au lieu de la carte graphique,
+    /// pour que la barre de progression reste fluide malgré la charge. Remis comme avant à la fin de l'étape, même arrêtée ou en échec.
+    /// </summary>
+    private static void SoftwareRendering(bool on)
+    {
+        System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+        {
+            if (System.Windows.Application.Current.MainWindow is not { } window) return;
+            if (System.Windows.PresentationSource.FromVisual(window) is System.Windows.Interop.HwndSource { CompositionTarget: { } target })
+            {
+                target.RenderMode = on ? System.Windows.Interop.RenderMode.SoftwareOnly : System.Windows.Interop.RenderMode.Default;
+                S.Log.Info($"Diagnostic avancé : rendu {(on ? "logiciel (charge graphique)" : "normal")} pour la fenêtre d'Unpark");
+            }
+        });
     }
 
     [RelayCommand]

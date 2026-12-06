@@ -49,6 +49,52 @@ public class AdvancedGraphicsTests
     }
 
     [Fact]
+    public void Protocole_champs_facultatifs_file_vide_et_taille_des_lots()
+    {
+        var s = new GpuLoadState(null, 0, 0, TimeSpan.Zero, false, null);
+        s = GpuLoadProtocol.Apply(s, GpuLoadProtocol.Progress(500, 0, TimeSpan.FromSeconds(10), starved: 2, batch: 4));
+        Assert.Equal((2L, 4), (s.Starved, s.Batch));
+        s = GpuLoadProtocol.Apply(s, "progress 600 0 11000");                 // ancien format : valeurs gardées
+        Assert.Equal((600L, 2L, 4), (s.Dispatches, s.Starved, s.Batch));
+        Assert.Equal(s, GpuLoadProtocol.Apply(s, GpuLoadProtocol.Info("priorité GPU : -7"))); // ligne de journal : rien ne change
+    }
+
+    [Fact]
+    public void Travail_par_lancement_inchange_les_scores_restent_comparables()
+    {
+        // Le score compte des lancements par seconde : la quantité de calcul par lancement ne doit pas changer d'une version à l'autre.
+        var src = File.ReadAllText(Path.Combine(Src(), "Unpark.Core", "Diagnostics", "Advanced", "GpuLoad.cs"));
+        Assert.Contains("private const int Groups = 1024;", src);
+        Assert.Contains("#define ITER 128", src);
+        Assert.Contains("for (uint k = 0; k < 32; k++) a = mad(a, b, c);", src);
+        Assert.Contains("if ((i & 3) == 0)", src);
+        Assert.Contains("private const int DataElements = 32 * 1024 * 1024;", src);
+        // PC utilisable pendant la charge : lots courts, petite file, priorité GPU la plus basse.
+        Assert.Contains("TimeSpan.FromMilliseconds(6)", src);
+        Assert.Contains("private const int Depth = 4;", src);
+        Assert.Contains("(dxgi, -7)", src);
+    }
+
+    [Fact]
+    public async Task Rendu_logiciel_seulement_pendant_l_etape_graphique_et_remis_meme_si_arretee()
+    {
+        var events = new List<AdvancedComponent?>();
+        using var stop = new CancellationTokenSource();
+        var runner = new AdvancedDiagnosticRunner(
+            (_, _) => Task.FromResult(new DiagnosticData(DateTime.Now, "", null, [], [], null, [], [], [], null, null, null, null)),
+            _ => 0, [], new MemoryLog(), checkInterval: TimeSpan.FromMilliseconds(10),
+            stages:
+            [
+                new(AdvancedComponent.Processor, "processeur", (_, _, _) => new(AdvancedComponent.Processor, DiagStatus.Green, "ok", "")),
+                new(AdvancedComponent.Graphics, "carte graphique", (_, _, ct) => { stop.Cancel(); ct.WaitHandle.WaitOne(); ct.ThrowIfCancellationRequested(); return null!; }),
+            ],
+            stageChanged: c => { lock (events) events.Add(c); });
+        var outcome = await runner.RunAsync("", new Progress<string>(), stop.Token).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(outcome.Run.Completed);
+        Assert.Equal([AdvancedComponent.Processor, null, AdvancedComponent.Graphics, null], events);
+    }
+
+    [Fact]
     public void Argument_du_processus_de_charge_borne()
     {
         Assert.Equal(TimeSpan.FromSeconds(60), GpuLoadProtocol.ParseArg(["--charge-gpu=60"]));
@@ -177,6 +223,7 @@ public class AdvancedGraphicsTests
     public void Message_avant_lancement_annonce_la_carte_graphique_et_l_arret_si_trop_chaude()
     {
         Assert.Contains("carte graphique (environ 1 minute)", AdvancedRules.BeforeStartText);
+        Assert.Contains("Pendant le test de la carte graphique, ton écran peut ralentir, c'est normal.", AdvancedRules.BeforeStartText);
         Assert.Contains("trop chaude", AdvancedRules.BeforeStartText);
     }
 

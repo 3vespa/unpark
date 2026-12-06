@@ -7,19 +7,22 @@ using System.Text;
 namespace Unpark.Core.Diagnostics.Advanced;
 
 /// <summary>État de la charge graphique, tel que l'envoie le processus de charge (une ligne de texte par étape).</summary>
-public sealed record GpuLoadState(string? Adapter, long Dispatches, long Errors, TimeSpan Elapsed, bool Done, string? Error);
+/// <param name="Starved">Fois où la file de la carte s'est vidée avant qu'on la remplisse (carte un instant au repos) : doit rester proche de 0.</param>
+/// <param name="Batch">Taille du dernier lot (lancements), pour le journal.</param>
+public sealed record GpuLoadState(string? Adapter, long Dispatches, long Errors, TimeSpan Elapsed, bool Done, string? Error, long Starved = 0, int Batch = 0);
 
 /// <summary>
 /// Lignes échangées entre Unpark et son processus de charge graphique (« Unpark.exe --charge-gpu=60 ») :
-/// « adapter NOM », « progress LOTS ERREURS MS », « done LOTS ERREURS MS », « error MESSAGE ». Testé sous Linux.
+/// « adapter NOM », « progress LANCEMENTS ERREURS MS [AU_REPOS LOT] », « done … », « info TEXTE » (journal), « error MESSAGE ». Testé sous Linux.
 /// </summary>
 public static class GpuLoadProtocol
 {
     public const string Arg = "--charge-gpu";
 
     public static string Adapter(string name) => "adapter " + name.Replace('\n', ' ').Replace('\r', ' ');
-    public static string Progress(long dispatches, long errors, TimeSpan elapsed, bool done = false) =>
-        string.Create(CultureInfo.InvariantCulture, $"{(done ? "done" : "progress")} {dispatches} {errors} {(long)elapsed.TotalMilliseconds}");
+    public static string Progress(long dispatches, long errors, TimeSpan elapsed, bool done = false, long starved = 0, int batch = 0) =>
+        string.Create(CultureInfo.InvariantCulture, $"{(done ? "done" : "progress")} {dispatches} {errors} {(long)elapsed.TotalMilliseconds} {starved} {batch}");
+    public static string Info(string message) => "info " + message.Replace('\n', ' ').Replace('\r', ' ');
     public static string Error(string message) => "error " + message.Replace('\n', ' ').Replace('\r', ' ');
 
     /// <summary>État après une ligne reçue (les lignes inconnues sont ignorées).</summary>
@@ -35,9 +38,14 @@ public static class GpuLoadProtocol
             case "error": return state with { Error = rest };
             case "progress" or "done":
                 var p = rest.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                if (p.Length == 3 && long.TryParse(p[0], CultureInfo.InvariantCulture, out var d) && long.TryParse(p[1], CultureInfo.InvariantCulture, out var e)
+                if (p.Length >= 3 && long.TryParse(p[0], CultureInfo.InvariantCulture, out var d) && long.TryParse(p[1], CultureInfo.InvariantCulture, out var e)
                     && long.TryParse(p[2], CultureInfo.InvariantCulture, out var ms))
-                    return state with { Dispatches = d, Errors = e, Elapsed = TimeSpan.FromMilliseconds(ms), Done = verb == "done" };
+                    return state with
+                    {
+                        Dispatches = d, Errors = e, Elapsed = TimeSpan.FromMilliseconds(ms), Done = verb == "done",
+                        Starved = p.Length >= 4 && long.TryParse(p[3], CultureInfo.InvariantCulture, out var st) ? st : state.Starved,
+                        Batch = p.Length >= 5 && int.TryParse(p[4], CultureInfo.InvariantCulture, out var b) ? b : state.Batch,
+                    };
                 return state;
             default: return state;
         }
@@ -57,7 +65,8 @@ public static class GpuLoadProtocol
 /// multiplications-additions et lectures aléatoires dans 128 Mo de mémoire vidéo ; chaque fil écrit une empreinte de son calcul.
 /// L'empreinte est connue au départ (calculée deux fois, carte froide) puis vérifiée chaque seconde : une différence = erreur de calcul
 /// (carte instable : overclock, mémoire vidéo, chauffe, alimentation). Chaque lancement dure quelques millisecondes (loin des 2 s
-/// après lesquelles Windows réinitialiserait le pilote). Aucun pilote, aucune bibliothèque : DirectX et son compilateur sont fournis par Windows.
+/// après lesquelles Windows réinitialiserait le pilote). Pour que le PC reste utilisable : lots courts (~6 ms), petite file d'attente
+/// (4 lots), priorité GPU la plus basse. Le travail par lancement ne change pas : les scores restent comparables d'une version à l'autre. Aucun pilote, aucune bibliothèque : DirectX et son compilateur sont fournis par Windows.
 /// La carte choisie est celle qui a le plus de mémoire vidéo dédiée (la carte de jeu sur un portable à deux cartes).
 /// </summary>
 [SupportedOSPlatform("windows")]
@@ -69,6 +78,13 @@ public static unsafe class GpuLoad
     private const int Groups = 1024;
     private const int Threads = GroupSize * Groups;
     private const int DataElements = 32 * 1024 * 1024; // 128 Mo de mémoire vidéo lue au hasard
+    /// <summary>
+    /// Lots en file d'attente sur la carte graphique : 4 × ~6 ms ≈ 24 ms, plus que les 15,6 ms d'une attente normale de Windows
+    /// (Unpark ne change jamais la résolution du minuteur) : la file ne se vide pas pendant qu'on attend.
+    /// </summary>
+    private const int Depth = 4;
+    /// <summary>Durée de calcul visée pour un lot : courte, pour que Windows affiche entre deux lots.</summary>
+    private static readonly TimeSpan TargetBatch = TimeSpan.FromMilliseconds(6);
     private const string Shader = """
         #define ITER 128
         StructuredBuffer<uint> Data : register(t0);
@@ -106,6 +122,10 @@ public static unsafe class GpuLoad
         {
             var (device, context, adapterName) = CreateDevice(cleanup);
             Say(GpuLoadProtocol.Adapter(adapterName));
+            // Priorité GPU la plus basse : le bureau, Unpark et les autres programmes passent avant la charge. Quand le PC ne fait rien d'autre
+            // (c'est ce qu'on demande pendant le test), la carte reste occupée à 100 % : score et fréquence ne changent pas.
+            Say(LowerGpuPriority(device) is { } priority ? GpuLoadProtocol.Info(priority) : GpuLoadProtocol.Info("priorité GPU : non modifiée"));
+
 
             var shader = CreateShader(device, cleanup);
             var data = CreateDataBuffer(device, cleanup);
@@ -118,8 +138,8 @@ public static unsafe class GpuLoad
             var uavDesc = new UavDesc { Format = 0, ViewDimension = 1, FirstElement = 0, NumElements = Threads };
             Check(((delegate* unmanaged<IntPtr, IntPtr, UavDesc*, IntPtr*, int>)Vt(device, 8))(device, result, &uavDesc, &uav), "vue du résultat");
             cleanup.Add(uav);
-            var queries = new IntPtr[2];
-            for (var i = 0; i < 2; i++)
+            var queries = new IntPtr[Depth];
+            for (var i = 0; i < Depth; i++)
             {
                 var q = new QueryDesc { Query = 0, MiscFlags = 0 }; // D3D11_QUERY_EVENT
                 IntPtr query;
@@ -136,39 +156,55 @@ public static unsafe class GpuLoad
             var reference = DispatchAndRead(context, queries[0], result, staging);
             long errors = Compare(reference, DispatchAndRead(context, queries[0], result, staging));
 
-            long dispatches = 2;
-            var batch = 2;
-            var inFlight = new int[2]; // lancements de chaque lot en cours (la taille des lots change en route)
+            long dispatches = 2, starved = 0;
+            var batch = 1;
+            // Petite file d'attente : au plus Depth lots d'environ TargetBatch chacun. Windows peut glisser l'affichage du bureau entre deux lots ;
+            // la carte n'est jamais au repos (quand un lot finit, d'autres attendent déjà).
+            var inFlight = new int[Depth];
             void Go(int q) { Submit(context, queries[q], batch); inFlight[q] = batch; }
             void Finish(int q) { Wait(context, queries[q]); dispatches += inFlight[q]; inFlight[q] = 0; }
 
             var watch = Stopwatch.StartNew();
             var lastCheck = TimeSpan.Zero;
-            var current = 0;
-            Go(current);
+            for (var q = 0; q < Depth; q++) Go(q);
+            var head = 0;                                   // lot le plus ancien
+            var windowStart = watch.Elapsed;
+            var windowDispatches = 0L;
             while (watch.Elapsed < duration)
             {
-                // Un lot d'avance : pendant qu'on attend le lot précédent, la carte travaille déjà sur le suivant (jamais au repos).
-                var next = 1 - current;
-                var batchWatch = Stopwatch.StartNew();
-                Go(next);
-                Finish(current);
-                current = next;
-                // Lots d'au moins ~50 ms, pour que l'attente coûte peu même sur une carte très rapide.
-                if (batchWatch.Elapsed < TimeSpan.FromMilliseconds(50) && batch < 512) batch *= 2;
+                // File vide avant même qu'on attende : la carte a pu être au repos un instant (compté pour vérifier que le test reste comparable).
+                if (IsDone(context, queries[(head + Depth - 1) % Depth])) starved++;
+                var before = dispatches;
+                Finish(head);
+                windowDispatches += dispatches - before;
+                Go(head);
+                head = (head + 1) % Depth;
 
-                if (watch.Elapsed - lastCheck >= TimeSpan.FromSeconds(1))
+                // Taille des lots d'après le débit mesuré sur ~250 ms (insensible à la précision de l'attente) : ~TargetBatch de calcul par lot.
+                var now = watch.Elapsed;
+                if (now - windowStart >= TimeSpan.FromMilliseconds(250) && windowDispatches > 0)
                 {
-                    lastCheck = watch.Elapsed;
-                    Finish(current);
+                    var perDispatch = (now - windowStart) / windowDispatches;
+                    batch = Math.Clamp((int)Math.Round(TargetBatch / perDispatch), 1, 512);
+                    windowStart = now;
+                    windowDispatches = 0;
+                }
+
+                if (now - lastCheck >= TimeSpan.FromSeconds(1))
+                {
+                    // Vérification une fois par seconde : la file se vide un instant (environ 1 ms par seconde, pas compté comme « au repos »).
+                    lastCheck = now;
+                    for (var q = 0; q < Depth; q++) Finish((head + q) % Depth);
                     errors += Compare(reference, Read(context, result, staging));
-                    Say(GpuLoadProtocol.Progress(dispatches, errors, watch.Elapsed));
-                    Go(current);
+                    Say(GpuLoadProtocol.Progress(dispatches, errors, watch.Elapsed, starved: starved, batch: batch));
+                    for (var q = 0; q < Depth; q++) Go((head + q) % Depth);
+                    windowStart = watch.Elapsed;
+                    windowDispatches = 0;
                 }
             }
-            Finish(current);
+            for (var q = 0; q < Depth; q++) Finish((head + q) % Depth);
             errors += Compare(reference, Read(context, result, staging));
-            Say(GpuLoadProtocol.Progress(dispatches, errors, watch.Elapsed, done: true));
+            Say(GpuLoadProtocol.Progress(dispatches, errors, watch.Elapsed, done: true, starved: starved, batch: batch));
             ((delegate* unmanaged<IntPtr, void>)Vt(context, 110))(context); // ClearState
             return 0;
         }
@@ -296,6 +332,35 @@ public static unsafe class GpuLoad
             if (hr == 0) return;                                       // S_OK : fini
             if (hr < 0) throw new InvalidOperationException($"la carte graphique ne répond plus (0x{hr:X8})");
             Thread.Sleep(1);                                           // S_FALSE : pas encore
+        }
+    }
+
+    /// <summary>Lot déjà fini ? (sans forcer l'envoi des commandes : D3D11_ASYNC_GETDATA_DONOTFLUSH)</summary>
+    private static bool IsDone(IntPtr context, IntPtr query)
+    {
+        int done;
+        return ((delegate* unmanaged<IntPtr, IntPtr, void*, uint, uint, int>)Vt(context, 29))(context, query, &done, 4, 1) == 0;
+    }
+
+    /// <summary>
+    /// IDXGIDevice::SetGPUThreadPriority(-7) : priorité GPU la plus basse pour ce processus (de -7 à 7, 0 = normale).
+    /// Renvoie le texte à journaliser, ou null si le pilote refuse (le test continue à priorité normale).
+    /// </summary>
+    private static string? LowerGpuPriority(IntPtr device)
+    {
+        var iid = new Guid("54ec77fa-1377-44e6-8c32-88fd5f44c84c"); // IDXGIDevice
+        IntPtr dxgi;
+        if (((delegate* unmanaged<IntPtr, Guid*, IntPtr*, int>)Vt(device, 0))(device, &iid, &dxgi) < 0) return null; // QueryInterface
+        try
+        {
+            if (((delegate* unmanaged<IntPtr, int, int>)Vt(dxgi, 10))(dxgi, -7) < 0) return null;                     // SetGPUThreadPriority
+            int priority;
+            return ((delegate* unmanaged<IntPtr, int*, int>)Vt(dxgi, 11))(dxgi, &priority) >= 0                       // GetGPUThreadPriority
+                ? $"priorité GPU : {priority}" : "priorité GPU : abaissée";
+        }
+        finally
+        {
+            Release(dxgi);
         }
     }
 

@@ -15,7 +15,9 @@ public static class AdvancedRules
         "N'utilisez pas votre PC pendant le test et fermez vos jeux.\n\n" +
         "Le diagnostic avancé fait tout le diagnostic rapide, puis charge le processeur (environ 1 minute), la RAM (environ 1 minute) " +
         "et la carte graphique (environ 1 minute), avec des calculs vérifiés, et surveille les erreurs matérielles signalées par Windows (WHEA). " +
-        "Ton PC peut ralentir et ses ventilateurs tourner plus fort : c'est normal. Le test s'arrête tout seul si la carte graphique devient trop chaude. " +
+        "Ton PC peut ralentir et ses ventilateurs tourner plus fort : c'est normal. " +
+        "Pendant le test de la carte graphique, ton écran peut ralentir, c'est normal. " +
+        "Le test s'arrête tout seul si la carte graphique devient trop chaude. " +
         "Le test du SSD arrivera dans une prochaine pré-version.\n\n" +
         "Tu peux tout arrêter à tout moment avec le bouton « Arrêter ». Rien n'est modifié sur ton PC et rien n'est envoyé sur Internet.";
 

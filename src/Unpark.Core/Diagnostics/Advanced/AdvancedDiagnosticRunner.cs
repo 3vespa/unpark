@@ -13,6 +13,8 @@ namespace Unpark.Core.Diagnostics.Advanced;
 /// <param name="wheaSince">Nombre d'erreurs WHEA depuis une heure UTC, null si le journal est illisible.</param>
 /// <param name="safetyChecks">Sécurités : chacune renvoie la raison d'arrêter, ou null si tout va bien.</param>
 /// <param name="stages">Tests sous charge, dans l'ordre (processeur, RAM…). Un test qui échoue n'arrête pas les suivants.</param>
+/// <param name="stageChanged">Prévenu au début de chaque test sous charge, puis avec null à la fin (même arrêté) : l'interface s'adapte
+/// (rendu logiciel pendant la charge graphique).</param>
 public sealed class AdvancedDiagnosticRunner(
     Func<IProgress<string>, CancellationToken, Task<DiagnosticData>> quick,
     Func<DateTime, int?> wheaSince,
@@ -20,10 +22,17 @@ public sealed class AdvancedDiagnosticRunner(
     IActionLog log,
     Func<DateTime>? utcNow = null,
     TimeSpan? checkInterval = null,
-    IReadOnlyList<AdvancedStage>? stages = null)
+    IReadOnlyList<AdvancedStage>? stages = null,
+    Action<AdvancedComponent?>? stageChanged = null)
 {
     private readonly Func<DateTime> _utcNow = utcNow ?? (() => DateTime.UtcNow);
     private readonly TimeSpan _interval = checkInterval ?? TimeSpan.FromSeconds(2);
+
+    private void Notify(AdvancedComponent? component)
+    {
+        try { stageChanged?.Invoke(component); }
+        catch (Exception e) { log.Warn($"Diagnostic avancé : interface non adaptée ({e.Message})"); }
+    }
 
     /// <param name="cpu">Modèle du processeur (gardé dans l'historique).</param>
     /// <param name="userStop">Annulé par le bouton « Arrêter ».</param>
@@ -86,6 +95,7 @@ public sealed class AdvancedDiagnosticRunner(
                 var step = new Progress<string>(t => progress.Report($"Diagnostic avancé — {n}/{total} : {t}"));
                 progress.Report($"Diagnostic avancé — {n}/{total} : {stage.Label}…");
                 ComponentResult result;
+                Notify(stage.Component);
                 try
                 {
                     var data = quickData;
@@ -95,6 +105,10 @@ public sealed class AdvancedDiagnosticRunner(
                 {
                     log.Error($"Diagnostic avancé : test « {stage.Label} » impossible", e);
                     result = AdvancedRules.Failed(stage.Component, e.Message);
+                }
+                finally
+                {
+                    Notify(null);
                 }
                 // Une mesure interrompue par « Arrêter » ou une sécurité est incomplète : elle n'est pas gardée.
                 stop.Token.ThrowIfCancellationRequested();
