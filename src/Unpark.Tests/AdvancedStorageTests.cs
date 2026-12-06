@@ -282,6 +282,32 @@ public class AdvancedStorageTests
     [InlineData("")]
     public void Processeurs_portables_ou_inconnus_sans_generation(string name) => Assert.Null(CpuReference.PcieGen(name));
 
+    // ---------- Processeur : méthode mixte ----------
+
+    [Fact]
+    public void Processeur_methode_mixte_marquee_et_jamais_comparee_a_l_ancienne()
+    {
+        var m = new CpuMeasures(new(1000, 0, TimeSpan.FromSeconds(20), 1), new(16000, 0, TimeSpan.FromSeconds(45), 12), 3600, 4200, 4200, 100, 0);
+        var r = AdvancedRules.Processor(m);
+        Assert.Equal(AdvancedRules.CpuMethod, r.Method);
+        Assert.Equal(2, AdvancedRules.CpuMethod);
+        var old = Run(T0, CpuScore(16225));                                     // méthode 1 (pas de méthode enregistrée)
+        var now = Run(T0.AddHours(1), r);
+        Assert.Equal(AdvancedRules.NewMethod, AdvancedRules.Compare([old, now], now, r));
+    }
+
+    [Fact]
+    public void Chaque_unite_melange_calcul_entier_et_a_virgule()
+    {
+        var src = File.ReadAllText(Path.Combine(Src(), "Unpark.Core", "Diagnostics", "Advanced", "CpuStress.cs"));
+        Assert.Contains("MatrixRound(a, b, c);\n            acc = IntegerSlice(", src.Replace("\r\n", "\n"));
+        Assert.DoesNotContain("seed % 2 == 0", src);                            // plus d'unités d'une seule sorte
+        // Déterministe : même graine, même empreinte ; graines différentes, empreintes différentes.
+        var refs = CpuStress.References(out var errors);
+        Assert.Equal(0, errors);
+        Assert.Equal(refs.Length, refs.Distinct().Count());
+    }
+
     // ---------- Marge « pareil » (score multi-cœur ±7 % d'un test à l'autre) ----------
 
     private static ComponentResult CpuScore(double s) => new(AdvancedComponent.Processor, DiagStatus.Green, $"{s:0} pts", "", s);

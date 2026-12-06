@@ -192,7 +192,7 @@ public static class AdvancedRules
         }
 
         return new(AdvancedComponent.Processor, status, $"1 cœur : {Points(m.Single.Score)} pts · tous les cœurs : {Points(m.Multi.Score)} pts",
-            string.Join(" ", parts), m.Multi.Score);
+            string.Join(" ", parts), m.Multi.Score, CpuMethod);
     }
 
     // ---------- Carte graphique ----------
@@ -562,6 +562,12 @@ public static class AdvancedRules
     /// pour que le PC reste fluide (environ 3 % de score en moins à fréquence égale, mesuré sur une GTX 1660 SUPER).
     /// </summary>
     public const int GpuMethod = 2;
+
+    /// <summary>
+    /// Méthode de mesure du processeur. 1 : unités entières OU à virgule en alternance (score multi-cœur ±7 % d'un test à l'autre sur un Ryzen 5 5500) ;
+    /// 2 : chaque unité mélange finement les deux (06/12/2026). Les scores des deux méthodes n'ont pas la même échelle : jamais comparés.
+    /// </summary>
+    public const int CpuMethod = 2;
 
     private static int MethodOf(ComponentResult r) => r.Method ?? 1;
 

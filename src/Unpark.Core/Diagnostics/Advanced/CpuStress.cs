@@ -15,8 +15,10 @@ public sealed record StressResult(long Units, long Errors, TimeSpan Elapsed, int
 /// <summary>
 /// Charge processeur avec calculs VÉRIFIÉS : chaque unité de calcul a un résultat connu d'avance (calculé au départ, deux fois, au calme).
 /// Un résultat différent = erreur de calcul (processeur instable : overclock, undervolt, chauffe, alimentation).
-/// Deux sortes d'unités, en alternance : calcul entier (mélange 64 bits) et calcul à virgule (multiplication de matrices vectorielle,
-/// avec FMA quand le processeur l'a, qui charge les unités AVX). Les calculs sont déterministes : même code, même machine → même résultat au bit près
+/// Chaque unité MÉLANGE les deux sortes de calcul, par petites tranches : calcul entier (mélange 64 bits) et calcul à virgule
+/// (multiplication de matrices vectorielle, avec FMA quand le processeur l'a, qui charge les unités AVX). Méthode 2 (06/12/2026) : avant,
+/// une unité était soit entière soit à virgule ; selon que les deux fils d'un même cœur tombaient sur la même sorte ou non, le score
+/// multi-cœur variait d'environ ±7 % d'un test à l'autre. Mélangées finement, les deux fils d'un cœur font toujours le même mélange. Les calculs sont déterministes : même code, même machine → même résultat au bit près
 /// (FMA explicite, aucune somme dans un ordre variable).
 /// Rien n'est écrit sur le disque ; « Arrêter » est vu entre deux unités (quelques millisecondes).
 /// </summary>
@@ -24,8 +26,9 @@ public static class CpuStress
 {
     private const int Seeds = 16;
     private const int MatrixSize = 64;        // 3 matrices de 32 Ko : dans le cache L2, le calcul ne dépend pas de la RAM
-    private const int MatrixRounds = 6;
-    private const int IntegerRounds = 400_000;
+    /// <summary>Tranches par unité : une multiplication de matrices puis un morceau de calcul entier, trois fois.</summary>
+    private const int Slices = 3;
+    private const int IntegerPerSlice = 66_667;
 
     /// <summary>Résultats attendus (un par graine), calculés deux fois : s'ils diffèrent déjà, le processeur est instable même au calme.</summary>
     public static ulong[] References(out long errors)
@@ -71,15 +74,30 @@ public static class CpuStress
         return new StressResult(units, errors, watch.Elapsed, threads);
     }
 
-    /// <summary>Une unité de calcul : entière pour les graines paires, à virgule pour les impaires.</summary>
+    /// <summary>
+    /// Une unité de calcul (environ la durée moyenne d'une unité de la méthode 1) : <see cref="Slices"/> fois une multiplication de matrices
+    /// suivie de <see cref="IntegerPerSlice"/> tours de calcul entier ; l'empreinte combine les deux.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    internal static ulong Unit(int seed) => seed % 2 == 0 ? IntegerUnit((ulong)seed) : MatrixUnit(seed);
+    internal static ulong Unit(int seed)
+    {
+        var (a, b, c) = Matrices(seed);
+        ulong x = 0x9E3779B97F4A7C15UL ^ (ulong)seed, acc = (ulong)seed;
+        for (var slice = 0; slice < Slices; slice++)
+        {
+            MatrixRound(a, b, c);
+            acc = IntegerSlice(ref x, acc, slice * IntegerPerSlice);
+        }
+        // Empreinte : bits exacts de chaque case, dans un ordre fixe, puis le calcul entier.
+        ulong h = 1469598103934665603UL;
+        foreach (var v in a) h = (h ^ (ulong)BitConverter.DoubleToInt64Bits(v)) * 1099511628211UL;
+        return (h ^ acc) * 1099511628211UL;
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static ulong IntegerUnit(ulong seed)
+    private static ulong IntegerSlice(ref ulong x, ulong acc, int start)
     {
-        ulong x = 0x9E3779B97F4A7C15UL ^ seed, acc = seed;
-        for (var i = 0; i < IntegerRounds; i++)
+        for (var i = start; i < start + IntegerPerSlice; i++)
         {
             // splitmix64 : multiplications, décalages et ou-exclusifs 64 bits.
             x += 0x9E3779B97F4A7C15UL;
@@ -99,8 +117,8 @@ public static class CpuStress
     /// </summary>
     private static readonly bool HardwareFma = System.Runtime.Intrinsics.X86.Fma.IsSupported || System.Runtime.Intrinsics.Arm.AdvSimd.IsSupported;
 
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static ulong MatrixUnit(int seed)
+    /// <summary>Matrices de départ de cette graine (tableaux propres au fil, réutilisés).</summary>
+    private static (double[] A, double[] B, double[] C) Matrices(int seed)
     {
         const int n = MatrixSize;
         // Tableaux propres à chaque fil, réutilisés : pas d'allocation pendant la charge (le ramasse-miettes ne fausse pas la mesure).
@@ -115,8 +133,14 @@ public static class CpuStress
             s ^= s << 13; s ^= s >> 7; s ^= s << 17;
             b[i] = (s >> 11) * (1.0 / (1UL << 53)) - 0.5;
         }
+        return (a, b, c);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static void MatrixRound(double[] a, double[] b, double[] c)
+    {
+        const int n = MatrixSize;
         var fma = HardwareFma;
-        for (var round = 0; round < MatrixRounds; round++)
         {
             Array.Clear(c);
             for (var i = 0; i < n; i++)
@@ -134,9 +158,5 @@ public static class CpuStress
             // Le résultat devient l'entrée suivante (ramené entre -0,5 et 0,5 pour rester dans les nombres normaux).
             for (var i = 0; i < c.Length; i++) a[i] = c[i] - Math.Round(c[i]);
         }
-        // Empreinte : bits exacts de chaque case, dans un ordre fixe.
-        ulong h = 1469598103934665603UL;
-        foreach (var v in a) h = (h ^ (ulong)BitConverter.DoubleToInt64Bits(v)) * 1099511628211UL;
-        return h;
     }
 }
