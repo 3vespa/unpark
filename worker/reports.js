@@ -318,7 +318,7 @@ function layout(title, body) {
 ${body}
     </div>
   </main>
-  <footer class="footer"><div class="wrap footer-inner"><span>Rapport envoyé par son auteur depuis Unpark.</span><span class="muted"><a href="/confidentialite">Confidentialité</a> · <a href="https://discord.unpark.fr">Discord</a></span></div></footer>
+  <footer class="footer"><div class="wrap footer-inner"><span>Rapport envoyé par son auteur depuis Unpark.</span><span class="muted"><a href="/confidentialite">Confidentialité</a> · <a href="/mentions-legales">Mentions légales</a> · <a href="https://discord.unpark.fr">Discord</a></span></div></footer>
 </body>
 </html>`;
 }
