@@ -135,7 +135,7 @@ public partial class App : Application
             var folder = SecureFolder.BackupFolder(s.Users.Target.Sid);
             if (!string.Equals(System.IO.Path.GetDirectoryName(s.BackupFile), folder, StringComparison.OrdinalIgnoreCase))
             {
-                s.Log.Info($"Désinstallation : sauvegarde à l'ancien emplacement ({s.BackupFile}), supprimée avec %AppData%\Unpark");
+                s.Log.Info($"Désinstallation : sauvegarde à l'ancien emplacement ({s.BackupFile}), supprimée avec %AppData%\\Unpark");
                 return 0;
             }
             if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, recursive: true);
