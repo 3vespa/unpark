@@ -77,6 +77,18 @@ public sealed partial class HomeViewModel : PageViewModel
     [RelayCommand]
     private void OpenLogs() => OpenFolder(S.Paths.LogsDir);
 
+    /// <summary>
+    /// Ouvre une page d'Unpark (aide, Discord, site) dans le navigateur habituel, seulement sur clic. Par l'Explorateur : le navigateur
+    /// ne démarre pas avec les droits administrateur d'Unpark. Seules les adresses d'Unpark sont acceptées.
+    /// </summary>
+    [RelayCommand]
+    private static void OpenWeb(string? url)
+    {
+        if (url is not ("https://unpark.fr/aide" or "https://discord.unpark.fr" or "https://unpark.fr")) return;
+        try { Process.Start(new ProcessStartInfo("explorer.exe", $"\"{url}\"") { UseShellExecute = false }); }
+        catch (Exception e) { Dialogs.Warn($"Impossible d'ouvrir le navigateur : {e.Message}"); }
+    }
+
     [RelayCommand]
     private void OpenBackupFolder() => OpenFolder(S.Paths.Root);
 

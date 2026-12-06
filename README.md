@@ -4,7 +4,7 @@ Petite appli Windows pour optimiser ton PC pour le jeu, **sans rien casser** : a
 
 Fonctionne sur **Windows 10 (22H2)** et **Windows 11**, avec un installateur ou en version portable (un seul `.exe`).
 
-- **Site** : https://unpark.fr · **Discord** (aide et retours) : https://discord.unpark.fr
+- **Site** : https://unpark.fr · **Aide et questions fréquentes** (Windows bloque Unpark ?) : https://unpark.fr/aide · **Discord** : https://discord.unpark.fr
 - **Gratuit et libre** : licence [GPL-3.0](LICENSE), sans pub, sans compte. **Aucune donnée envoyée sans ton accord** ([confidentialité](https://unpark.fr/confidentialite)).
 - Unpark est conçu et testé par [3vespa](https://github.com/3vespa) ; le code est écrit avec l'aide de l'IA ([Claude Code](https://claude.com/claude-code)).
 
@@ -15,7 +15,7 @@ Fonctionne sur **Windows 10 (22H2)** et **Windows 11**, avec un installateur ou 
 Deux façons, au choix (sur le site : https://unpark.fr) :
 
 **Installateur (conseillé)** : `Unpark-Setup-vX.Y.Z.exe`
-1. Double-clique dessus. **Windows SmartScreen bloque ?** C'est normal : l'appli n'a pas encore de signature Windows (voir [Politique de signature du code](#politique-de-signature-du-code-code-signing-policy)). Clique sur **« Informations complémentaires »**, puis sur **« Exécuter quand même »**, puis **Oui** à la demande d'autorisation.
+1. Double-clique dessus. **Windows SmartScreen bloque ?** C'est normal : l'appli n'a pas encore de signature Windows (voir [Politique de signature du code](#politique-de-signature-du-code-code-signing-policy) et l'[aide](https://unpark.fr/aide#windows), qui explique aussi le Contrôle intelligent des applications de Windows 11). Clique sur **« Informations complémentaires »**, puis sur **« Exécuter quand même »**, puis **Oui** à la demande d'autorisation.
 2. Assistant : **Bienvenue** → **dossier** (par défaut `C:\Program Files\Unpark`) → cases **« Créer un raccourci sur le bureau »** et **« Lancer Unpark à la fin »** → installation → terminé.
 3. Unpark est dans le **menu Démarrer** (clic droit → **Épingler à la barre des tâches** pour l'avoir sous la main) et dans **Paramètres → Applications installées**, avec son icône et sa version.
 4. Réinstaller par-dessus (nouvelle version téléchargée à la main) met à jour proprement, sans doublon, en gardant tes réglages.
@@ -289,6 +289,7 @@ Trois niveaux, du plus simple au plus radical :
 
 ## 7. En cas de souci
 
+- **Aide en ligne** : https://unpark.fr/aide (messages d'erreur de Windows, antivirus, vérification du fichier, questions fréquentes).
 - **Journal** : chaque action est notée dans `%AppData%\Unpark\logs\` (Accueil → « Ouvrir les journaux »). Envoie le fichier du jour sur le [Discord](https://discord.unpark.fr), ou partage ton rapport depuis le Diagnostic (« Partager le rapport » ou « Copier le rapport »).
 - **Mise à jour** : elle marche de la même façon pour la version installée (dans `C:\Program Files\Unpark`) et pour la version portable ; la version affichée dans les Applications installées suit. L'ancienne version est gardée à côté de l'exe (`….exe.old`) jusqu'au lancement suivant. Si une mise à jour a mal tourné et qu'Unpark ne s'ouvre plus, supprime le nouvel exe et retire `.old` du nom de l'ancien (ex. `Unpark.exe.old` → `Unpark.exe`).
 - **Sauvegarde** : les réglages d'origine sont dans `%AppData%\Unpark\backup.json`. **Ne supprime pas ce fichier** tant que des réglages Unpark sont actifs, sinon « Tout annuler » ne pourra plus les remettre.

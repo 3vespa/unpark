@@ -317,6 +317,7 @@ function layout(title, body, { current = null } = {}) {
       <nav aria-label="Navigation">
         <a href="/">Accueil</a>
         <a class="nav-reports" href="/rapports"${current === "list" ? ' aria-current="page"' : ""}>Rapports</a>
+        <a class="nav-help" href="/aide">Aide</a>
         <a class="nav-cta" href="/#telechargement">Télécharger</a>
       </nav>
     </div>

@@ -31,6 +31,7 @@
         <a href="#fonctionnalites">Fonctionnalités</a>
         <a href="#anti-triche">Anti-triche</a>
         <a class="nav-reports" href="/rapports">Rapports</a>
+        <a class="nav-help" href="/aide">Aide</a>
         <a class="nav-discord" href="https://discord.unpark.fr" target="_blank" rel="noopener" aria-label="Rejoindre le Discord d'Unpark" title="Rejoindre le Discord">
           <img src="discord.svg" alt="" width="20" height="20">
         </a>
@@ -198,24 +199,18 @@
             <p class="muted update-note">Déjà installé ? Unpark télécharge les nouvelles versions tout seul et les installe en un clic (« Redémarrer maintenant ») ou à la prochaine ouverture, que tu aies l'installateur ou la version portable (v0.10.0 et plus). Pour couper : <strong>Accueil → Mises à jour</strong>.</p>
           </div>
           <div class="card">
-            <h3>Windows affiche une alerte bleue ?</h3>
-            <p>C'est normal : Unpark n'est pas encore <strong>signé avec un certificat Windows</strong>, et Windows SmartScreen prévient pour toute appli non signée et encore peu téléchargée. Les mises à jour automatiques, elles, sont vérifiées par une signature Ed25519 (voir <a href="/signature">signature et vérification des fichiers</a>).</p>
-            <ol class="steps">
-              <li>Clique sur <strong>« Informations complémentaires »</strong>.</li>
-              <li>Puis sur <strong>« Exécuter quand même »</strong>.</li>
-              <li>Accepte la demande d'autorisation administrateur : Unpark en a besoin pour modifier les réglages de Windows.</li>
-            </ol>
-            <p class="muted">Pour vérifier que le fichier n'a pas été modifié, compare son empreinte dans PowerShell :<br><code>Get-FileHash .\Unpark-Setup-v<span data-r="version">1.2.0</span>.exe</code> (ou <code>.\Unpark-v<span data-r="version">1.2.0</span>.exe</code> pour la version portable)</p>
+            <h3><a href="/aide#windows">Windows bloque Unpark ?</a></h3>
+            <p>Normal pour une appli sans certificat de signature payant : Windows prévient, mais ça ne veut pas dire qu'Unpark est dangereux.
+              La page d'aide explique chaque message de Windows (Contrôle intelligent des applications, « Windows a protégé votre ordinateur », antivirus…), étape par étape, et comment vérifier le fichier.</p>
+            <p><a class="btn" href="/aide#windows">Windows bloque Unpark ?</a></p>
           </div>
         </div>
         <div class="card help">
           <div>
             <h3>Besoin d'aide ?</h3>
-            <p class="muted">Une question, un souci, une idée ? Rejoins le Discord : annonces des nouvelles versions et entraide. Pense au bouton « Copier le rapport » de la page Diagnostic.</p>
+            <p class="muted">Messages d'erreur, questions fréquentes, contact : tout est sur la page d'aide.</p>
           </div>
-          <a class="btn-discord" href="https://discord.unpark.fr" target="_blank" rel="noopener">
-            <img src="discord.svg" alt="" width="22" height="22"> Rejoindre le Discord
-          </a>
+          <a class="btn" href="/aide">Aide et questions fréquentes</a>
         </div>
       </div>
     </section>

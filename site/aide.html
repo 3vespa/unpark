@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aide et questions fréquentes — Unpark</title>
+  <meta name="description" content="Windows bloque Unpark ? Messages d'erreur de Windows expliqués étape par étape, vérification du fichier, questions fréquentes et contact.">
+  <meta name="theme-color" content="#0F1115">
+  <link rel="canonical" href="https://unpark.fr/aide">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="/" aria-label="Unpark, accueil">
+        <img src="/logo.svg" alt="" width="32" height="32">
+        <span>Unpark</span>
+      </a>
+      <nav aria-label="Navigation">
+        <a href="/">Accueil</a>
+        <a class="nav-reports" href="/rapports">Rapports</a>
+        <a class="nav-help" href="/aide" aria-current="page">Aide</a>
+        <a class="nav-cta" href="/#telechargement">Télécharger</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="section policy help-page">
+    <div class="wrap">
+      <h1>Aide et questions fréquentes</h1>
+      <p class="lead">Windows bloque Unpark, un message d'erreur, une question ? Clique sur un titre pour l'ouvrir.</p>
+
+      <h2 id="windows">Messages d'erreur de Windows</h2>
+
+      <details id="controle-intelligent">
+        <summary>« Le Contrôle intelligent des applications a bloqué une application potentiellement dangereuse »</summary>
+        <p><strong>Où :</strong> Windows 11 récent, au lancement de l'installateur ou d'Unpark.</p>
+        <p><strong>Pourquoi :</strong> le Contrôle intelligent des applications bloque les applis qui n'ont pas de certificat de signature reconnu.
+          Unpark n'a pas encore de certificat de signature payant. Ça ne veut pas dire qu'il est dangereux, mais Windows ne peut pas le vérifier.
+          Ici, il n'y a pas de bouton « Exécuter quand même ».</p>
+        <p><strong>Quoi faire :</strong> deux options, c'est ton choix.</p>
+        <p><strong>Option A, recommandée si tu hésites :</strong> garde la protection et attends la version signée. Elle sera annoncée sur le <a href="https://discord.unpark.fr">Discord</a>.</p>
+        <p><strong>Option B : désactiver le Contrôle intelligent des applications.</strong></p>
+        <ol class="steps">
+          <li>Ouvre <strong>Sécurité Windows</strong> (menu Démarrer → tape « Sécurité Windows »).</li>
+          <li>Clique sur <strong>Contrôle des applications et du navigateur</strong>.</li>
+          <li>Clique sur <strong>Paramètres du Contrôle intelligent des applications</strong>.</li>
+          <li>Choisis <strong>Désactivé</strong>.</li>
+        </ol>
+        <p class="help-warn"><strong>Attention :</strong> cette protection bloque aussi de vrais logiciels dangereux. Selon la version de Windows, on ne peut parfois pas la réactiver ensuite sans réinstaller Windows.</p>
+      </details>
+
+      <details id="smartscreen">
+        <summary>« Windows a protégé votre ordinateur » (écran bleu)</summary>
+        <p><strong>Où :</strong> Windows 10 et Windows 11 sans Contrôle intelligent des applications.</p>
+        <p><strong>Pourquoi :</strong> Windows SmartScreen prévient pour toute appli non signée et encore peu téléchargée.</p>
+        <p><strong>Quoi faire :</strong></p>
+        <ol class="steps">
+          <li>Clique sur <strong>« Informations complémentaires »</strong>.</li>
+          <li>Clique sur <strong>« Exécuter quand même »</strong>.</li>
+        </ol>
+        <p>Si tu as un doute, <a href="#verifier">vérifie d'abord le fichier</a>.</p>
+      </details>
+
+      <details id="editeur-inconnu">
+        <summary>« Voulez-vous autoriser cette application provenant d'un éditeur inconnu à apporter des modifications à votre appareil ? »</summary>
+        <p><strong>Pourquoi :</strong> c'est la demande d'autorisation administrateur de Windows. « Éditeur inconnu » est normal pour une appli sans certificat de signature.
+          Unpark demande les droits administrateur à chaque lancement : il en a besoin pour appliquer les réglages de Windows (plan d'alimentation, registre, services).</p>
+        <p><strong>Quoi faire :</strong> clique sur <strong>Oui</strong>. Si tu cliques sur Non, Unpark ne se lance pas.</p>
+      </details>
+
+      <details id="antivirus">
+        <summary>Windows Defender ou un autre antivirus met Unpark en quarantaine ou le signale</summary>
+        <p><strong>Pourquoi :</strong> une appli non signée qui modifie des réglages de Windows peut être signalée par erreur (faux positif).
+          Ne restaure jamais un fichier que tu n'as pas vérifié.</p>
+        <p><strong>Quoi faire :</strong></p>
+        <ol class="steps">
+          <li><a href="#verifier">Vérifie le fichier</a> : son empreinte SHA-256 doit être exactement celle du site.</li>
+          <li>Pour restaurer le fichier avec Windows Defender : <strong>Sécurité Windows → Protection contre les virus et menaces → Historique de protection</strong>.</li>
+          <li>Clique sur l'élément qui concerne Unpark, puis sur <strong>Actions → Restaurer</strong> (ou <strong>Autoriser sur l'appareil</strong>).</li>
+          <li>Signale le faux positif à Microsoft pour que les prochains utilisateurs ne soient plus bloqués :
+            <a href="https://www.microsoft.com/fr-fr/wdsi/filesubmission">formulaire d'envoi de fichiers de Microsoft</a> (choisis « Incorrectly detected as malware »).</li>
+        </ol>
+        <p>Avec un autre antivirus : même principe (quarantaine → restaurer), et la plupart des éditeurs ont un formulaire pour signaler un faux positif.
+          Tu peux aussi prévenir sur le <a href="https://discord.unpark.fr">Discord</a> : le nom de l'antivirus et le nom de la détection aident.</p>
+      </details>
+
+      <details id="ne-peut-pas-s-executer">
+        <summary>« Cette application ne peut pas s'exécuter sur votre PC »</summary>
+        <p><strong>Pourquoi :</strong> Unpark demande <strong>Windows 10 (22H2) ou Windows 11, en 64 bits</strong>, sur un processeur Intel ou AMD. Ce message apparaît surtout :</p>
+        <ul>
+          <li>avec un Windows 32 bits (l'installateur affiche alors « Unpark fonctionne seulement sur Windows 64 bits. ») ;</li>
+          <li>sur un PC à processeur ARM (Snapdragon…) : Unpark n'est ni prévu ni testé pour ces PC ;</li>
+          <li>avec un fichier mal téléchargé (taille anormale) : retélécharge-le et <a href="#verifier">vérifie son empreinte</a>.</li>
+        </ul>
+        <p><strong>Vérifier ton Windows :</strong> Paramètres → Système → Informations système. « Type du système » doit indiquer « Système d'exploitation 64 bits, processeur x64 ».
+          Un Windows 10 plus ancien que la 22H2 n'est pas pris en charge : fais les mises à jour de Windows.</p>
+      </details>
+
+      <details id="installation">
+        <summary>Erreurs à l'installation (accès refusé, installation bloquée)</summary>
+        <p><strong>« Unpark est ouvert. Ferme-le, puis clique sur Réessayer. »</strong></p>
+        <ol class="steps">
+          <li>Ferme Unpark. Si son icône est près de l'horloge (mode dynamique), ferme-la aussi.</li>
+          <li>Clique sur <strong>Réessayer</strong>.</li>
+        </ol>
+        <p><strong>Accès refusé, ou erreur d'écriture d'un fichier :</strong> un antivirus est souvent en train d'analyser le fichier, ou la protection « Accès contrôlé aux dossiers » bloque l'écriture.</p>
+        <ol class="steps">
+          <li>Attends quelques secondes, puis clique sur <strong>Réessayer</strong>.</li>
+          <li>Regarde dans <strong>Sécurité Windows → Protection contre les virus et menaces → Historique de protection</strong> si quelque chose a été bloqué (voir <a href="#antivirus">antivirus</a>).</li>
+          <li>Sinon, utilise la <strong>version portable</strong> (un seul fichier, rien à installer), proposée dans la section <a href="/#telechargement">Téléchargement</a>.</li>
+        </ol>
+        <p><strong>« Cette application a été bloquée par votre administrateur système » :</strong> le PC est géré (travail, école) et seules les applis autorisées par l'administrateur peuvent s'installer. Unpark ne peut pas contourner ce blocage, et il ne doit pas le faire.</p>
+        <p><strong>« Pour des raisons de sécurité et de performances, ce mode de Windows exécute uniquement des applications vérifiées par Microsoft » :</strong>
+          Windows est en mode S, qui n'accepte que les applis du Microsoft Store. Unpark n'y est pas. Sortir du mode S est gratuit, mais c'est définitif.</p>
+      </details>
+
+      <h2 id="verifier">Vérifier que le fichier est authentique</h2>
+      <details>
+        <summary>Comparer l'empreinte SHA-256, analyser le fichier, bonnes sources</summary>
+        <ol class="steps">
+          <li><strong>Télécharge Unpark seulement depuis <a href="https://unpark.fr">unpark.fr</a> ou depuis GitHub (<a href="https://github.com/3vespa/unpark/releases">3vespa/unpark</a>).</strong> Ailleurs, le fichier a pu être modifié.</li>
+          <li>Ouvre <strong>PowerShell</strong> dans le dossier du fichier (dans l'Explorateur : clic droit dans le dossier → « Ouvrir dans le Terminal »).</li>
+          <li>Tape <code>Get-FileHash .\Unpark-Setup-vX.Y.Z.exe</code> (remplace X.Y.Z par la version, ou mets le nom de la version portable <code>Unpark-vX.Y.Z.exe</code>).</li>
+          <li>Compare la ligne <strong>Hash</strong> avec l'empreinte SHA-256 affichée dans la section <a href="/#telechargement">Téléchargement</a> ou dans les notes de la version sur GitHub.
+            Elle doit être <strong>exactement</strong> la même (majuscules et minuscules mises à part). Sinon, ne lance pas le fichier.</li>
+          <li>Tu peux aussi faire analyser le fichier par plusieurs antivirus sur <a href="https://www.virustotal.com">virustotal.com</a>. Une ou deux détections « génériques » sur une appli non signée arrivent ; demande sur le Discord si tu as un doute.</li>
+        </ol>
+        <p>Les mises à jour automatiques sont vérifiées par Unpark lui-même (signature Ed25519, taille et empreinte) avant d'être installées. Détails : <a href="/signature">signature et vérification des fichiers</a>.</p>
+      </details>
+
+      <h2 id="faq">Questions fréquentes</h2>
+
+      <details id="anti-triche">
+        <summary>Unpark est-il compatible avec Vanguard et FACEIT ? Peut-il me faire bannir ?</summary>
+        <p>Unpark est fait pour ne rien toucher de ce que vérifient les anti-triche :</p>
+        <ul>
+          <li>aucun pilote installé ;</li>
+          <li>aucune fonction de sécurité modifiée (TPM, Secure Boot, VBS, virtualisation, Windows Defender, pare-feu) ;</li>
+          <li>aucun fichier de jeu touché, et aucun processus de jeu ou d'anti-triche ouvert ;</li>
+          <li>le seul réglage incompatible avec Riot Vanguard (désactiver l'intégrité de la mémoire) est bloqué automatiquement si Vanguard est installé ;</li>
+          <li>les programmes de Vanguard, FACEIT, Easy Anti-Cheat et BattlEye ne peuvent pas être désactivés au démarrage.</li>
+        </ul>
+        <p>Unpark ne change que des réglages de Windows, comme tu pourrais le faire toi-même dans les Paramètres. Il a été testé avec Valorant (Vanguard). Personne ne peut garantir à ta place la décision d'un éditeur de jeu, mais Unpark ne fait rien de ce qui mène à un bannissement (triche, modification du jeu, pilote).
+          Détails : <a href="/#anti-triche">compatibilité anti-triche</a>.</p>
+      </details>
+
+      <details id="fps">
+        <summary>Est-ce que ça donne plus de FPS ?</summary>
+        <p>Souvent un peu, parfois pas du tout. Unpark ne fait pas de miracle : il n'existe pas de réglage caché qui double les FPS.</p>
+        <p>Ce qu'il fait vraiment : corriger les réglages oubliés (écran réglé à 60 Hz au lieu de 144, XMP désactivé, mauvais plan d'alimentation, programmes inutiles au démarrage) et rendre le jeu plus stable (meilleurs « 1 % low », moins de saccades), surtout quand le processeur limite.
+          Si ta carte graphique est déjà à fond, le gain est faible. Chaque réglage dit honnêtement ce qu'il apporte dans l'appli.</p>
+      </details>
+
+      <details id="modifications">
+        <summary>Qu'est-ce qu'Unpark modifie exactement, et comment tout annuler ?</summary>
+        <p>Seulement les réglages que tu coches : plan d'alimentation, Mode Jeu, Game Bar, carte réseau, programmes au démarrage, confidentialité, nettoyage… La liste complète, avec l'effet réel de chacun, est dans la section <a href="/#fonctionnalites">Fonctionnalités</a>.
+          Le Diagnostic, lui, ne modifie rien.</p>
+        <p>Avant chaque modification, Unpark sauvegarde la valeur d'origine. Pour revenir en arrière :</p>
+        <ol class="steps">
+          <li><strong>Un seul réglage :</strong> bouton <strong>Annuler</strong> à côté du réglage.</li>
+          <li><strong>Tout :</strong> <strong>Accueil → Tout annuler</strong> remet chaque réglage exactement comme avant.</li>
+          <li><strong>Si Unpark ne s'ouvre plus :</strong> point de restauration de Windows « Avant modifications Unpark » (menu Démarrer → « Créer un point de restauration » → Restauration du système).</li>
+        </ol>
+        <p>Ne reviennent pas : les fichiers supprimés par le Nettoyage et les applis retirées par le Debloat (elles se réinstallent depuis le Microsoft Store).</p>
+      </details>
+
+      <details id="mise-a-jour">
+        <summary>Comment mettre à jour, et comment désinstaller proprement ?</summary>
+        <p><strong>Mise à jour :</strong> automatique. Au démarrage, Unpark regarde s'il existe une nouvelle version, la télécharge, puis l'installe quand tu cliques sur « Redémarrer maintenant » (ou à la prochaine ouverture). Pour couper : <strong>Accueil → Mises à jour</strong>.
+          Tu peux aussi réinstaller par-dessus avec le nouvel installateur : tes réglages sont gardés.</p>
+        <p><strong>Désinstaller (version installée) :</strong></p>
+        <ol class="steps">
+          <li><strong>Paramètres → Applications installées → Unpark → Désinstaller</strong>.</li>
+          <li>À la question « Remettre les réglages Windows comme avant Unpark ? », réponds <strong>Oui</strong> pour tout annuler, ou <strong>Non</strong> pour garder tes réglages.</li>
+          <li>Choisis ensuite si tu gardes ou supprimes les données d'Unpark (journaux, sauvegarde).</li>
+        </ol>
+        <p><strong>Version portable :</strong> fais d'abord <strong>Accueil → Tout annuler</strong> si tu veux revenir aux réglages d'origine, puis supprime le fichier, et le dossier <code>%AppData%\Unpark</code> si tu veux tout effacer.</p>
+      </details>
+
+      <details id="donnees">
+        <summary>Quelles données sont envoyées ?</summary>
+        <p><strong>Rien sans ton clic.</strong> Pas de compte, pas de publicité, pas de statistiques en arrière-plan.</p>
+        <ul>
+          <li>La vérification des mises à jour interroge GitHub au démarrage (désactivable sur l'Accueil).</li>
+          <li>Le Diagnostic mesure ta connexion (ping, test de débit sur demande) seulement quand tu le lances.</li>
+          <li>Un rapport n'est envoyé à unpark.fr que si tu cliques sur « Partager le rapport » puis « Envoyer », après avoir vu ce qui part.</li>
+        </ul>
+        <p>Tout est détaillé sur la page <a href="/confidentialite">Confidentialité</a>.</p>
+      </details>
+
+      <details id="rapport">
+        <summary>Comment envoyer mon rapport de diagnostic au support ?</summary>
+        <ol class="steps">
+          <li>Dans Unpark, ouvre la page <strong>Diagnostic</strong> et lance le <strong>Diagnostic rapide</strong>.</li>
+          <li>Clique sur <strong>« Copier le rapport »</strong>, puis colle-le (Ctrl+V) dans ton ticket sur le Discord.</li>
+          <li>Ou, à partir de la v1.4.0 : <strong>« Partager le rapport »</strong> crée un lien <code>unpark.fr/r/…</code> à donner au support. Tu pourras le supprimer depuis <strong>« Mes rapports en ligne »</strong>.</li>
+        </ol>
+        <p>Le journal du jour aide aussi : <strong>Accueil → Ouvrir les journaux</strong>.</p>
+      </details>
+
+      <details id="signature">
+        <summary>Pourquoi l'appli n'est pas signée ? Est-elle sûre ?</summary>
+        <p>Un certificat de signature reconnu par Windows coûte cher chaque année, et la demande de signature gratuite pour les logiciels libres a été refusée pour l'instant, le projet étant trop récent. Une signature sera redemandée plus tard ; ce sera annoncé sur le Discord.</p>
+        <p>En attendant, ce qui permet de lui faire confiance :</p>
+        <ul>
+          <li>le code est public et libre (<a href="https://github.com/3vespa/unpark">GitHub</a>, licence GPL-3.0) : chacun peut le lire et le recompiler ;</li>
+          <li>l'empreinte SHA-256 de chaque fichier est publiée (<a href="#verifier">vérifier le fichier</a>) ;</li>
+          <li>les mises à jour automatiques sont signées (Ed25519) et vérifiées avant d'être installées ;</li>
+          <li>tout réglage est sauvegardé avant d'être changé, et tout s'annule.</li>
+        </ul>
+        <p>Détails : <a href="/signature">signature et vérification des fichiers</a>.</p>
+      </details>
+
+      <details id="portable">
+        <summary>Portable : quelles différences ?</summary>
+        <p><strong>Sur un PC portable</strong>, Unpark s'adapte :</p>
+        <ul>
+          <li>plan <strong>Unpark Portable</strong> au lieu d'Unpark Performance : toute la puissance quand un jeu la demande, et sur batterie, les valeurs du plan Équilibré ;</li>
+          <li>sur les portables en veille moderne, mode « Meilleures performances » de Windows à la place ;</li>
+          <li><strong>Mode frais</strong> (désactivé par défaut) contre la chaleur et le bruit ;</li>
+          <li>le Diagnostic avancé exige que le portable soit branché sur secteur.</li>
+        </ul>
+        <p><strong>Version portable d'Unpark</strong> (<code>Unpark-vX.Y.Z.exe</code>) : le même programme en un seul fichier, sans installation. Mêmes réglages, mêmes mises à jour automatiques. Elle n'apparaît simplement pas dans les Applications installées.</p>
+      </details>
+
+      <h2 id="contact">Besoin d'aide ?</h2>
+      <div class="card help">
+        <div>
+          <p>Ta question n'est pas ici ? Ouvre un <strong>ticket</strong> sur le Discord (bouton « Ouvrir un ticket » dans le salon d'aide) et colle ton rapport de diagnostic.
+            Tu peux aussi écrire à <a href="mailto:contact@unpark.fr">contact@unpark.fr</a>.</p>
+        </div>
+        <a class="btn-discord" href="https://discord.unpark.fr" target="_blank" rel="noopener">
+          <img src="/discord.svg" alt="" width="22" height="22"> Rejoindre le Discord
+        </a>
+      </div>
+
+      <p><a class="btn" href="/">Retour à l'accueil</a></p>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>Unpark · logiciel libre (GPL-3.0), gratuit, sans pub, aucune donnée envoyée sans ton accord.</span>
+      <span class="muted"><a href="/confidentialite">Confidentialité</a> · <a href="/signature">Politique de signature du code</a> · <a href="https://discord.unpark.fr" target="_blank" rel="noopener">Discord</a> · Non affilié à Microsoft, NVIDIA, AMD, Intel ou Discord.</span>
+    </div>
+  </footer>
+</body>
+</html>

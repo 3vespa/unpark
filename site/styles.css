@@ -210,11 +210,15 @@ ol.steps li { margin-bottom: 8px; }
 /* Menu : « Rapports » reste visible sur téléphone ; sous 420 px, le logo seul (sans le mot Unpark) laisse la place. */
 @media (max-width: 680px) {
   .nav nav { gap: 12px; }
-  .nav nav a.nav-reports { display: inline; }
+  .nav nav a.nav-reports, .nav nav a.nav-help { display: inline; }
 }
 @media (max-width: 420px) {
   .brand span { display: none; }
-  .nav nav a.nav-cta { padding: 7px 11px; }
+  .nav nav { gap: 10px; font-size: 15px; }
+  .nav nav a.nav-cta { padding: 7px 10px; }
+}
+@media (max-width: 359px) {
+  .nav nav a.nav-discord { display: none; }
 }
 .nav nav a[aria-current="page"] { color: var(--text); }
 
@@ -231,3 +235,17 @@ ol.steps li { margin-bottom: 8px; }
   border-radius: 9px; padding: 8px 14px; cursor: pointer; }
 .open-error { color: var(--danger) !important; margin-top: 8px !important; }
 @media (max-width: 680px) { .report-tools { grid-template-columns: 1fr; } }
+
+/* Page d'aide : sections repliables (<details>, sans script). */
+.help-page details { background: var(--card); border: 1px solid var(--border); border-radius: 12px; margin: 0 0 10px; }
+.help-page summary { cursor: pointer; padding: 14px 44px 14px 18px; font-weight: 600; list-style: none; position: relative; overflow-wrap: anywhere; }
+.help-page summary::-webkit-details-marker { display: none; }
+.help-page summary::after { content: "+"; position: absolute; right: 18px; top: 50%; transform: translateY(-50%); color: var(--green); font-size: 22px; font-weight: 400; }
+.help-page details[open] summary::after { content: "−"; }
+.help-page summary:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; border-radius: 12px; }
+.help-page details > :not(summary) { margin-left: 18px; margin-right: 18px; }
+.help-page details > :last-child { margin-bottom: 16px; }
+.help-page details[open] summary { border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+.help-page h2 { scroll-margin-top: 80px; }
+.help-page code { overflow-wrap: anywhere; }
+.help-warn { border-left: 3px solid var(--danger); padding-left: 12px; }

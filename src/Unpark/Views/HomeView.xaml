@@ -68,5 +68,20 @@
             </StackPanel>
         </Border>
 
+        <!-- À propos : aide en ligne et contacts (s'ouvrent dans le navigateur, seulement sur clic) -->
+        <TextBlock Text="À propos" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,28,0,0" />
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+            <StackPanel>
+                <TextBlock Style="{StaticResource DimText}" TextWrapping="Wrap"
+                           Text="Unpark est un logiciel libre et gratuit (GPL-3.0). Windows bloque Unpark, un message d'erreur, une question ? L'aide en ligne explique quoi faire, étape par étape." />
+                <WrapPanel Margin="0,12,0,0">
+                    <Button Content="Aide et questions fréquentes" Style="{StaticResource AccentButton}" Command="{Binding OpenWebCommand}" CommandParameter="https://unpark.fr/aide" Margin="0,0,12,0" />
+                    <Button Content="Discord" Command="{Binding OpenWebCommand}" CommandParameter="https://discord.unpark.fr" Margin="0,0,12,0" />
+                    <Button Content="Site unpark.fr" Command="{Binding OpenWebCommand}" CommandParameter="https://unpark.fr" />
+                </WrapPanel>
+                <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0" Text="Contact : contact@unpark.fr" />
+            </StackPanel>
+        </Border>
+
     </StackPanel>
 </UserControl>
