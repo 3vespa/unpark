@@ -92,6 +92,24 @@ public static class DiagnosticAnalyzer
         return checks;
     }
 
+    /// <summary>
+    /// État du profil XMP / EXPO, avec les mêmes règles que la ligne « Vitesse (XMP / EXPO) » : inactif si la RAM tourne sous sa vitesse prévue
+    /// ou à la vitesse de base du DDR4 / DDR5, actif au-dessus ; inconnu si Windows ne donne pas la vitesse ou le type de RAM.
+    /// Sert au diagnostic avancé : ne jamais conseiller d'activer un XMP déjà actif.
+    /// </summary>
+    public static XmpState Xmp(IReadOnlyList<RamModule>? modules)
+    {
+        if (modules is null || modules.Count == 0) return XmpState.Unknown;
+        var configured = modules.Where(m => m.ConfiguredMts > 0).Select(m => m.ConfiguredMts).DefaultIfEmpty(0).Min();
+        if (configured == 0) return XmpState.Unknown;
+        var reported = modules.Select(m => m.RatedMts).DefaultIfEmpty(0).Max();
+        var fromPart = modules.Select(m => DiagnosticParsers.RatedSpeedFromPartNumber(m.PartNumber) ?? 0).DefaultIfEmpty(0).Max();
+        if (Math.Max(reported, fromPart) > configured + 100) return XmpState.Inactive;
+        var jedecMax = modules[0].SmbiosType switch { 26 => 2666, 34 => 4800, _ => 0 };
+        if (jedecMax == 0) return XmpState.Unknown;
+        return configured <= jedecMax ? XmpState.Inactive : XmpState.Active;
+    }
+
     private static DiagCheck RamSpeed(IReadOnlyList<RamModule> modules, BoardData? board, bool isLaptop)
     {
         var configured = modules.Where(m => m.ConfiguredMts > 0).Select(m => m.ConfiguredMts).DefaultIfEmpty(0).Min();

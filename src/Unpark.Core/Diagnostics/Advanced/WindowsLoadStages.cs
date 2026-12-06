@@ -16,6 +16,7 @@ public static class WindowsLoadStages
     public static readonly TimeSpan Bandwidth = TimeSpan.FromSeconds(8);
     public static readonly TimeSpan Latency = TimeSpan.FromSeconds(6);
     public static readonly TimeSpan FreeMemory = TimeSpan.FromSeconds(35);
+    public static readonly TimeSpan GraphicsLoad = TimeSpan.FromSeconds(60);
 
     /// <summary>Premières secondes de chaque charge ignorées dans les relevés : le temps que le boost se stabilise.</summary>
     private static readonly TimeSpan WarmUp = TimeSpan.FromSeconds(3);
@@ -23,11 +24,89 @@ public static class WindowsLoadStages
     private const long Mb = 1024L * 1024;
     private const long Gb = 1024 * Mb;
 
-    public static IReadOnlyList<AdvancedStage> Create(IActionLog log) =>
+    /// <param name="exePath">Unpark.exe, relancé avec « --charge-gpu » pour la charge de la carte graphique.</param>
+    public static IReadOnlyList<AdvancedStage> Create(IActionLog log, string? exePath) =>
     [
         new(AdvancedComponent.Processor, "processeur", (_, progress, stop) => Processor(log, progress, stop)),
         new(AdvancedComponent.Memory, "RAM", (quick, progress, stop) => Memory(log, quick, progress, stop)),
+        new(AdvancedComponent.Graphics, "carte graphique", (quick, progress, stop) => Graphics(log, exePath, quick, progress, stop)),
     ];
+
+    // ---------- Carte graphique ----------
+
+    /// <summary>
+    /// Charge DirectX dans un processus à part (« Unpark.exe --charge-gpu=60 ») : si le pilote graphique plante ou se réinitialise,
+    /// seul ce processus s'arrête, pas Unpark. Pendant ce temps, capteurs NVIDIA relevés chaque seconde (après 5 s de montée en charge).
+    /// « Arrêter » ou une sécurité (carte trop chaude…) tue le processus de charge tout de suite.
+    /// </summary>
+    private static ComponentResult Graphics(IActionLog log, string? exePath, DiagnosticData quick, IProgress<string> progress, CancellationToken stop)
+    {
+        if (exePath is null || !File.Exists(exePath)) throw new InvalidOperationException("Unpark.exe introuvable pour lancer la charge");
+        var hint = quick.Gpus.FirstOrDefault(g => g.Name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase))?.Name;
+        using var nvml = NvmlGpu.Open(hint);
+        var state = new GpuLoadState(null, 0, 0, TimeSpan.Zero, false, null);
+        var gate = new object();
+        var samples = new List<GpuSample>();
+        ulong reasons = 0;
+
+        var info = new System.Diagnostics.ProcessStartInfo(exePath, $"{GpuLoadProtocol.Arg}={(int)GraphicsLoad.TotalSeconds}")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
+        };
+        using var child = System.Diagnostics.Process.Start(info) ?? throw new InvalidOperationException("processus de charge non lancé");
+        child.OutputDataReceived += (_, e) => { lock (gate) state = GpuLoadProtocol.Apply(state, e.Data); };
+        child.BeginOutputReadLine();
+        progress.Report($"carte graphique ({GraphicsLoad.TotalSeconds:0} s)…");
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var deadline = GraphicsLoad + TimeSpan.FromSeconds(45); // préparation (compilation du calcul, 128 Mo envoyés) comprise
+        try
+        {
+            while (!child.WaitForExit(1000))
+            {
+                if (stop.IsCancellationRequested) break;
+                if (watch.Elapsed > deadline) throw new InvalidOperationException("la charge ne s'est pas terminée à temps");
+                GpuLoadState now;
+                lock (gate) now = state;
+                // Capteurs seulement si la carte chargée est bien celle que lit NVML, après 5 s de charge.
+                if (nvml is not null && now.Dispatches > 0 && now.Elapsed >= TimeSpan.FromSeconds(5) && SameCard(now.Adapter, nvml.Name))
+                {
+                    var sample = nvml.Sample();
+                    samples.Add(sample);
+                    reasons |= sample.ThrottleReasons ?? 0;
+                }
+            }
+        }
+        finally
+        {
+            if (!child.HasExited)
+            {
+                try { child.Kill(entireProcessTree: true); } catch (InvalidOperationException) { /* déjà fini */ }
+                child.WaitForExit(5000);
+            }
+        }
+        stop.ThrowIfCancellationRequested();
+        child.WaitForExit(); // fin de la lecture de la sortie
+        GpuLoadState final;
+        lock (gate) final = state;
+        if (final.Error is { } error) throw new InvalidOperationException(error);
+        if (!final.Done) throw new InvalidOperationException($"le processus de charge s'est arrêté (code {child.ExitCode}) : pilote graphique réinitialisé ?");
+
+        var sensors = nvml is not null && SameCard(final.Adapter, nvml.Name) && samples.Count > 0;
+        var name = final.Adapter ?? hint ?? "carte graphique";
+        var m = new GpuMeasures(name, final.Dispatches, final.Errors, final.Elapsed, sensors,
+            Average(samples.Select(x => (double?)x.ClockMhz)), nvml?.MaxClockMhz, GpuReference.BoostMhz(name),
+            Average(samples.Select(x => (double?)x.UtilizationPercent)), samples.Max(x => x.TemperatureC), sensors ? reasons & ~NvmlGpuBits.GpuIdle : 0);
+        log.Info($"Diagnostic avancé : carte graphique « {name} » {final.Dispatches} lancements, {final.Errors} erreurs, {m.Score:0} pts, " +
+                 $"{m.ClockMhz:0} MHz (prévu {m.RatedBoostMhz}), utilisation {m.UtilizationPercent:0} %, max {m.MaxTemperatureC} °C, bridage 0x{m.ThrottleReasons:X}");
+        return AdvancedRules.Graphics(m);
+    }
+
+    /// <summary>La carte chargée par DirectX est-elle celle que lit NVML ? (« NVIDIA GeForce RTX 4070 » des deux côtés)</summary>
+    private static bool SameCard(string? adapter, string nvmlName) =>
+        adapter is not null && adapter.Contains(nvmlName.Replace("NVIDIA ", ""), StringComparison.OrdinalIgnoreCase);
 
     private static ComponentResult Processor(IActionLog log, IProgress<string> progress, CancellationToken stop)
     {

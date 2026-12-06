@@ -13,9 +13,10 @@ public static class AdvancedRules
     /// <summary>Message affiché avant le lancement (le test ne démarre qu'après « Lancer »).</summary>
     public const string BeforeStartText =
         "N'utilisez pas votre PC pendant le test et fermez vos jeux.\n\n" +
-        "Le diagnostic avancé fait tout le diagnostic rapide, puis charge le processeur (environ 1 minute) et la RAM (environ 1 minute), " +
-        "avec des calculs vérifiés, et surveille les erreurs matérielles signalées par Windows (WHEA). Ton PC peut ralentir et ses ventilateurs " +
-        "tourner plus fort : c'est normal. Les tests de la carte graphique et du SSD arriveront dans les prochaines pré-versions.\n\n" +
+        "Le diagnostic avancé fait tout le diagnostic rapide, puis charge le processeur (environ 1 minute), la RAM (environ 1 minute) " +
+        "et la carte graphique (environ 1 minute), avec des calculs vérifiés, et surveille les erreurs matérielles signalées par Windows (WHEA). " +
+        "Ton PC peut ralentir et ses ventilateurs tourner plus fort : c'est normal. Le test s'arrête tout seul si la carte graphique devient trop chaude. " +
+        "Le test du SSD arrivera dans une prochaine pré-version.\n\n" +
         "Tu peux tout arrêter à tout moment avec le bouton « Arrêter ». Rien n'est modifié sur ton PC et rien n'est envoyé sur Internet.";
 
     public const string PlugInText =
@@ -38,6 +39,15 @@ public static class AdvancedRules
     public const string StoppedByUser = "Arrêté par toi.";
     public const string StoppedUnplugged = "Arrêté : le portable a été débranché du secteur.";
     public static string StoppedGameStarted(string game) => $"Arrêté : un jeu a été lancé pendant le test ({game}).";
+    public static string StoppedGpuHot(int temperature, int limit) =>
+        $"Arrêté : la carte graphique a atteint {temperature} °C (limite de sécurité : {limit} °C). Vérifie ses ventilateurs et l'aération du boîtier.";
+
+    /// <summary>Température de la carte graphique qui arrête tout : 5 °C sous le seuil où elle commence à se ralentir, sinon 90 °C.</summary>
+    public static int GpuTemperatureLimit(int? slowdownC) => slowdownC is > 60 and < 120 ? slowdownC.Value - 5 : 90;
+
+    /// <summary>Raison d'arrêter si la carte graphique est trop chaude, sinon null.</summary>
+    public static string? GpuTooHot(int? temperatureC, int limit) =>
+        temperatureC is { } t && t >= limit ? StoppedGpuHot(t, limit) : null;
 
     // ---------- Seuils (validés : vert ≥ 90 %, orange ≥ 75 %, rouge en dessous) ----------
 
@@ -82,8 +92,9 @@ public static class AdvancedRules
         startedUtc.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture) + "']]]";
 
     /// <param name="count">Erreurs trouvées ; null si le journal n'a pas pu être lu.</param>
-    public static ComponentResult HardwareErrors(int? count, TimeSpan duration)
+    public static ComponentResult HardwareErrors(int? count, TimeSpan duration, XmpState xmp = XmpState.Unknown)
     {
+        var settings = xmp == XmpState.Inactive ? "(overclock ou undervolt trop poussé)" : "(overclock, undervolt ou profil XMP / EXPO trop poussé)";
         var during = $"pendant les {DurationText(duration)} du test";
         return count switch
         {
@@ -93,7 +104,7 @@ public static class AdvancedRules
                 $"Aucune erreur matérielle signalée par Windows {during}.", 0),
             _ => new(AdvancedComponent.HardwareErrors, DiagStatus.Red, $"{count} erreur{(count > 1 ? "s" : "")}",
                 $"Windows a signalé {count} erreur{(count > 1 ? "s" : "")} matérielle{(count > 1 ? "s" : "")} {during} : processeur, RAM ou carte graphique instable " +
-                "(overclock, undervolt ou profil XMP / EXPO trop poussé) ou surchauffe. Remets les réglages d'usine dans le BIOS et relance le test ; " +
+                $"{settings} ou surchauffe. Remets les réglages d'usine dans le BIOS et relance le test ; " +
                 "si ça continue, demande de l'aide sur Discord avec « Copier le rapport ».", -count.Value),
         };
     }
@@ -113,9 +124,9 @@ public static class AdvancedRules
     /// (<paramref name="planned"/>) : « Non testé » ; pas encore d'étape : « Bientôt ».
     /// </summary>
     public static IReadOnlyList<ComponentResult> Results(IReadOnlyDictionary<AdvancedComponent, ComponentResult> measured,
-        IReadOnlyCollection<AdvancedComponent> planned, int? wheaCount, TimeSpan duration) =>
+        IReadOnlyCollection<AdvancedComponent> planned, int? wheaCount, TimeSpan duration, XmpState xmp = XmpState.Unknown) =>
         [.. LoadComponents.Select(c => measured.TryGetValue(c, out var r) ? r : planned.Contains(c) ? NotTested(c) : NotYetAvailable(c)),
-         HardwareErrors(wheaCount, duration)];
+         HardwareErrors(wheaCount, duration, xmp)];
 
     public static IReadOnlyList<ComponentResult> Results(int? wheaCount, TimeSpan duration) =>
         Results(new Dictionary<AdvancedComponent, ComponentResult>(), [], wheaCount, duration);
@@ -182,18 +193,107 @@ public static class AdvancedRules
             string.Join(" ", parts), m.Multi.Score);
     }
 
+    // ---------- Carte graphique ----------
+
+    /// <summary>Utilisation moyenne sous laquelle on signale que la charge n'a pas occupé la carte.</summary>
+    public const double BusyFrom = 70;
+
+    /// <summary>
+    /// Verdict de la carte graphique : erreurs de calcul (rouge), fréquence atteinte comparée au boost prévu (seuils 90 % / 75 %),
+    /// ralentissement matériel (rouge : alimentation ou surchauffe), bridage par la chauffe (orange). La limite de puissance atteinte
+    /// sous charge maximale est normale (GPU Boost) : seulement expliquée.
+    /// </summary>
+    public static ComponentResult Graphics(GpuMeasures m)
+    {
+        var status = DiagStatus.Green;
+        var parts = new List<string>();
+        if (m.Errors > 0)
+        {
+            status = DiagStatus.Red;
+            parts.Add($"{Points(m.Errors)} erreur{(m.Errors > 1 ? "s" : "")} de calcul sur la carte graphique : elle est instable. Causes fréquentes : overclock " +
+                      "(MSI Afterburner…) trop poussé, mémoire vidéo instable, chauffe ou alimentation. Remets les fréquences d'usine et relance le test.");
+        }
+        else
+        {
+            parts.Add($"Aucune erreur de calcul ({Points(m.Dispatches)} lancements vérifiés sur {m.Adapter}).");
+        }
+
+        if (!m.Sensors)
+        {
+            parts.Add("Fréquence et température non disponibles pour cette carte : les capteurs AMD et Intel arriveront dans une prochaine version.");
+        }
+        else
+        {
+            if (m.ClockMhz is > 0 && m.RatedBoostMhz is > 0)
+            {
+                var ratio = m.ClockMhz.Value / m.RatedBoostMhz.Value;
+                parts.Add($"Fréquence sous charge : {Points(m.ClockMhz.Value)} MHz pour {Points(m.RatedBoostMhz.Value)} MHz prévus ({Math.Round(ratio * 100)} %).");
+                var freq = RatioStatus(ratio);
+                if (freq != DiagStatus.Green)
+                    parts.Add($"Ta carte graphique n'atteint que {Math.Round(ratio * 100)} % de sa fréquence prévue : pilote, alimentation ou chauffe possible.");
+                status = Worst(status, freq);
+            }
+            else if (m.ClockMhz is > 0)
+            {
+                var max = m.CardMaxMhz is > 0 ? $" (maximum de la carte : {Points(m.CardMaxMhz.Value)} MHz)" : "";
+                parts.Add($"Fréquence sous charge : {Points(m.ClockMhz.Value)} MHz{max} ; fréquence prévue inconnue pour ce modèle, pas de comparaison.");
+            }
+            if (m.MaxTemperatureC is { } t) parts.Add($"Température maximale : {t} °C.");
+            if (m.UtilizationPercent is < BusyFrom)
+                parts.Add($"La charge n'a occupé la carte qu'à {Math.Round(m.UtilizationPercent.Value)} % en moyenne : un programme a peut-être gêné le test.");
+
+            var r = m.ThrottleReasons;
+            if ((r & (NvmlGpuBits.HwSlowdown | NvmlGpuBits.HwPowerBrake)) != 0)
+            {
+                status = Worst(status, DiagStatus.Red);
+                parts.Add("La carte s'est ralentie d'elle-même (ralentissement matériel) : alimentation insuffisante, câble d'alimentation PCIe mal branché ou surchauffe.");
+            }
+            else if ((r & (NvmlGpuBits.SwThermal | NvmlGpuBits.HwThermal)) != 0)
+            {
+                status = Worst(status, DiagStatus.Orange);
+                parts.Add("La carte a été bridée par la chauffe : nettoie ses ventilateurs et vérifie l'aération du boîtier.");
+            }
+            if ((r & NvmlGpuBits.SwPowerCap) != 0)
+                parts.Add("Limite de puissance atteinte : c'est normal sous une charge maximale.");
+        }
+
+        var value = string.Join(" · ", new[]
+        {
+            $"{Points(m.Score)} pts",
+            m.ClockMhz is > 0 ? $"{Points(m.ClockMhz.Value)} MHz" : null,
+            m.MaxTemperatureC is { } temp ? $"{temp} °C" : null,
+        }.Where(x => x is not null));
+        return new(AdvancedComponent.Graphics, status, value, string.Join(" ", parts), m.Score);
+    }
+
     // ---------- RAM ----------
 
     /// <summary>
-    /// Part du maximum théorique qu'une lecture vectorielle sur tous les cœurs atteint sur un PC en bonne santé (environ 80 à 90 %) :
-    /// c'est le débit « prévu », auquel on applique les seuils 90 % / 75 %.
+    /// Débit « prévu » selon la génération de la plateforme (fabricant du processeur + type de RAM), en part du maximum théorique,
+    /// avec un plafond éventuel. Les seuils 90 % / 75 % s'appliquent à ce débit prévu.
+    /// Pourquoi par génération : les Ryzen lisent la RAM à travers l'Infinity Fabric (un bloc de cœurs ne dépasse pas ce que le Fabric transporte),
+    /// les Intel par leur anneau ; la DDR5 a plus de latence. Notre test (lecture vectorielle C#, sans grandes pages) atteint environ 75 à 80 %
+    /// de ce qu'atteint AIDA64.
+    /// Calibrage : Ryzen + DDR4 mesuré sur un vrai PC (Ryzen 5 5500, DDR4-3600 double canal, XMP actif : 38,4 Go/s, soit 67 % du théorique) ;
+    /// les autres sont estimés à partir des écarts habituels entre plateformes et seront ajustés avec les rapports reçus.
+    /// Un PC sain doit être vert ; deux barrettes sur un seul canal (moitié du débit) doivent rester rouges.
     /// </summary>
-    public const double ReadEfficiency = 0.80;
+    public static (double Efficiency, double? CapGBps, string Platform) ReadProfile(string? cpuManufacturer, int smbiosType)
+    {
+        var amd = cpuManufacturer?.Contains("AMD", StringComparison.OrdinalIgnoreCase) == true;
+        var intel = cpuManufacturer?.Contains("Intel", StringComparison.OrdinalIgnoreCase) == true;
+        return (amd, intel, smbiosType) switch
+        {
+            (true, _, 26) => (0.62, null, "Ryzen avec DDR4"),
+            // Ryzen 7000 / 9000 : un bloc de cœurs lit au plus ~62 Go/s avec AIDA64 (Fabric), soit ~45 Go/s avec ce test, quelle que soit la DDR5.
+            (true, _, 34) => (0.62, 45, "Ryzen avec DDR5"),
+            (_, true, 26) => (0.68, null, "Intel avec DDR4"),
+            (_, true, 34) => (0.62, null, "Intel avec DDR5"),
+            _ => (0.60, null, "plateforme non reconnue"),
+        };
+    }
 
-    /// <summary>Ryzen avec DDR5 : la lecture d'un seul bloc de cœurs (CCD) est limitée par l'Infinity Fabric, vers 60 Go/s, quelle que soit la RAM.</summary>
-    public const double AmdDdr5FabricGBps = 60;
-
-    /// <summary>Débit de lecture prévu (Go/s) et texte du maximum théorique, ou null si la RAM est inconnue ou soudée (LPDDR : canaux non lisibles).</summary>
+    /// <summary>Débit de lecture prévu (Go/s) et texte d'explication, ou null si la RAM est inconnue ou soudée (LPDDR : canaux non lisibles).</summary>
     public static (double Expected, string Theory)? ExpectedReadGBps(RamData? ram, string? cpuManufacturer)
     {
         var modules = ram?.Modules.Where(x => x.CapacityBytes > 0).ToList() ?? [];
@@ -204,10 +304,10 @@ public static class AdvancedRules
         if (mts <= 0) return null;
         var channels = modules.Count >= 2 ? 2 : 1;
         var theory = channels * mts * 8 / 1000.0;
-        var expected = theory * ReadEfficiency;
-        if (type == 34 && (cpuManufacturer?.Contains("AMD", StringComparison.OrdinalIgnoreCase) == true))
-            expected = Math.Min(expected, AmdDdr5FabricGBps);
-        return (expected, $"maximum théorique {theory.ToString("0.0", Fr)} Go/s : {channels} {(channels > 1 ? "canaux" : "canal")} à {mts} MT/s");
+        var (efficiency, cap, platform) = ReadProfile(cpuManufacturer, type);
+        var expected = theory * efficiency;
+        if (cap is { } c) expected = Math.Min(expected, c);
+        return (expected, $"repère pour un {platform}, maximum théorique {theory.ToString("0.0", Fr)} Go/s : {channels} {(channels > 1 ? "canaux" : "canal")} à {mts} MT/s");
     }
 
     public static ComponentResult Memory(MemoryMeasures m, RamData? ram, string? cpuManufacturer)
@@ -215,12 +315,16 @@ public static class AdvancedRules
         var status = DiagStatus.Green;
         var parts = new List<string>();
         var modules = ram?.Modules.Count(x => x.CapacityBytes > 0) ?? 0;
+        // Ne jamais conseiller d'activer un XMP que le diagnostic voit déjà actif (ni de désactiver un XMP inactif).
+        var xmp = DiagnosticAnalyzer.Xmp(ram?.Modules);
 
         if (m.Errors > 0)
         {
             status = DiagStatus.Red;
-            parts.Add($"{m.Errors} erreur{(m.Errors > 1 ? "s" : "")} dans la mémoire testée : barrette défectueuse ou profil XMP / EXPO instable. " +
-                      "Désactive XMP / EXPO dans le BIOS et relance le test ; si les erreurs restent, lance le Diagnostic de mémoire Windows " +
+            var first = xmp == XmpState.Inactive
+                ? "barrette défectueuse ou mal enfoncée. Éteins le PC, renfonce les barrettes et relance le test"
+                : "barrette défectueuse ou profil XMP / EXPO instable. Désactive XMP / EXPO dans le BIOS et relance le test";
+            parts.Add($"{m.Errors} erreur{(m.Errors > 1 ? "s" : "")} dans la mémoire testée : {first} ; si les erreurs restent, lance le Diagnostic de mémoire Windows " +
                       "(Démarrer → « mdsched »), qui teste toute la RAM au redémarrage.");
         }
         else if (m.TestedBytes > 0)
@@ -242,10 +346,7 @@ public static class AdvancedRules
                 var bw = RatioStatus(ratio);
                 parts.Add($"Débit de lecture : {read.ToString("0.0", Fr)} Go/s pour {expected.ToString("0", Fr)} Go/s prévus ({Math.Round(ratio * 100)} % ; {theory}).");
                 if (bw != DiagStatus.Green)
-                    parts.Add(modules >= 2 && ratio < OrangeFrom
-                        ? $"C'est à peu près le débit d'un seul canal alors que tu as {modules} barrettes : vérifie qu'elles sont dans les emplacements conseillés " +
-                          "par le manuel de la carte mère (souvent A2 et B2), et que le profil XMP / EXPO est activé."
-                        : "Débit plus bas que prévu : profil XMP / EXPO désactivé, programmes en arrière-plan pendant le test, ou mode d'alimentation économique.");
+                    parts.Add(LowBandwidthAdvice(modules, ratio, xmp));
                 status = Worst(status, bw);
             }
             else
@@ -265,6 +366,20 @@ public static class AdvancedRules
         return new(AdvancedComponent.Memory, status, value.Length > 0 ? value : "Non mesuré", string.Join(" ", parts), m.ReadGBps);
     }
 
+    /// <summary>Causes d'un débit bas, sans jamais proposer « XMP désactivé » quand le diagnostic voit l'XMP actif.</summary>
+    internal static string LowBandwidthAdvice(int modules, double ratio, XmpState xmp)
+    {
+        if (modules >= 2 && ratio < OrangeFrom)
+            return $"C'est à peu près le débit d'un seul canal alors que tu as {modules} barrettes : vérifie qu'elles sont dans les emplacements conseillés " +
+                   "par le manuel de la carte mère (souvent A2 et B2)" + (xmp == XmpState.Inactive ? ", et active le profil XMP / EXPO." : ".");
+        var causes = new List<string>();
+        if (xmp == XmpState.Inactive) causes.Add("profil XMP / EXPO désactivé (voir la ligne « Vitesse (XMP / EXPO) »)");
+        causes.Add("programmes en arrière-plan pendant le test");
+        causes.Add("mode d'alimentation économique");
+        if (xmp == XmpState.Active) causes.Add("timings de la RAM très lâches");
+        return $"Débit plus bas que prévu : {string.Join(", ", causes.Take(causes.Count - 1))} ou {causes[^1]}.";
+    }
+
     private static string Gb(long bytes) => (bytes / 1073741824.0).ToString("0.#", Fr) + " Go";
 
     public static string Summary(AdvancedRun run)
@@ -279,6 +394,8 @@ public static class AdvancedRules
 
     // ---------- Historique : comparaison avant / après ----------
 
+    public const string FirstTest = "Premier test de ce composant : le prochain test sera comparé à celui-ci.";
+
     /// <summary>Dernier test TERMINÉ avant <paramref name="current"/> (un test arrêté ne sert pas de référence).</summary>
     public static AdvancedRun? PreviousCompleted(IReadOnlyList<AdvancedRun> history, AdvancedRun current) =>
         history.Where(r => r.Completed && r.StartedUtc < current.StartedUtc).MaxBy(r => r.StartedUtc);
@@ -289,8 +406,10 @@ public static class AdvancedRules
     /// </summary>
     public static string? Compare(AdvancedRun? previous, ComponentResult current)
     {
-        if (previous?.Results.FirstOrDefault(r => r.Component == current.Component) is not { } before) return null;
-        if (before.Status == DiagStatus.Info && current.Status == DiagStatus.Info) return null;
+        if (current.Status == DiagStatus.Info) return null; // rien de mesuré cette fois : rien à comparer
+        // Pas de test terminé avant, ou composant pas encore mesuré la dernière fois (« Bientôt », « Non testé »…) : premier test.
+        if (previous?.Results.FirstOrDefault(r => r.Component == current.Component) is not { } before || before.Status == DiagStatus.Info)
+            return FirstTest;
         var when = $"Test du {previous.StartedUtc.ToLocalTime():dd/MM à HH:mm}";
         if (before.Score is > 0 && current.Score is > 0)
         {

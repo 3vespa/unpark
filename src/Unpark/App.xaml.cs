@@ -17,6 +17,22 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // « Unpark.exe --charge-gpu=60 » : processus de charge de la carte graphique lancé par le diagnostic avancé.
+        // Avant tout le reste : aucune fenêtre, aucun journal, aucune mise à jour ; il écrit son avancement sur sa sortie et se ferme.
+        // S'il plante (pilote graphique réinitialisé), seul ce processus s'arrête : le diagnostic affiche « Test impossible ».
+        if (Unpark.Core.Diagnostics.Advanced.GpuLoadProtocol.ParseArg(e.Args) is { } gpuLoad)
+        {
+            int code;
+            try { code = Unpark.Core.Diagnostics.Advanced.GpuLoad.Run(gpuLoad, Console.Out); }
+            catch (Exception ex)
+            {
+                Console.Out.WriteLine(Unpark.Core.Diagnostics.Advanced.GpuLoadProtocol.Error(ex.Message));
+                code = 2;
+            }
+            Shutdown(code);
+            return;
+        }
+
         // Une erreur inattendue ne doit jamais fermer l'appli sans explication : gestionnaires installés avant tout le reste.
         DispatcherUnhandledException += OnUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnFatalException;

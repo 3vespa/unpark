@@ -425,13 +425,25 @@ public sealed partial class DiagnosticViewModel : PageViewModel
             var checks = new List<Func<string?>>();
             if (form.IsLaptop) checks.Add(() => S.Power.IsOnAcPower() ? null : AdvancedRules.StoppedUnplugged);
             checks.Add(() => RunningGames.Match(RunningGames.ProcessNames(), libraryExes) is { Count: > 0 } started ? AdvancedRules.StoppedGameStarted(started[0]) : null);
+            // Carte NVIDIA trop chaude (5 °C sous son seuil de ralentissement, sinon 90 °C) : tout s'arrête. Autres cartes : elles se protègent seules.
+            using var gpu = await Task.Run(() =>
+            {
+                try { return NvmlGpu.Open(S.LastDiagnostic.Load()?.Data.Gpus.FirstOrDefault(g => g.Name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase))?.Name); }
+                catch (Exception e) { S.Log.Warn($"Capteurs NVIDIA illisibles ({e.Message})"); return null; }
+            });
+            if (gpu is not null)
+            {
+                var limit = AdvancedRules.GpuTemperatureLimit(gpu.SlowdownC);
+                S.Log.Info($"Diagnostic avancé : arrêt automatique si « {gpu.Name} » atteint {limit} °C");
+                checks.Add(() => AdvancedRules.GpuTooHot(gpu.Sample().TemperatureC, limit));
+            }
             var cpu = await Task.Run(() =>
             {
                 try { return new Unpark.Core.SystemInfo.WmiHardwareInfoApi().Cpu()?.Name.Trim() ?? ""; }
                 catch { return ""; }
             });
             var runner = new AdvancedDiagnosticRunner((p, stop) => S.Diagnostics.RunAsync(p, stop), since => WindowsDiagnostics.WheaSince(since), checks, S.Log,
-                stages: WindowsLoadStages.Create(S.Log));
+                stages: WindowsLoadStages.Create(S.Log, Environment.ProcessPath));
             var outcome = await S.RunStoppableAsync("Diagnostic avancé…", (p, stop) => runner.RunAsync(cpu, p, stop));
 
             if (outcome.Quick is { } data)

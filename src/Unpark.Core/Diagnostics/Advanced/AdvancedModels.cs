@@ -42,3 +42,17 @@ public sealed record CpuMeasures(StressResult Single, StressResult Multi, double
 /// <summary>Une étape de test sous charge : son composant, et la mesure (qui renvoie le résultat du composant).</summary>
 public sealed record AdvancedStage(AdvancedComponent Component, string Label,
     Func<DiagnosticData, IProgress<string>, CancellationToken, ComponentResult> Run);
+
+/// <summary>Mesures du test de la carte graphique : charge DirectX vérifiée, et capteurs NVIDIA pendant la charge (absents ailleurs).</summary>
+/// <param name="Adapter">Carte qui a fait le test (celle qui a le plus de mémoire vidéo).</param>
+/// <param name="Sensors">Capteurs lus (NVIDIA par NVML) : fréquence, utilisation, température, bridage.</param>
+/// <param name="ClockMhz">Fréquence moyenne pendant la charge (sans les premières secondes).</param>
+/// <param name="CardMaxMhz">Fréquence maximale de cette carte (sommet de sa courbe de boost).</param>
+/// <param name="RatedBoostMhz">Boost prévu par la fiche technique (GpuReference), null si inconnu.</param>
+/// <param name="ThrottleReasons">Toutes les raisons de bridage vues pendant la charge (bits NVML).</param>
+public sealed record GpuMeasures(string Adapter, long Dispatches, long Errors, TimeSpan Elapsed, bool Sensors, double? ClockMhz, int? CardMaxMhz,
+    int? RatedBoostMhz, double? UtilizationPercent, int? MaxTemperatureC, ulong ThrottleReasons)
+{
+    /// <summary>Score : lancements de calcul par seconde × 10 (plus haut = plus rapide ; comparable sur le même PC).</summary>
+    public double Score => Elapsed.TotalSeconds > 0 ? Dispatches / Elapsed.TotalSeconds * 10 : 0;
+}

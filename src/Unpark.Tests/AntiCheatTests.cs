@@ -226,8 +226,12 @@ public class AntiCheatTests : IDisposable
     {
         // Pas d'injection, de lecture/écriture mémoire, de crochet, de débogage ni d'arrêt de processus d'autrui.
         Assert.Empty(Offenders(@"OpenProcess|WriteProcessMemory|ReadProcessMemory|VirtualAllocEx|CreateRemoteThread|SetWindowsHookEx|DebugActiveProcess|NtSuspendProcess|SetPriorityClass|PriorityClass\s*=|ProcessorAffinity"));
-        // Arrêt de processus : seulement les programmes lancés par Unpark lui-même (powercfg, defrag) en cas de délai dépassé.
-        Assert.Empty(Offenders(@"\.Kill\(", "*.cs", "CommandRunner.cs", "WindowsDiskSystem.cs"));
+        // Arrêt de processus : seulement les programmes lancés par Unpark lui-même (powercfg, defrag) en cas de délai dépassé,
+        // et son propre processus de charge graphique (Unpark.exe --charge-gpu) quand on clique « Arrêter » ou qu'une sécurité se déclenche.
+        Assert.Empty(Offenders(@"\.Kill\(", "*.cs", "CommandRunner.cs", "WindowsDiskSystem.cs", "WindowsLoadStages.cs"));
+        var stages = File.ReadAllText(Path.Combine(Src(), "Unpark.Core", "Diagnostics", "Advanced", "WindowsLoadStages.cs"));
+        Assert.Single(Regex.Matches(stages, @"\.Kill\("));
+        Assert.Contains("using var child = System.Diagnostics.Process.Start(info)", stages); // le seul processus arrêté est celui lancé juste avant
         // Bibliothèques de jeux : lues seulement pour savoir sur quel disque sont les jeux (aucune écriture, aucune suppression).
         var diag = File.ReadAllText(Path.Combine(Src(), "Unpark.Core", "Diagnostics", "WindowsDiagnostics.cs"));
         Assert.DoesNotMatch(@"File\.(Write|Delete|Move|Copy)|Directory\.(Delete|Move)", diag);

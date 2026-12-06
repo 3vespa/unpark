@@ -98,6 +98,9 @@ public sealed record DiagnosticData(
 
 public enum DiagStatus { Green, Orange, Red, Info }
 
+/// <summary>Profil XMP / EXPO de la RAM, vu par le diagnostic rapide.</summary>
+public enum XmpState { Unknown, Active, Inactive }
+
 /// <summary>Page d'Unpark (ou de Windows) qui corrige le problème.</summary>
 public enum DiagFix { None, PowerPlan, Gaming, Startup, Cleanup, DisplaySettings, GraphicsSettings, WindowsUpdate, NotificationSettings, Privacy }
 
