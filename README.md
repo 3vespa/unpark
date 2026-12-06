@@ -347,7 +347,16 @@ python3 scripts/make-icons.py      # régénère les icônes (exe, favicon) à p
   - Stockage : rapports complets dans le bucket R2 `unpark-rapports` (juridiction UE), index et statistiques dans la base D1 `unpark-rapports` (tables créées par le Worker au premier appel). Identifiants et codes de suppression de 128 bits ; seule l'empreinte SHA-256 du code est gardée. Tâche quotidienne : rapports non ouverts depuis 1 an et statistiques de plus de 2 ans effacés.
   - Dans l'appli : « Mes rapports en ligne » liste les envois de ce PC (`%AppData%\Unpark\rapports-en-ligne.json`, codes chiffrés par DPAPI) avec un bouton Supprimer.
   - Secrets à créer dans Cloudflare (jamais dans le dépôt) : `ADMIN_TOKEN` (suppression par l'administrateur) et `BACKUP_TOKEN` (sauvegarde, lecture seule).
-  - Sauvegarde : `GET /api/admin/export` (une ligne JSON par enregistrement), et `GET /api/admin/export/reports?after=…` (rapports complets R2, par pages de 100), tirés chaque nuit par le serveur maison avec `scripts/backup/` (script, service et minuterie systemd ; utilisateur temporaire sans droits, jeton passé par `LoadCredential`, sauvegardes gzip dans `/var/lib/unpark-backup` : `rapports-AAAA-MM-JJ.ndjson.gz` pour la base, `rapports-r2-AAAA-MM-JJ.ndjson.gz` pour les rapports, 60 jours gardés).
+  - Sauvegarde : `GET /api/admin/export` (une ligne JSON par enregistrement), et `GET /api/admin/export/reports?after=…` (rapports complets R2, par pages de 100), tirés chaque nuit par le serveur maison avec `scripts/backup/` (script, service et minuterie systemd ; utilisateur temporaire sans droits, jeton passé par `LoadCredential`, sauvegardes gzip dans `/var/lib/unpark-backup` : `rapports-AAAA-MM-JJ.ndjson.gz` pour la base, `rapports-r2-AAAA-MM-JJ.ndjson.gz` pour les rapports, 60 jours gardés). Installation sur le serveur (une fois ; la 4e commande demande le jeton sans l'afficher, `read -s` exige bash) :
+    ```bash
+    sudo install -m 755 scripts/backup/unpark-backup.sh /usr/local/bin/
+    sudo install -m 644 scripts/backup/unpark-backup.service scripts/backup/unpark-backup.timer /etc/systemd/system/
+    sudo install -d -m 700 /etc/unpark-backup
+    sudo bash -c 'umask 077; read -rs -p "Jeton de sauvegarde : " t; echo; printf "Authorization: Bearer %s\n" "$t" > /etc/unpark-backup/header'
+    sudo systemctl daemon-reload && sudo systemctl enable --now unpark-backup.timer
+    sudo systemctl start unpark-backup.service && journalctl -u unpark-backup -n 3
+    ```
+    Après une mise à jour du script : refaire seulement la 1re commande.
 - L'exe (~70 Mo) va sur **GitHub Releases** : Cloudflare refuse les fichiers statiques de plus de 25 Mo.
 - `scripts/release.conf` : le dépôt GitHub des releases (`pseudo/depot`).
 - `prepare-release.sh` ne publie rien : il signe l'exe et l'installateur, met à jour le site, puis affiche la commande `gh release create` (installateur, exe portable et leurs `.sig`).

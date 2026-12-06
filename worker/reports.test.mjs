@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import worker from "./index.js";
-import { normalizeReport, publicView, statsRow, scrub, esc, renderReport, purge, Invalid, MAX_BODY, EXPORT_PAGE, GLOBAL_LIMIT } from "./reports.js";
+import { normalizeReport, publicView, statsRow, scrub, esc, renderReport, purge, Invalid, MAX_BODY, EXPORT_PAGE, GLOBAL_LIMIT, parseReportLink } from "./reports.js";
 
 function fakeD1() {
   const db = new DatabaseSync(":memory:");
@@ -303,4 +303,29 @@ test("sauvegarde des rapports R2 : par pages, avec le jeton de sauvegarde seulem
   }
   assert.deepEqual(got, [...ids].sort());
   assert.equal((await call(e, "GET", "/api/admin/export/reports?after=../x", { headers: auth })).status, 400);
+});
+
+test("/rapports : encadré « Tes rapports », champ « Ouvrir un rapport » et menu", async () => {
+  const e = env();
+  const html = await (await call(e, "GET", "/rapports")).text();
+  assert.match(html, /Mes rapports en ligne/);
+  assert.match(html, /action="\/rapports\/ouvrir"/);
+  assert.match(html, /class="nav-reports" href="\/rapports" aria-current="page">Rapports/);
+  const res = await call(e, "GET", "/rapports");
+  assert.match(res.headers.get("Content-Security-Policy"), /form-action 'self'/);
+  const id = "A".repeat(22);
+  for (const lien of [`https://unpark.fr/r/${id}`, `unpark.fr/r/${id}`, ` https://www.unpark.fr/r/${id}/ `, id]) {
+    const r = await call(e, "GET", `/rapports/ouvrir?lien=${encodeURIComponent(lien)}`);
+    assert.equal(r.status, 303, lien);
+    assert.equal(r.headers.get("Location"), `/r/${id}`);
+  }
+  assert.equal((await call(e, "GET", `/rapports/ouvrir?lien=${encodeURIComponent(`unpark.fr/p/${id}`)}`)).headers.get("Location"), `/p/${id}`);
+  for (const lien of [`https://evil.example/r/${id}`, `https://unpark.fr.evil.example/r/${id}`, "//evil.example", `https://unpark.fr/r/${id}/../../x`, "<script>", ""]) {
+    const r = await call(e, "GET", `/rapports/ouvrir?lien=${encodeURIComponent(lien)}`);
+    assert.equal(r.status, 400, lien);
+    const body = await r.text();
+    assert.match(body, /Ce n&#39;est pas un lien de rapport Unpark/); // texte échappé
+    assert.ok(!body.includes("<script>"));
+  }
+  assert.equal(parseReportLink("javascript:alert(1)"), null);
 });

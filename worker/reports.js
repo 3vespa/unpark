@@ -276,7 +276,7 @@ export async function purge(env, now = Date.now()) {
 
 const PAGE_HEADERS = {
   "Content-Type": "text/html; charset=utf-8",
-  "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   "X-Robots-Tag": "noindex, nofollow, noarchive",
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
@@ -298,7 +298,7 @@ const STATUS_LABEL = { green: "OK", orange: "À vérifier", red: "Problème", in
 const dateFr = (iso) => new Date(iso).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const fr = (n, digits = 0) => Number(n).toLocaleString("fr-FR", { maximumFractionDigits: digits });
 
-function layout(title, body) {
+function layout(title, body, { current = null } = {}) {
   return `<!doctype html>
 <html lang="fr">
 <head>
@@ -314,7 +314,11 @@ function layout(title, body) {
   <header class="nav">
     <div class="wrap nav-inner">
       <a class="brand" href="/" aria-label="Unpark, accueil"><img src="/logo.svg" alt="" width="32" height="32"><span>Unpark</span></a>
-      <nav aria-label="Navigation"><a href="/rapports">Derniers rapports</a><a class="nav-cta" href="/#telechargement">Télécharger</a></nav>
+      <nav aria-label="Navigation">
+        <a href="/">Accueil</a>
+        <a class="nav-reports" href="/rapports"${current === "list" ? ' aria-current="page"' : ""}>Rapports</a>
+        <a class="nav-cta" href="/#telechargement">Télécharger</a>
+      </nav>
     </div>
   </header>
   <main class="section report">
@@ -376,7 +380,35 @@ export function renderReport(report, { isPublic = false } = {}) {
   return layout("Rapport", parts.join("\n"));
 }
 
-export function renderList(items, next) {
+/** Identifiant d'un lien collé : « https://unpark.fr/r/… », « unpark.fr/p/… » ou l'identifiant seul. Jamais une adresse d'un autre site. */
+const SITE_HOSTS = new Set(["unpark.fr", "www.unpark.fr", "unpark.vespa.workers.dev"]);
+export function parseReportLink(input) {
+  const text = String(input ?? "").trim().slice(0, 300);
+  if (ID.test(text)) return { kind: "r", id: text };
+  let u;
+  try {
+    u = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+  } catch {
+    return null;
+  }
+  if (!SITE_HOSTS.has(u.hostname.toLowerCase())) return null;
+  const m = /^\/(r|p)\/([A-Za-z0-9_-]{22})\/?$/.exec(u.pathname);
+  return m ? { kind: m[1], id: m[2] } : null;
+}
+
+function reportTools(openError, openValue) {
+  return `<div class="report-tools">
+  <div class="card"><h2>Tes rapports</h2><p>Ouvre Unpark → Diagnostic → <strong>Mes rapports en ligne</strong> : tes liens, et le bouton Supprimer.</p></div>
+  <div class="card"><h2><label for="lien">Ouvrir un rapport</label></h2>
+    <form class="open-form" method="get" action="/rapports/ouvrir">
+      <input id="lien" name="lien" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="unpark.fr/r/…" value="${esc(openValue ?? "")}" required>
+      <button type="submit">Ouvrir</button>
+    </form>${openError ? `<p class="open-error" role="alert">${esc(openError)}</p>` : ""}
+  </div>
+</div>`;
+}
+
+export function renderList(items, next, { openError = null, openValue = null } = {}) {
   const cards = items.map(({ publicId, view }) => {
     const c = view.config;
     const scores = (view.advanced?.results ?? []).filter((x) => x.component !== "hardwareErrors").map((x) => `${dot(x.status)} ${esc(x.title)}`).join(" · ");
@@ -386,8 +418,9 @@ export function renderList(items, next) {
   }).join("");
   const more = next ? `<p><a class="btn" href="/rapports?avant=${esc(next)}">Rapports plus anciens</a></p>` : "";
   return layout("Derniers rapports", `<h1>Derniers rapports</h1>
+${reportTools(openError, openValue)}
 <p class="lead">Rapports que leurs auteurs ont choisi de rendre publics depuis Unpark : configuration et résultats seulement.</p>
-${items.length ? `<ul class="report-list">${cards}</ul>` : "<p>Aucun rapport public pour l'instant.</p>"}${more}`);
+${items.length ? `<ul class="report-list">${cards}</ul>` : "<p>Aucun rapport public pour l'instant.</p>"}${more}`, { current: "list" });
 }
 
 const notFound = () => page(layout("Rapport introuvable", `<h1>Rapport introuvable</h1><p>Ce rapport n'existe pas ou a été supprimé par son auteur.</p>`), 404);
@@ -421,6 +454,13 @@ export async function handleReports(request, env, ctx) {
   if ((match = m(/^\/r\/([^/]+)$/)) && (method === "GET" || method === "HEAD")) return privatePage(env, ctx, match[1]);
   if ((match = m(/^\/p\/([^/]+)$/)) && (method === "GET" || method === "HEAD")) return publicPage(env, match[1]);
   if ((path === "/rapports" || path === "/rapports/") && (method === "GET" || method === "HEAD")) return listPage(env, url);
+  if (path === "/rapports/ouvrir" && (method === "GET" || method === "HEAD")) {
+    const lien = url.searchParams.get("lien") ?? "";
+    const target = parseReportLink(lien);
+    // Redirection relative seulement (/r/… ou /p/… de ce site) : jamais vers une autre adresse.
+    if (target) return new Response(null, { status: 303, headers: { Location: `/${target.kind}/${target.id}`, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+    return listPage(env, url, { openError: "Ce n'est pas un lien de rapport Unpark. Colle un lien de la forme unpark.fr/r/…", openValue: lien.slice(0, 300) }, 400);
+  }
   return null;
 }
 
@@ -514,7 +554,7 @@ async function publicPage(env, publicId) {
   return row?.public_json ? page(renderReport(JSON.parse(row.public_json), { isPublic: true })) : notFound();
 }
 
-async function listPage(env, url) {
+async function listPage(env, url, open = {}, status = 200) {
   await ensureSchema(env.DB);
   const before = Number(url.searchParams.get("avant"));
   const cursor = Number.isSafeInteger(before) && before > 0 ? before : Number.MAX_SAFE_INTEGER;
@@ -523,7 +563,7 @@ async function listPage(env, url) {
   const list = rows.results ?? [];
   const items = list.slice(0, PAGE_SIZE).map((r) => ({ publicId: r.public_id, view: JSON.parse(r.public_json) }));
   const next = list.length > PAGE_SIZE ? list[PAGE_SIZE - 1].created : null;
-  return page(renderList(items, next));
+  return page(renderList(items, next, open), status);
 }
 
 async function remove(request, env, id) {

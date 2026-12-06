@@ -206,3 +206,28 @@ ol.steps li { margin-bottom: 8px; }
   .report-config { grid-template-columns: 1fr; gap: 2px; }
   .report-config dd { margin-bottom: 10px; }
 }
+
+/* Menu : « Rapports » reste visible sur téléphone ; sous 420 px, le logo seul (sans le mot Unpark) laisse la place. */
+@media (max-width: 680px) {
+  .nav nav { gap: 12px; }
+  .nav nav a.nav-reports { display: inline; }
+}
+@media (max-width: 420px) {
+  .brand span { display: none; }
+  .nav nav a.nav-cta { padding: 7px 11px; }
+}
+.nav nav a[aria-current="page"] { color: var(--text); }
+
+/* /rapports : encadré « Tes rapports » et champ « Ouvrir un rapport » (formulaire sans script, traité par le Worker). */
+.report-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0 0 28px; }
+.report-tools .card { padding: 16px 18px; }
+.report-tools h2 { font-size: 17px; margin: 0 0 6px; }
+.report-tools p { margin: 0; color: var(--dim); font-size: 15px; }
+.open-form { display: flex; gap: 8px; margin-top: 8px; }
+.open-form input { flex: 1; min-width: 0; font: inherit; font-size: 15px; color: var(--text); background: var(--bg);
+  border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px; }
+.open-form input:focus { outline: 2px solid var(--green); outline-offset: 1px; }
+.open-form button { font: inherit; font-weight: 600; font-size: 15px; color: var(--green-text); background: var(--green); border: 0;
+  border-radius: 9px; padding: 8px 14px; cursor: pointer; }
+.open-error { color: var(--danger) !important; margin-top: 8px !important; }
+@media (max-width: 680px) { .report-tools { grid-template-columns: 1fr; } }
