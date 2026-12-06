@@ -35,7 +35,8 @@ public sealed class AppServices
         // Réglages « utilisateur » (HKCU, applis, dossier Démarrage) : profil du compte connecté à la session, celui que lit Paramètres,
         // même si Unpark tourne élevé sous un autre compte (compte standard + mot de passe administrateur, Protection administrateur).
         Users = SessionUsers.Detect(Log.Warn);
-        Backup = new BackupStore(Paths.BackupFile, Log) { UserSid = Users.Target.Sid };
+        BackupFile = PrepareBackupFile(Users, Paths, Log);
+        Backup = new BackupStore(BackupFile, Log) { UserSid = Users.Target.Sid };
         Registry = new WindowsRegistry(Users.Differs ? Users.Target.Sid : null);
         Context = new SettingContext(Registry, Backup, Log, Users);
         Commands = new ProcessCommandRunner();
@@ -56,7 +57,7 @@ public sealed class AppServices
         var trueShutdown = new TrueShutdownSetting(Context, Power, Commands);
         Gaming = [.. GamingSettings.Create(Context, systemUi, WindowsVersionInfo.Read(Registry).Build), .. NetworkSettings.Create(Context, Network), gameFolders, trueShutdown];
         var legacy = GamingSettings.Legacy(Context, systemUi);
-        Cleanup = new CleanupService(new WindowsCleanupSystem(), Log, CleanupPaths.Default);
+        Cleanup = new CleanupService(new WindowsCleanupSystem(), Log, CleanupPaths.For(Users, Registry));
         Debloat = new DebloatService(new WindowsAppxApi(userAppx, Commands), Log, Paths.DebloatHistoryFile);
         Startup = new StartupService(Context, new WindowsLogonTaskApi(), StartupFolders.For(Users, Registry));
         // Mode dynamique (retiré en v0.9.1) : seulement pour que « Tout annuler » défasse ce qu'une ancienne version avait fait.
@@ -95,6 +96,30 @@ public sealed class AppServices
     }
 
     public AppPaths Paths { get; }
+    /// <summary>Sauvegarde « Tout annuler » utilisée (C:\ProgramData\Unpark\sauvegardes\SID\backup.json, ou l'ancien emplacement en secours).</summary>
+    public string BackupFile { get; }
+
+    /// <summary>
+    /// Sauvegarde « Tout annuler » dans un dossier protégé lié au compte connecté (C:\ProgramData\Unpark\sauvegardes\SID), avec reprise
+    /// automatique de l'ancienne (%AppData%\Unpark\backup.json du compte d'Unpark). Si ce dossier est inutilisable, l'ancien emplacement
+    /// est gardé (rien n'est perdu) et l'erreur est notée dans le journal.
+    /// </summary>
+    private static string PrepareBackupFile(SessionUsers users, AppPaths paths, ActionLog log)
+    {
+        try
+        {
+            SecureFolder.Ensure(users.Target.Sid, log);
+            var file = System.IO.Path.Combine(SecureFolder.BackupFolder(users.Target.Sid), "backup.json");
+            BackupStore.ImportLegacy(file, paths.BackupFile, users.Process.Sid, log);
+            log.Info($"Sauvegarde « Tout annuler » : {file}");
+            return file;
+        }
+        catch (Exception e)
+        {
+            log.Error($"Dossier protégé de la sauvegarde inutilisable : ancien emplacement gardé ({paths.BackupFile})", e);
+            return paths.BackupFile;
+        }
+    }
     /// <summary>Compte d'Unpark et compte connecté à la session.</summary>
     public SessionUsers Users { get; }
     public ActionLog Log { get; }

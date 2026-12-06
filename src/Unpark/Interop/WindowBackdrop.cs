@@ -2,8 +2,9 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
-using Microsoft.Win32;
+using Unpark.Core.Registry;
 using Unpark.Core.Ui;
+using Unpark.Services;
 
 namespace Unpark.Interop;
 
@@ -68,13 +69,18 @@ internal static class WindowBackdrop
         }
     }
 
-    /// <summary>Paramètres → Personnalisation → Couleurs → « Effets de transparence » (activé si la valeur est absente).</summary>
+    private static readonly RegPath Transparency = new(RegHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency");
+
+    /// <summary>
+    /// Paramètres → Personnalisation → Couleurs → « Effets de transparence » (activé si la valeur est absente), lu dans le profil
+    /// du compte connecté (registre d'Unpark, redirigé vers lui quand Unpark est élevé sous un autre compte).
+    /// </summary>
     private static bool TransparencyEnabled()
     {
         try
         {
-            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-            return key?.GetValue("EnableTransparency") is not int v || v != 0;
+            IRegistry registry = AppServices.Current?.Registry ?? new WindowsRegistry();
+            return registry.Get(Transparency) is not { Kind: RegKind.DWord, Number: 0 };
         }
         catch { return true; }
     }

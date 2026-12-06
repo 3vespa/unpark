@@ -44,7 +44,8 @@ public sealed class BackupFile
 }
 
 /// <summary>
-/// Sauvegarde des valeurs d'origine : %AppData%\Unpark\backup.json.
+/// Sauvegarde des valeurs d'origine : C:\ProgramData\Unpark\sauvegardes\SID\backup.json (SID du compte connecté ; avant la v1.4.1 :
+/// %AppData%\Unpark\backup.json du compte d'Unpark, repris automatiquement par <see cref="ImportLegacy"/>).
 /// Règles : une valeur d'origine n'est JAMAIS écrasée (appliquer deux fois garde l'état d'avant Unpark) ;
 /// le fichier est écrit d'un coup (fichier temporaire puis remplacement) ; un fichier abîmé est mis de côté, jamais écrasé.
 /// </summary>
@@ -163,6 +164,75 @@ public sealed class BackupStore
             _data.RestorePointOfferedUtc = _utcNow();
             Save();
         }
+    }
+
+    /// <summary>
+    /// Reprend une sauvegarde de l'ancien emplacement (%AppData%\Unpark\backup.json du compte d'Unpark) dans <paramref name="newFile"/>.
+    /// Les entrées sans profil noté reçoivent <paramref name="legacySid"/> : les anciennes versions écrivaient HKCU dans le profil du compte
+    /// dont c'était le dossier %AppData%, c'est donc là que « Tout annuler » devra les remettre. Les entrées déjà présentes dans la
+    /// nouvelle sauvegarde gardent leur version (jamais écrasées). L'ancien fichier n'est jamais supprimé : il est renommé
+    /// « backup.repris-DATE.json » à côté, une fois la nouvelle sauvegarde écrite. Un ancien fichier illisible est laissé tel quel.
+    /// </summary>
+    /// <returns>Nombre d'entrées reprises (0 s'il n'y avait rien à reprendre).</returns>
+    public static int ImportLegacy(string newFile, string oldFile, string legacySid, IActionLog log, Func<DateTime>? utcNow = null)
+    {
+        if (!File.Exists(oldFile) || string.Equals(Path.GetFullPath(newFile), Path.GetFullPath(oldFile), StringComparison.OrdinalIgnoreCase)) return 0;
+        var now = (utcNow ?? (() => DateTime.UtcNow))();
+        BackupFile old;
+        try
+        {
+            old = JsonSerializer.Deserialize<BackupFile>(File.ReadAllText(oldFile), Json) ?? throw new JsonException("fichier vide");
+        }
+        catch (Exception e)
+        {
+            log.Error($"Ancienne sauvegarde illisible ({oldFile}) : laissée en place, non reprise", e);
+            return 0;
+        }
+
+        BackupFile target;
+        if (File.Exists(newFile))
+        {
+            // Nouvelle sauvegarde illisible : on ne la remplace jamais (BackupStore la mettra de côté avec un message), rien n'est repris.
+            try { target = JsonSerializer.Deserialize<BackupFile>(File.ReadAllText(newFile), Json) ?? throw new JsonException("fichier vide"); }
+            catch (Exception e)
+            {
+                log.Error($"Sauvegarde {newFile} illisible : ancienne sauvegarde non reprise (laissée dans {oldFile})", e);
+                return 0;
+            }
+        }
+        else target = new BackupFile();
+
+        var imported = 0;
+        var kept = new List<string>();
+        foreach (var entry in old.Entries)
+        {
+            if (target.Entries.Any(e => e.SettingId == entry.SettingId))
+            {
+                kept.Add(entry.SettingName);
+                continue;
+            }
+            target.Entries.Add(entry.UserSid is null
+                ? new BackupEntry { SettingId = entry.SettingId, SettingName = entry.SettingName, FirstAppliedUtc = entry.FirstAppliedUtc, UserSid = legacySid, Originals = entry.Originals }
+                : entry);
+            imported++;
+        }
+        foreach (var (id, when) in old.PendingRestarts)
+            if (!target.PendingRestarts.TryGetValue(id, out var t) || t < when) target.PendingRestarts[id] = when;
+        if (old.RestorePointOfferedUtc is { } offered && (target.RestorePointOfferedUtc is not { } mine || mine < offered))
+            target.RestorePointOfferedUtc = offered;
+
+        // 1. Nouvelle sauvegarde écrite d'un coup ; 2. seulement ensuite, l'ancienne est renommée (gardée).
+        Directory.CreateDirectory(Path.GetDirectoryName(newFile)!);
+        var tmp = newFile + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(target, Json));
+        File.Move(tmp, newFile, overwrite: true);
+        var aside = Path.Combine(Path.GetDirectoryName(oldFile)!, $"backup.repris-{now:yyyyMMdd-HHmmss}.json");
+        File.Move(oldFile, aside);
+
+        log.Info($"Sauvegarde « Tout annuler » reprise de {oldFile} vers {newFile} : {imported} réglage(s) repris" +
+                 (kept.Count > 0 ? $", {kept.Count} déjà présent(s) gardé(s) dans la nouvelle ({string.Join(", ", kept)})" : "") +
+                 $" ; ancien fichier gardé : {aside}");
+        return imported;
     }
 
     private BackupFile Load()

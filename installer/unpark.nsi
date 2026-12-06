@@ -3,7 +3,8 @@
 ;
 ; Assistant : Bienvenue → dossier (C:\Program Files\Unpark) → options (raccourci bureau, lancer à la fin) → installation → terminé.
 ; Désinstalleur : « Remettre les réglages Windows comme avant Unpark ? » (Unpark.exe --tout-annuler), puis question séparée
-; sur %AppData%\Unpark, puis suppression de l'appli, des raccourcis et de l'entrée « Applications installées ».
+; sur les données (%AppData%\Unpark, et la sauvegarde « Tout annuler » dans C:\ProgramData\Unpark\sauvegardes\SID du compte connecté,
+; supprimée par Unpark.exe --supprimer-sauvegarde), puis suppression de l'appli, des raccourcis et de l'entrée « Applications installées ».
 ; Uniquement ce que contient le paquet NSIS d'Ubuntu (MUI2, nsDialogs, FileFunc, LogicLib) : aucun module tiers.
 
 Unicode True
@@ -245,10 +246,13 @@ Section "Uninstall"
   ${IfNot} ${Silent}
   ${AndIf} ${FileExists} "$APPDATA\Unpark\*.*"
     ${If} $R0 == "oui"
-      MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Supprimer aussi tes données Unpark ?$\r$\n$\r$\n(%AppData%\Unpark : sauvegarde « Tout annuler », journaux, préférences, dernier diagnostic.)$\r$\n$\r$\nNon : elles sont gardées, et reprises si tu réinstalles Unpark." IDNO keepData
+      MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Supprimer aussi tes données Unpark ?$\r$\n$\r$\n(sauvegarde « Tout annuler » dans C:\ProgramData\Unpark ; journaux, préférences et dernier diagnostic dans %AppData%\Unpark.)$\r$\n$\r$\nNon : elles sont gardées, et reprises si tu réinstalles Unpark." IDNO keepData
     ${Else}
-      MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "Supprimer aussi tes données Unpark ?$\r$\n$\r$\n(%AppData%\Unpark : sauvegarde « Tout annuler », journaux, préférences, dernier diagnostic.)$\r$\n$\r$\nAttention : les réglages n'ont pas été remis. Sans cette sauvegarde, ils ne pourront plus être annulés automatiquement. Conseil : Non." IDNO keepData
+      MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "Supprimer aussi tes données Unpark ?$\r$\n$\r$\n(sauvegarde « Tout annuler » dans C:\ProgramData\Unpark ; journaux, préférences et dernier diagnostic dans %AppData%\Unpark.)$\r$\n$\r$\nAttention : les réglages n'ont pas été remis. Sans cette sauvegarde, ils ne pourront plus être annulés automatiquement. Conseil : Non." IDNO keepData
     ${EndIf}
+      ${If} ${FileExists} "$INSTDIR\Unpark.exe"
+        ExecWait '"$INSTDIR\Unpark.exe" --supprimer-sauvegarde' $0
+      ${EndIf}
       RMDir /r "$APPDATA\Unpark"
       DetailPrint "Données Unpark supprimées"
     keepData:

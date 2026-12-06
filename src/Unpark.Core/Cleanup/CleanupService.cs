@@ -1,4 +1,5 @@
 using Unpark.Core.Logging;
+using Unpark.Core.Registry;
 
 namespace Unpark.Core.Cleanup;
 
@@ -13,8 +14,29 @@ public interface ICleanupSystem
     void StartService(string name);
 }
 
+/// <param name="UserTemp">Dossier TEMP du compte connecté ; vide s'il est introuvable (la ligne n'est alors pas proposée).</param>
 public sealed record CleanupPaths(string UserTemp, string WindowsTemp, string UpdateDownload)
 {
+    /// <summary>
+    /// Profil d'un AUTRE compte que celui d'Unpark, qui contient <see cref="UserTemp"/> : ce compte peut y placer des jonctions vers des
+    /// dossiers de Windows. Le nettoyage refuse alors tout chemin qui passe par un lien (dossier racine compris), fichier par fichier.
+    /// </summary>
+    public string? GuardedProfile { get; init; }
+
+    /// <summary>
+    /// Dossiers du compte connecté : si Unpark tourne sous le même compte, %TEMP% d'Unpark ; sinon le TEMP lu dans le profil du compte
+    /// connecté (HKCU\Environment), seulement s'il est à l'intérieur de son profil.
+    /// </summary>
+    public static CleanupPaths For(SessionUsers? users, IRegistry registry)
+    {
+        if (users is not { Differs: true } u) return Default;
+        return Default with
+        {
+            UserTemp = UserProfilePaths.Temp(registry, u.Target.Sid) ?? "",
+            GuardedProfile = UserProfilePaths.ProfileFolder(registry, u.Target.Sid),
+        };
+    }
+
     public static CleanupPaths Default
     {
         get
@@ -50,13 +72,15 @@ public sealed class CleanupService(ICleanupSystem system, IActionLog log, Cleanu
 
     private readonly Func<DateTime> _utcNow = utcNow ?? (() => DateTime.UtcNow);
 
-    public IReadOnlyList<CleanupTarget> Targets =>
-    [
+    public IReadOnlyList<CleanupTarget> Targets => new CleanupTarget[]
+    {
         new("temp-user", "Fichiers temporaires (utilisateur)", "Dossier %TEMP% : fichiers laissés par les programmes et les installations.", CleanupKind.Folder, paths.UserTemp),
         new("temp-windows", "Fichiers temporaires de Windows", "Dossier C:\\Windows\\Temp.", CleanupKind.Folder, paths.WindowsTemp),
         new("wu-cache", "Cache de Windows Update", "Mises à jour déjà installées, encore stockées. Windows Update est mis en pause le temps du nettoyage, puis relancé.", CleanupKind.WindowsUpdate, paths.UpdateDownload),
         new("recycle", "Corbeille", "Vide la corbeille de tous les disques.", CleanupKind.RecycleBin, null),
-    ];
+    }
+    .Where(t => t.Kind == CleanupKind.RecycleBin || !string.IsNullOrEmpty(t.Folder)) // TEMP du compte introuvable : pas proposé
+    .ToList();
 
     public IReadOnlyList<CleanupScan> Scan() => Targets.Select(ScanOne).ToList();
 
@@ -165,11 +189,34 @@ public sealed class CleanupService(ICleanupSystem system, IActionLog log, Cleanu
         }
     }
 
+    /// <summary>TEMP d'un autre compte que celui d'Unpark : chemins vérifiés (voir <see cref="CleanupPaths.GuardedProfile"/>).</summary>
+    private bool IsGuarded(CleanupTarget t) => t.Id == "temp-user" && paths.GuardedProfile is not null;
+
+    /// <summary>Un des dossiers entre <paramref name="root"/> (exclu) et <paramref name="path"/> (inclus) est-il un lien ou une jonction ?</summary>
+    internal static bool LinkOnTheWay(string path, string root)
+    {
+        var stop = root.TrimEnd('\\', '/');
+        for (var current = path.TrimEnd('\\', '/'); current.Length > stop.Length; current = Path.GetDirectoryName(current) ?? "")
+        {
+            try
+            {
+                if (File.GetAttributes(current).HasFlag(FileAttributes.ReparsePoint)) return true;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return true; }
+        }
+        return false;
+    }
+
     private CleanupResult CleanFiles(CleanupTarget t)
     {
         long freed = 0, deleted = 0, skipped = 0;
         foreach (var file in Files(t).ToList())
         {
+            if (IsGuarded(t) && LinkOnTheWay(file.FullName, t.Folder!))
+            {
+                skipped++; // un dossier a été remplacé par un lien entre-temps : jamais suivi
+                continue;
+            }
             try
             {
                 var size = file.Length;
@@ -191,6 +238,11 @@ public sealed class CleanupService(ICleanupSystem system, IActionLog log, Cleanu
     private IEnumerable<FileInfo> Files(CleanupTarget t)
     {
         if (t.Folder is null || !Directory.Exists(t.Folder)) return [];
+        if (IsGuarded(t) && (paths.GuardedProfile is not { } profile || !UserProfilePaths.IsInside(t.Folder, profile) || LinkOnTheWay(t.Folder, profile)))
+        {
+            log.Warn($"Nettoyage : {t.Folder} ignoré (hors du profil du compte connecté ou passe par un lien)");
+            return [];
+        }
 
         var minAge = t.Kind == CleanupKind.Folder ? TempMinAge : TimeSpan.Zero;
         var limit = _utcNow() - minAge;

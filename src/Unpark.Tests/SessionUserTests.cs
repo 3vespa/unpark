@@ -5,6 +5,7 @@ using Unpark.Core.Privacy;
 using Unpark.Core.Registry;
 using Unpark.Core.Settings;
 using Unpark.Core.Startup;
+using Unpark.Core.Cleanup;
 
 namespace Unpark.Tests;
 
@@ -277,5 +278,166 @@ public class SessionUserTests : IDisposable
         public bool IsApplied() => throw new InvalidOperationException("API absente");
         public void Apply() { }
         public void Revert() => Reverted = true;
+    }
+}
+
+/// <summary>v1.4.1 : sauvegarde déplacée (reprise de l'ancienne), TEMP du compte connecté.</summary>
+public class BackupMoveAndTempTests : IDisposable
+{
+    private const string UserSid = "S-1-5-21-1-2-3-1001";
+    private const string AdminSid = "S-1-5-21-1-2-3-500";
+    private readonly TempDir _dir = new();
+    private readonly MemoryLog _log = new();
+    private readonly FakeRegistry _reg = new();
+    public void Dispose() => _dir.Dispose();
+
+    private string Old => Path.Combine(_dir.Path, "appdata", "backup.json");
+    private string New => Path.Combine(_dir.Path, "programdata", UserSid, "backup.json");
+    private static readonly RegPath AdId = new(RegHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo", "Enabled");
+    private static readonly RegPath Hags = new(RegHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode");
+
+    private BackupStore OldStore() => new(Old, _log);
+
+    [Fact]
+    public void Ancienne_sauvegarde_reprise_avec_le_profil_du_compte_qui_l_a_ecrite()
+    {
+        var old = OldStore();
+        old.RecordOriginal("privacy.advertisingid", "Pub", AdId.BackupKey, BackupValue.Absent);
+        old.RecordOriginal("gaming.hags", "HAGS", Hags.BackupKey, BackupValue.Of(RegValue.DWord(1)));
+        old.MarkRestartNeeded("gaming.hags");
+
+        Assert.Equal(2, BackupStore.ImportLegacy(New, Old, AdminSid, _log));
+
+        var store = new BackupStore(New, _log);
+        Assert.Equal(["privacy.advertisingid", "gaming.hags"], store.Entries.Select(e => e.SettingId));
+        Assert.All(store.Entries, e => Assert.Equal(AdminSid, e.UserSid));     // écrites par la v1.4.0 dans le profil d'Admin
+        Assert.Equal(RegValue.DWord(1), store.GetOriginal("gaming.hags", Hags.BackupKey)!.Registry);
+        Assert.Contains("gaming.hags", store.PendingRestarts(DateTime.MinValue));
+        Assert.False(File.Exists(Old));                                         // renommée, jamais supprimée
+        Assert.Single(Directory.GetFiles(Path.GetDirectoryName(Old)!, "backup.repris-*.json"));
+        Assert.Equal(0, BackupStore.ImportLegacy(New, Old, AdminSid, _log));    // une seule fois
+    }
+
+    [Fact]
+    public void Reprise_ne_remplace_jamais_une_entree_de_la_nouvelle_sauvegarde()
+    {
+        var current = new BackupStore(New, _log) { UserSid = UserSid };
+        current.RecordOriginal("privacy.advertisingid", "Pub", AdId.BackupKey, BackupValue.Of(RegValue.DWord(1)));
+        var old = OldStore();
+        old.RecordOriginal("privacy.advertisingid", "Pub", AdId.BackupKey, BackupValue.Absent);
+        old.RecordOriginal("gaming.hags", "HAGS", Hags.BackupKey, BackupValue.Absent);
+
+        Assert.Equal(1, BackupStore.ImportLegacy(New, Old, AdminSid, _log));
+
+        var store = new BackupStore(New, _log);
+        Assert.Equal(UserSid, store.Get("privacy.advertisingid")!.UserSid);
+        Assert.Equal(RegValue.DWord(1), store.GetOriginal("privacy.advertisingid", AdId.BackupKey)!.Registry);
+        Assert.Contains(_log.Lines, l => l.Contains("déjà présent(s) gardé(s)"));
+    }
+
+    [Fact]
+    public void Ancienne_sauvegarde_illisible_laissee_en_place()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Old)!);
+        File.WriteAllText(Old, "{ pas du json");
+        Assert.Equal(0, BackupStore.ImportLegacy(New, Old, AdminSid, _log));
+        Assert.True(File.Exists(Old));
+        Assert.False(File.Exists(New));
+    }
+
+    [Fact]
+    public void Reprise_puis_tout_annuler_remet_le_profil_d_Admin()
+    {
+        var adminPath = AdId with { UserSid = AdminSid };
+        _reg.Values[adminPath] = RegValue.DWord(0);
+        _reg.Values[AdId] = RegValue.DWord(1);
+        OldStore().RecordOriginal("privacy.advertisingid", "Pub", AdId.BackupKey, BackupValue.Absent);
+        BackupStore.ImportLegacy(New, Old, AdminSid, _log);
+
+        // Plus tard, un autre administrateur élève Unpark pour le même joueur : le profil d'Admin doit être chargé, sinon refus clair.
+        var store = new BackupStore(New, _log) { UserSid = UserSid };
+        var users = new SessionUsers(new WindowsAccount("S-1-5-21-1-2-3-501", @"PC\Admin2"), new WindowsAccount(UserSid, @"PC\Joueur"));
+        var ctx = new SettingContext(_reg, store, _log, users);
+        var engine = new SettingsEngine(ctx, PrivacySettings.Create(ctx), () => DateTime.UtcNow);
+
+        Assert.All(engine.RevertAll(), r => Assert.True(r.Success, r.Message));
+        Assert.Null(_reg.Get(adminPath));
+        Assert.Equal(RegValue.DWord(1), _reg.Get(AdId));
+    }
+
+    // ---------- TEMP du compte connecté ----------
+
+    private void Profile(string temp)
+    {
+        _reg.Values[new RegPath(RegHive.LocalMachine, $@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\{UserSid}", "ProfileImagePath")] =
+            RegValue.ExpandString(@"C:\Users\Joueur");
+        _reg.Values[new RegPath(RegHive.CurrentUser, UserProfilePaths.UserShellFolders, "Local AppData")] = RegValue.ExpandString(@"%USERPROFILE%\AppData\Local");
+        _reg.Values[new RegPath(RegHive.CurrentUser, "Environment", "TEMP")] = RegValue.ExpandString(temp);
+    }
+
+    private static readonly SessionUsers Elevated = new(new WindowsAccount(AdminSid, @"PC\Admin"), new WindowsAccount(UserSid, @"PC\Joueur"));
+
+    [Fact]
+    public void TEMP_lu_dans_le_profil_du_compte_connecte()
+    {
+        Profile(@"%USERPROFILE%\AppData\Local\Temp");
+        var paths = Unpark.Core.Cleanup.CleanupPaths.For(Elevated, _reg);
+        Assert.Equal(@"C:\Users\Joueur\AppData\Local\Temp", paths.UserTemp);
+        Assert.Equal(@"C:\Users\Joueur", paths.GuardedProfile);
+        Profile(@"%LOCALAPPDATA%\Temp");
+        Assert.Equal(@"C:\Users\Joueur\AppData\Local\Temp", Unpark.Core.Cleanup.CleanupPaths.For(Elevated, _reg).UserTemp);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Windows\System32")]
+    [InlineData(@"C:\Users\Joueur")]
+    [InlineData(@"C:\Users\Joueur\..\Admin\AppData\Local\Temp")]
+    [InlineData(@"C:\Users\JoueurBis\Temp")]
+    [InlineData(@"%SYSTEMROOT%\Temp")]
+    public void TEMP_hors_du_profil_jamais_propose(string temp)
+    {
+        Profile(temp);
+        var paths = Unpark.Core.Cleanup.CleanupPaths.For(Elevated, _reg);
+        Assert.Equal("", paths.UserTemp);
+        var service = new Unpark.Core.Cleanup.CleanupService(new FakeCleanupSystem(), _log, paths);
+        Assert.DoesNotContain(service.Targets, t => t.Id == "temp-user");
+    }
+
+    [Fact]
+    public void Meme_compte_TEMP_de_Windows_comme_avant()
+    {
+        var same = new SessionUsers(new WindowsAccount(UserSid, "x"), new WindowsAccount(UserSid, "x"));
+        Assert.Equal(Path.GetTempPath(), Unpark.Core.Cleanup.CleanupPaths.For(same, _reg).UserTemp);
+        Assert.Null(Unpark.Core.Cleanup.CleanupPaths.For(same, _reg).GuardedProfile);
+    }
+
+    [Fact]
+    public void Lien_dans_le_TEMP_d_un_autre_compte_jamais_suivi()
+    {
+        var profile = Path.Combine(_dir.Path, "Joueur");
+        var temp = Path.Combine(profile, "Temp");
+        var outside = Path.Combine(_dir.Path, "Windows");
+        Directory.CreateDirectory(temp);
+        Directory.CreateDirectory(outside);
+        var precious = Path.Combine(outside, "systeme.dll");
+        File.WriteAllText(precious, "x");
+        File.SetLastWriteTimeUtc(precious, DateTime.UtcNow.AddDays(-3));
+        Directory.CreateSymbolicLink(Path.Combine(temp, "piege"), outside);
+        var old = Path.Combine(temp, "vieux.tmp");
+        File.WriteAllText(old, "x");
+        File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-3));
+
+        Assert.True(Unpark.Core.Cleanup.CleanupService.LinkOnTheWay(Path.Combine(temp, "piege", "systeme.dll"), temp));
+        var paths = new Unpark.Core.Cleanup.CleanupPaths(temp, Path.Combine(_dir.Path, "wt"), Path.Combine(_dir.Path, "wu")) { GuardedProfile = profile };
+        new Unpark.Core.Cleanup.CleanupService(new FakeCleanupSystem(), _log, paths).Clean(["temp-user"]);
+
+        Assert.True(File.Exists(precious));
+        Assert.False(File.Exists(old));
+
+        // Le TEMP lui-même remplacé par un lien : rien n'est touché.
+        Directory.Delete(temp, recursive: true);
+        Directory.CreateSymbolicLink(temp, outside);
+        new Unpark.Core.Cleanup.CleanupService(new FakeCleanupSystem(), _log, paths).Clean(["temp-user"]);
+        Assert.True(File.Exists(precious));
     }
 }

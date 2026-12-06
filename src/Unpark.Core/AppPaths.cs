@@ -1,6 +1,10 @@
 namespace Unpark.Core;
 
-/// <summary>Emplacements des fichiers d'Unpark : %AppData%\Unpark (sauvegarde) et %AppData%\Unpark\logs (journal).</summary>
+/// <summary>
+/// Emplacements des fichiers d'Unpark : %AppData%\Unpark (préférences, historiques) et %AppData%\Unpark\logs (journal).
+/// La sauvegarde « Tout annuler » est dans C:\ProgramData\Unpark\sauvegardes\SID (voir SecureFolder) ; <see cref="BackupFile"/> est
+/// son ancien emplacement, repris automatiquement au lancement.
+/// </summary>
 public sealed class AppPaths(string root)
 {
     public static AppPaths Default { get; } =

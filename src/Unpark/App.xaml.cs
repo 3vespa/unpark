@@ -1,3 +1,4 @@
+using Unpark.Core.Backup;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Markup;
@@ -68,6 +69,13 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Contains(UninstallDeleteBackupArg, StringComparer.OrdinalIgnoreCase))
+        {
+            // Lancé par le désinstalleur quand on choisit de supprimer ses données : sauvegarde « Tout annuler » du compte connecté.
+            Shutdown(DeleteBackupForUninstaller());
+            return;
+        }
+
         if (e.Args.Contains("--tray", StringComparer.OrdinalIgnoreCase))
         {
             // Lancement par la tâche du mode dynamique d'une ancienne version : ce mode n'existe plus, on se ferme sans rien afficher.
@@ -112,6 +120,36 @@ public partial class App : Application
 
     /// <summary>Argument passé par le désinstalleur (installer/unpark.nsi).</summary>
     public const string UninstallRevertArg = "--tout-annuler";
+    /// <summary>Argument passé par le désinstalleur : supprimer la sauvegarde « Tout annuler » du compte connecté.</summary>
+    public const string UninstallDeleteBackupArg = "--supprimer-sauvegarde";
+
+    /// <summary>
+    /// Supprime C:\ProgramData\Unpark\sauvegardes\SID du compte connecté (seulement ce dossier, jamais au-delà), puis les dossiers
+    /// parents s'ils sont vides. 0 si c'est fait (ou s'il n'y avait rien), 1 en cas d'erreur.
+    /// </summary>
+    private static int DeleteBackupForUninstaller()
+    {
+        var s = AppServices.Current;
+        try
+        {
+            var folder = SecureFolder.BackupFolder(s.Users.Target.Sid);
+            if (!string.Equals(System.IO.Path.GetDirectoryName(s.BackupFile), folder, StringComparison.OrdinalIgnoreCase))
+            {
+                s.Log.Info($"Désinstallation : sauvegarde à l'ancien emplacement ({s.BackupFile}), supprimée avec %AppData%\Unpark");
+                return 0;
+            }
+            if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, recursive: true);
+            foreach (var parent in new[] { System.IO.Path.GetDirectoryName(folder)!, System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(folder)!)! })
+                if (System.IO.Directory.Exists(parent) && !System.IO.Directory.EnumerateFileSystemEntries(parent).Any()) System.IO.Directory.Delete(parent);
+            s.Log.Info($"Désinstallation : sauvegarde « Tout annuler » supprimée ({folder})");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            s.Log.Error("Désinstallation : sauvegarde « Tout annuler » non supprimée", ex);
+            return 1;
+        }
+    }
 
     /// <summary>
     /// Note dans le journal d'où tourne l'exe (version installée ou portable : utile pour diagnostiquer l'épinglage),

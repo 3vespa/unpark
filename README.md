@@ -22,7 +22,9 @@ Deux façons, au choix (sur le site : https://unpark.fr) :
 
 **Version portable** : `Unpark-vX.Y.Z.exe`, un seul fichier, rien à installer. Range-le où tu veux et double-clique dessus (même alerte SmartScreen).
 
-Dans les deux cas, Unpark demande les droits administrateur à chaque lancement : il en a besoin pour changer les réglages de Windows. Les deux versions partagent les mêmes réglages (`%AppData%\Unpark`) : passer de l'une à l'autre ne fait rien perdre.
+Dans les deux cas, Unpark demande les droits administrateur à chaque lancement : il en a besoin pour changer les réglages de Windows. Les deux versions partagent les mêmes données : sauvegarde « Tout annuler » dans `C:\ProgramData\Unpark\sauvegardes\<ton compte>` (dossier protégé, modifiable seulement par les administrateurs), journaux et préférences dans `%AppData%\Unpark`. Passer de l'une à l'autre ne fait rien perdre.
+
+**Compte standard ?** Si tu tapes le mot de passe d'un autre compte (administrateur) au lancement, ou si la « Protection administrateur » de Windows 11 est activée, Unpark applique quand même les réglages à **ton** compte (celui de la session ouverte) : c'est ce que lit Paramètres. Chaque réglage est relu après l'application : si Windows ne l'a pas pris en compte, Unpark affiche une erreur au lieu d'un succès.
 
 > Le premier lancement peut prendre 2-3 secondes (l'exe se décompresse).
 
@@ -32,7 +34,7 @@ Dans les deux cas, Unpark demande les droits administrateur à chaque lancement 
 
 **Paramètres → Applications installées → Unpark → Désinstaller** (version installée) :
 1. **« Remettre les réglages Windows comme avant Unpark ? »** : **Oui** lance « Tout annuler » (récapitulatif affiché), **Non** laisse tes réglages tels quels.
-2. Question séparée : **supprimer ou garder tes données** (`%AppData%\Unpark` : sauvegarde « Tout annuler », journaux, préférences). Par défaut : garder. Si tu n'as pas remis les réglages, garde-les : sans la sauvegarde, ils ne pourront plus être annulés automatiquement.
+2. Question séparée : **supprimer ou garder tes données** (sauvegarde « Tout annuler » dans `C:\ProgramData\Unpark`, journaux et préférences dans `%AppData%\Unpark`). Par défaut : garder. Si tu n'as pas remis les réglages, garde-les : sans la sauvegarde, ils ne pourront plus être annulés automatiquement.
 3. Unpark, ses raccourcis et son entrée dans les Applications installées sont supprimés. Seuls ses propres fichiers sont effacés, jamais le reste du dossier.
 
 Version portable : fais d'abord **Accueil → Tout annuler** si tu veux remettre tes réglages, puis supprime l'exe.
@@ -189,3 +191,235 @@ Section « Confidentialité » en bas de la page Debloat, sans nouveau menu, pr�
 - Mêmes valeurs que Paramètres → Confidentialité et sécurité (profil du compte connecté pour les réglages de l'utilisateur, `ConsentStore` pour les autorisations des applis). Données de diagnostic facultatives : `AllowTelemetry = 1` (« obligatoires seulement »). Historique des activités : stratégie officielle `PublishUserActivities` / `UploadUserActivities` (Paramètres peut alors afficher « géré par votre organisation »).
 - **Compte connecté** (v1.4.1) : les réglages « utilisateur » (Confidentialité, Mode Jeu, Game Bar, jeux en fenêtre, souris, programmes au démarrage, applis du Debloat) vont dans le profil du compte connecté à la session Windows, celui que lit Paramètres (`HKEY_USERS\<SID>`), même quand Unpark est élevé sous un autre compte (compte standard qui tape le mot de passe d'un administrateur, ou « Protection administrateur » de Windows 11). Le journal l'indique au démarrage (« Compte d'Unpark (élevé) : … ; compte connecté : … »).
 - **Vérification** (v1.4.1) : après chaque réglage appliqué, Unpark relit l'état à la source que lit Windows (registre du compte connecté, plan d'alimentation, propriétés de la carte réseau, tâches planifiées…). Si rien n'a changé, c'est une erreur claire (« Windows n'a pas pris en compte la modification… »), jamais un succès, et ce qui a été écrit est annulé. Même chose pour les applis du Debloat : une appli encore installée après le retrait est signalée en échec.
+- **Windows Famille** (et Professionnel) : les données de diagnostic obligatoires sont toujours envoyées, c'est le minimum de ces éditions ; Unpark n'écrit jamais `AllowTelemetry = 0`, réservé à Entreprise et Éducation. Le Diagnostic le rappelle sur Windows Famille.
+- Un réglage imposé par une stratégie d'organisation (PC d'entreprise ou d'école) n'est pas proposé.
+- Contacts, calendrier et tâches : décochés par défaut, avec une confirmation (Courrier, Calendrier, Outlook, Teams ou To Do peuvent en avoir besoin). Historique des appels : à laisser si tu passes tes appels avec « Lien avec le téléphone ».
+- Chaque réglage est sauvegardé avant d'être changé ; « Annuler la confidentialité » (section) ou « Tout annuler » (Accueil) remet l'état d'origine exact.
+- Diagnostic, section Windows : ligne « Confidentialité » (nombre de réglages en place, simple information) avec un bouton vers la section.
+
+### Réseau (Diagnostic et Gaming)
+
+Section **Réseau** du Diagnostic (lecture seule, sans nouveau menu) :
+
+- **Type de connexion** : Ethernet ou Wi-Fi, et vitesse de liaison. Ethernet **négocié sous 1 Gb/s** : orange (câble abîmé, trop ancien ou mal enfoncé, port limité).
+- **Wi-Fi** : signal (en % et en dBm), bande **2,4 / 5 / 6 GHz** (API Wi-Fi documentée de Windows, le nom du réseau n'est pas lu), ping jusqu'à la box, et réglages de la carte améliorables (roaming, bande préférée).
+- **Économies d'énergie de la carte réseau** actives (Energy Efficient Ethernet, Green Ethernet…).
+- **Envoi des mises à jour à d'autres PC** (Optimisation de la distribution), avec le volume envoyé ce mois-ci.
+- **Programmes qui utilisent le réseau** pendant la mesure (événements réseau de Windows, en lecture seule : aucun processus n'est ouvert, les anti-triche ne sont jamais listés).
+- **VPN actif** et **cartes réseau virtuelles** connectées (Hyper-V, WSL, VirtualBox, ZeroTier, Tailscale…).
+- **Âge du pilote réseau** (orange au-delà de 2 ans ; bouton vers la page officielle Intel pour les cartes Intel).
+- **Ping vers les serveurs de jeu européens** : temps d'ouverture d'une connexion vers des centres de données Amazon Web Services (Paris, Francfort, Londres, Madrid, Stockholm), utilisés par de nombreux jeux, en plus du ping de 1.1.1.1.
+- **Ping sous charge (bufferbloat)**, seulement quand tu cliques sur **« Tester »** : ping au repos, puis pendant un téléchargement et un envoi qui remplissent la connexion (serveur de test de débit de Cloudflare, environ 25 s, jusqu'à 1 à 2 Go sur une fibre rapide). Un avertissement sur le volume de données s'affiche avant, et le test est **bloqué si Windows marque la connexion comme limitée** (forfait mobile). Vert jusqu'à +30 ms, orange jusqu'à +100 ms, rouge au-delà, avec un conseil pour activer la **QoS** sur les box françaises (Freebox, Livebox, box SFR, Bbox) quand le résultat est mauvais.
+
+Dans **Gaming** et le **Gaming en 1 clic** : « Économies d'énergie de la carte réseau désactivées » (coché) ; « Envoi des mises à jour à d'autres PC désactivé » (décoché, avec l'explication de la mention « géré par votre organisation ») et « Wi-Fi : roaming réduit et 5 GHz préféré » (décoché, optionnel). Tout s'annule, un par un ou avec « Tout annuler ».
+
+Ce qu'Unpark **ne fait pas** : aucun réglage TCP caché (Nagle, `TcpAckFrequency`, `NetworkThrottlingIndex`…), dont l'effet en jeu n'est pas démontré ; aucun pilote. Les propriétés des cartes sont changées par les commandes officielles de Windows (`Set-NetAdapterAdvancedProperty`, puis un seul `Restart-NetAdapter` par carte).
+
+### Liaison PCIe de la carte graphique (Diagnostic, cartes NVIDIA)
+
+La liaison est comparée au **maximum que la carte supporte vraiment**, pas à x16 :
+
+- **Largeur** : les RTX 5050, 5060, 5060 Ti, 4060, 4060 Ti et 3050 de bureau sont câblées en **x8** d'origine. En x8, elles sont en vert (« c'est le maximum de cette carte »). Avertissement seulement si une carte fonctionne en dessous de son maximum (une RTX 3070 en x8, une RTX 4060 dans un port x4), avec le conseil de vérifier le port PCIe principal.
+- **Génération** : la vitesse baisse au repos (Gen 1), c'est normal : simple information. Unpark compare la génération que le PC permet (carte mère, processeur, port) à celle de la carte (Gen 3, 4 ou 5). Si le PC la limite : avertissement pour une carte x8 (chaque génération perdue divise la bande passante par deux), simple information pour une carte x16 (impact faible).
+- Le maximum de la carte vient de sa fiche technique (table des GeForce de bureau, séries 10 à 50) et du pilote (génération maximale de la carte). nvidia-smi annonce parfois x16 pour une carte x8 : ce chiffre n'est plus utilisé comme référence. Carte inconnue (portable, dont les lignes dépendent du fabricant du PC, ou modèle plus récent) : simple information, jamais d'avertissement.
+- Cartes AMD et Intel : la liaison PCIe n'est pas lue (outil nvidia-smi seulement).
+
+> Le mode dynamique a été retiré en v0.9.1. Si tu l'avais activé avec une ancienne version, **Tout annuler** supprime encore sa tâche de démarrage.
+
+## 4. Compatibilité anti-triche
+
+**Unpark ne modifie aucune fonction de sécurité exigée par Valorant (Vanguard) ou les autres anti-triche, n'installe aucun pilote et ne touche jamais aux fichiers des jeux.**
+
+Anti-triche pris en compte : **Riot Vanguard** (Valorant, League of Legends), **FACEIT**, **Easy Anti-Cheat**, **BattlEye**.
+
+- **Jamais touchés** : TPM, Secure Boot, VBS, IOMMU / protection DMA, virtualisation (hyperviseur), Windows Defender, pare-feu, signature des pilotes, services de sécurité de Windows. Aucune commande `bcdedit`, aucun service désactivé.
+- **Aucun pilote** : Unpark n'installe et ne charge aucun pilote noyau. La température du processeur (diagnostic avancé) est lue dans HWiNFO si tu l'as lancé, ou dans les capteurs que Windows expose déjà.
+- **Jeux** : Unpark ne lit, ne modifie, ne supprime ni ne déplace aucun fichier de jeu, et n'ouvre jamais les processus des jeux ni des anti-triche (pas même pour lire leur consommation dans le Diagnostic). Les bibliothèques Steam et Epic sont seulement lues pour savoir sur quel disque sont les jeux.
+- **Intégrité de la mémoire** : si Riot Vanguard est installé (services Windows `vgc` ou `vgk`), le réglage qui la désactive est **bloqué** (grisé), avec l'explication : « Riot Vanguard peut exiger l'Intégrité de la mémoire. La désactiver peut bloquer le lancement de Valorant (erreur VAN: RESTRICTION). » **Annuler** reste possible pour la réactiver. Dans le **Diagnostic**, si Vanguard est installé et qu'elle est désactivée : ligne **orange** avec un bouton **« Réactiver »**.
+- **Démarrage** : les programmes de Riot Vanguard, FACEIT, Easy Anti-Cheat, BattlEye et de Sécurité Windows sont marqués « Protégé » et ne peuvent pas être désactivés.
+- **Debloat** : une appli que la liste d'Unpark ne connaît pas n'est jamais proposée (ce peut être un jeu du Store ou du Game Pass). Les applis d'éditeurs de jeux et d'anti-triche, Gaming Services, les composants Xbox et Sécurité Windows sont toujours protégés, même si on essaie de les retirer de force.
+
+Ces garanties sont vérifiées par des tests automatiques à chaque compilation (`AntiCheatTests`).
+
+### Audit des réglages
+
+| Réglage | Risque pour les anti-triche | Ce qui est fait |
+| --- | --- | --- |
+| Plan d'alimentation Unpark Performance (cœurs, états du processeur, boost, ASPM, USB, disque, Wi-Fi) | Aucun | Réglages d'alimentation uniquement |
+| Mode Jeu, enregistrement Game Bar, jeux en fenêtre | Aucun | — |
+| HAGS (planification GPU) | Aucun | Fonction d'affichage, pas de sécurité |
+| Accélération de la souris | Aucun | — |
+| Économies d'énergie de la carte réseau, roaming et bande Wi-Fi | Aucun | Propriétés officielles du pilote de la carte (`Set-NetAdapterAdvancedProperty`), aucun pilote, aucun réglage TCP |
+| Envoi des mises à jour à d'autres PC | Aucun | Stratégie officielle de Windows (`DODownloadMode`) |
+| Confidentialité (Paramètres → Confidentialité et sécurité) | Aucun | Réglages de l'utilisateur et autorisations des applis ; aucune fonction de sécurité touchée |
+| Vrai arrêt du PC (veille prolongée / démarrage rapide) | Aucun | `powercfg /hibernate` et la case officielle du démarrage rapide |
+| Dossiers de jeux exclus de l'indexation | Aucun | API de la Recherche Windows (règles d'exclusion), aucun fichier de jeu touché |
+| **Intégrité de la mémoire désactivée** | **Incompatible avec Riot Vanguard** ; à surveiller pour les autres | **Bloqué si Vanguard est installé**, jamais dans le 1 clic, avertissement sinon |
+| Gaming en 1 clic | Aucun | N'inclut jamais l'Intégrité de la mémoire |
+| Démarrage | À surveiller (désactiver l'icône d'un anti-triche ou de Sécurité Windows) | **Corrigé** : ces programmes sont protégés |
+| Debloat | À surveiller (une appli inconnue pouvait être un jeu du Store) | **Corrigé** : applis inconnues jamais proposées, éditeurs de jeux et d'anti-triche protégés |
+| Nettoyage (temporaires, cache Windows Update, corbeille) | Aucun | Fichiers en cours d'utilisation et de moins de 2 h épargnés ; Windows Update seulement mis en pause, puis relancé |
+| Optimisation des lecteurs (TRIM / défragmentation) | Aucun | Outil de Windows (`defrag.exe`) |
+| Fréquence de l'écran (Diagnostic) | Aucun | — |
+| Diagnostic | Aucun (lecture seule) | **Durci** : les processus des anti-triche ne sont jamais ouverts. Réseau : événements de Windows lus sans ouvrir de processus, anti-triche jamais listés |
+| Diagnostic avancé (charge processeur, RAM, carte graphique, SSD) | Aucun | Refusé si un jeu est ouvert, arrêt si un jeu est lancé pendant le test ; aucun pilote, processus des jeux et anti-triche jamais ouverts. Vérifié avec Valorant (Vanguard) |
+| Mises à jour d'Unpark, point de restauration | Aucun | — |
+
+## 5. Mises à jour
+
+À partir de la **v0.10.0**, Unpark se met à jour tout seul, comme Steam ou Discord :
+
+1. Au démarrage, en arrière-plan (sans ralentir l'ouverture), Unpark regarde s'il existe une nouvelle version sur GitHub (`3vespa/unpark`). Sans Internet, rien ne s'affiche.
+2. Si oui, il la télécharge pendant que tu continues : un bandeau vert en haut affiche « Mise à jour vX.Y.Z en cours de téléchargement… » avec la progression.
+3. Une fois prête : **« Redémarrer maintenant »** ferme Unpark et le relance sur la nouvelle version en quelques secondes. Si tu ne cliques pas, elle s'installe toute seule à la **prochaine ouverture**, avant l'affichage de la fenêtre. Unpark ne redémarre jamais pendant une opération en cours (optimisation de disque, application de réglages…).
+4. Le fichier `.exe` garde **son nom et son emplacement** (s'il s'appelle `Unpark-v0.10.0.exe`, il garde ce nom même une fois à jour : la vraie version s'affiche en bas du menu). Tes réglages et la sauvegarde « Tout annuler » sont conservés.
+
+**Sécurité** : chaque mise à jour est signée (Ed25519) et Unpark vérifie la signature et l'empreinte SHA-256 avant de l'installer, uniquement en HTTPS et uniquement depuis les releases de `3vespa/unpark`. Une mise à jour qui ne correspond pas est refusée avec un message clair, et ta version actuelle reste intacte. Si le remplacement échoue à n'importe quelle étape, l'ancienne version est remise en place.
+
+**Désactiver** : **Accueil → Mises à jour → décocher « Mettre à jour Unpark automatiquement »**. Unpark ne se connecte alors plus du tout à GitHub ; tu télécharges les nouvelles versions toi-même.
+
+> Depuis la v0.9.1 ou avant, télécharge la v0.10.0 une dernière fois à la main : les anciennes versions ne savent pas se mettre à jour.
+
+## 6. Tout annuler
+
+Trois niveaux, du plus simple au plus radical :
+
+1. **Un seul réglage** : bouton **Annuler** à côté du réglage (ou « Supprimer le plan Unpark »).
+2. **Tout d'un coup** : **Accueil → Tout annuler** (ou **Gaming en 1 clic → Tout annuler**). Unpark remet chaque réglage **exactement** comme il était avant, pas une valeur « par défaut ».
+3. **Si Unpark ne s'ouvre plus** : utilise le point de restauration de Windows.
+   Démarrer → tape **« Créer un point de restauration »** → bouton **Restauration du système** → choisis **« Avant modifications Unpark »**.
+
+> Le nettoyage et les applis retirées (Debloat) ne reviennent pas avec « Tout annuler ». Les applis se réinstallent depuis le Microsoft Store (page Debloat → « Réinstaller (Store) »).
+
+## 7. En cas de souci
+
+- **Aide en ligne** : https://unpark.fr/aide (messages d'erreur de Windows, antivirus, vérification du fichier, questions fréquentes).
+- **Journal** : chaque action est notée dans `%AppData%\Unpark\logs\` (Accueil → « Ouvrir les journaux »). Envoie le fichier du jour sur le [Discord](https://discord.unpark.fr), ou partage ton rapport depuis le Diagnostic (« Partager le rapport » ou « Copier le rapport »).
+- **Mise à jour** : elle marche de la même façon pour la version installée (dans `C:\Program Files\Unpark`) et pour la version portable ; la version affichée dans les Applications installées suit. L'ancienne version est gardée à côté de l'exe (`….exe.old`) jusqu'au lancement suivant. Si une mise à jour a mal tourné et qu'Unpark ne s'ouvre plus, supprime le nouvel exe et retire `.old` du nom de l'ancien (ex. `Unpark.exe.old` → `Unpark.exe`).
+- **Sauvegarde** : les réglages d'origine sont dans `%AppData%\Unpark\backup.json`. **Ne supprime pas ce fichier** tant que des réglages Unpark sont actifs, sinon « Tout annuler » ne pourra plus les remettre.
+- **Infos système → Copier le résumé** pour décrire ton PC en une seconde.
+
+## Licence
+
+Unpark est un logiciel libre, distribué sous licence **GNU GPL version 3** (texte complet : [`LICENSE`](LICENSE)). Tu peux l'utiliser, l'étudier, le modifier et le redistribuer ; toute version modifiée que tu diffuses doit rester sous GPL-3.0, avec son code source.
+
+**Le nom « Unpark » et le logo d'Unpark ne sont pas couverts par la licence.** Cela vaut pour le logo dans tous ses fichiers (`site/logo.svg`, `site/favicon.svg`, `site/favicon.ico`, `site/apple-touch-icon.png`, `src/Unpark/Assets/Unpark.ico`, `installer/welcome.bmp`, `installer/header.bmp`). Une version modifiée diffusée par quelqu'un d'autre doit porter un autre nom et un autre logo.
+
+Composants tiers inclus dans l'appli, chacun sous sa propre licence libre : environnement .NET (MIT), CommunityToolkit.Mvvm (MIT), BouncyCastle (MIT). Police du site : Space Grotesk (OFL, `site/fonts/`).
+
+## Politique de signature du code (Code signing policy)
+
+Statut : les versions ne sont **pas encore signées avec un certificat Windows** (Authenticode) ; Windows SmartScreen peut donc afficher un avertissement pour cette appli peu téléchargée. Une signature Windows sera de nouveau demandée plus tard.
+
+- Vérification : l'empreinte SHA-256 de chaque fichier est publiée sur le site et dans les notes de version ; chaque fichier publié a une signature Ed25519 (`.sig`), vérifiée par la mise à jour intégrée avec la taille et l'empreinte avant toute installation.
+- Auteur, relecteur et publication des versions : [3vespa](https://github.com/3vespa).
+- Confidentialité : Unpark se connecte tout seul seulement à GitHub, pour la mise à jour automatique (désactivable sur l'Accueil). Le Diagnostic, quand tu le lances, mesure ta connexion (ping de 1.1.1.1 et de la box, centres de données de jeux, test de débit à la demande). Il n'y a ni statistiques en arrière-plan ni compte, et les journaux restent sur le PC. Aucune donnée envoyée sans ton accord : à partir de la v1.4.0, « Partager le rapport » envoie un rapport anonymisé à unpark.fr seulement après aperçu et clic sur « Envoyer ».
+  Politique de confidentialité : https://unpark.fr/confidentialite.
+
+La politique complète est sur https://unpark.fr/signature.
+
+---
+
+## Pour le développeur (compilation sur le serveur Linux)
+
+```bash
+./build.sh            # tests + publication → releases/Unpark-vX.Y.Z.exe (SHA-256 affiché)
+./build.sh --force    # remplace l'exe de la même version
+```
+
+- La version se change dans `src/Directory.Build.props` (`<Version>`) ; elle s'affiche dans l'appli.
+- Il faut le **SDK .NET 10 officiel de Microsoft** (LTS, maintenu jusqu'en novembre 2028) dans `~/.dotnet` : celui d'Ubuntu ne contient pas WPF. Le SDK est fixé par `global.json` (branche 10.0). Installation, **sans sudo** (script officiel, dans ton dossier personnel) :
+  ```bash
+  curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+  bash /tmp/dotnet-install.sh --channel 10.0 --install-dir ~/.dotnet --no-path
+  ```
+- `src/Unpark.Tests/Fixtures/v0.13.0/` : fichiers de `%AppData%\Unpark` écrits par la vraie v0.13.0 (.NET 8). Les tests vérifient que la version actuelle les relit sans perte (sauvegarde « Tout annuler » comprise). `Fixtures/signatures/` : vraies signatures de mise à jour, vérifiées par les tests.
+- Exe autonome (self-contained, single-file, win-x64, ~70 Mo), manifeste `requireAdministrator`.
+
+```
+src/Unpark/         interface WPF (MVVM CommunityToolkit.Mvvm, thème sombre)
+src/Unpark.Core/    logique : réglages réversibles (IsApplied/Apply/Revert), sauvegarde, journal,
+                    point de restauration, plan d'alimentation, Gaming, Démarrage, Nettoyage, disques, Debloat, infos
+src/Unpark.Tests/   tests automatiques (tournent sous Linux, Windows simulé)
+releases/           exe publiés (pas dans git)
+```
+
+### Mesurer les performances (sur le PC Windows)
+
+`scripts/measure.ps1` mesure, sans rien modifier : temps jusqu'à la fenêtre utilisable (1er lancement à part, puis médiane), mémoire au repos, temps de changement de page (1re et 2e ouverture) et taille de l'exe. Dans un **PowerShell en administrateur** (sinon la fenêtre UAC fausse les temps), dans le dossier des exe :
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\measure.ps1 -Exe .\Unpark-v0.10.1.exe, .\Unpark-v0.11.0.exe
+```
+
+Résultats : tableau à l'écran et fichier CSV sur le Bureau. Un exe qui plante est noté en erreur sans arrêter les autres.
+
+### Comparer des variantes du plan d'alimentation (sur le PC Windows)
+
+`scripts/power-variants.ps1` crée des plans de test sans passer par l'appli, pour les comparer en jeu avec le même protocole. PowerShell en administrateur : `-Installer`, puis `-Utiliser Equilibre|Unpark|V1|V2|V3` avant chaque série, `-Exporter` (valeurs réelles de chaque plan, fichier sur le Bureau), et `-Retirer` à la fin (plan et mode d'origine remis, plans de test supprimés).
+
+- **Equilibre** : plan Équilibré de Windows, mode par défaut. **Unpark** : Unpark Performance actuel.
+- **V1** : Équilibré + mode « Meilleures performances ». **V2** : copie d'Équilibré avec les cœurs jamais stationnés + « Meilleures performances ». **V3** : V2 + préférence performances/énergie à 10 et boost « Agressif ».
+- Protocole : même jeu, même scène, mêmes réglages graphiques ; 1 minute d'attente après chaque changement de plan ; au moins 5 passages par variante, en alternant l'ordre (A B C D E, puis E D C B A) pour ne pas avantager une variante par la chaleur ; noter FPS moyen et 1 % low de chaque passage, plus la température et la fréquence du processeur (HWiNFO).
+
+### Logo, site et publication
+
+```bash
+python3 scripts/make-icons.py      # régénère les icônes (exe, favicon) à partir du logo
+./scripts/prepare-release.sh       # met le site à jour (version, taille, date, SHA-256) et écrit releases/notes-vX.Y.Z.md
+```
+
+- `site/` : site vitrine statique (HTML + CSS, aucune dépendance, aucun script dans le navigateur ; police Space Grotesk hébergée sur place, licence OFL dans `site/fonts/`). Publié comme **Worker Cloudflare à fichiers statiques** : `wrangler.jsonc` à la racine (`npx wrangler deploy`), en-têtes dans `site/_headers`, page `site/404.html` pour les adresses inconnues. La page d'accueil passe par le code du Worker (`worker/index.js`) : il y écrit sous le bouton le total des téléchargements de tous les `Unpark-Setup-v*.exe` des versions publiées (pré-versions de test et brouillons exclus), lu sur l'API publique GitHub par le Worker (jamais par les visiteurs) et gardé une heure en cache ; si GitHub ne répond pas, le dernier chiffre lu (24 h au plus) est gardé, sinon la ligne reste cachée. Facultatif : un jeton GitHub en lecture seule (`npx wrangler secret put GITHUB_TOKEN`) évite de dépendre de la limite de GitHub pour les appels sans jeton.
+- **https://unpark.fr/api/stats** (lecture seule, JSON) : `{"setupDownloads": 1234, "latestVersion": "1.0.1", "updatedAt": "…"}`. Même chiffre (pré-versions et brouillons exclus) et même cache que la page d'accueil (GitHub lu au plus une fois par heure ; dernier chiffre gardé 24 h si GitHub ne répond pas). Sans chiffre récent : statut 503, valeurs `null`, rien d'inventé. Utilisé par la commande `+stats` et le salon compteur du bot Discord. Tests du Worker : `node --test worker/*.test.mjs`.
+- **Rapports en ligne** (`worker/reports.js`, à partir de la v1.4.0) : bouton « Partager le rapport » du Diagnostic (aperçu, trois cases, rien n'est envoyé avant « Envoyer »). Le rapport est fabriqué et anonymisé dans l'appli (`src/Unpark.Core/Sharing/` : nom du PC, utilisateur, IP, MAC, chemins, e-mails retirés ; ni nom de connexion réseau ni dossiers de jeux), puis revérifié champ par champ par le Worker (champ inconnu = refus, 256 Ko au plus, 3 envois par minute et par IP, IP jamais enregistrée).
+  - Adresses : `POST /api/reports`, `GET|DELETE /api/reports/{id}` (en-tête `X-Delete-Code`), `/r/{id}` (lien privé), `/p/{idPublic}` (version publique réduite, autre identifiant), `/rapports` (derniers rapports publics), `DELETE /api/admin/reports/{id ou idPublic}` (en-tête `Authorization: Bearer <ADMIN_TOKEN>`). Pages sans aucun script (CSP), `noindex`, textes échappés.
+  - Stockage : rapports complets dans le bucket R2 `unpark-rapports` (juridiction UE), index et statistiques dans la base D1 `unpark-rapports` (tables créées par le Worker au premier appel). Identifiants et codes de suppression de 128 bits ; seule l'empreinte SHA-256 du code est gardée. Tâche quotidienne : rapports non ouverts depuis 1 an et statistiques de plus de 2 ans effacés.
+  - Dans l'appli : « Mes rapports en ligne » liste les envois de ce PC (`%AppData%\Unpark\rapports-en-ligne.json`, codes chiffrés par DPAPI) avec un bouton Supprimer.
+  - Secrets à créer dans Cloudflare (jamais dans le dépôt) : `ADMIN_TOKEN` (suppression par l'administrateur) et `BACKUP_TOKEN` (sauvegarde, lecture seule).
+  - Sauvegarde : `GET /api/admin/export` (une ligne JSON par enregistrement), et `GET /api/admin/export/reports?after=…` (rapports complets R2, par pages de 100), tirés chaque nuit par le serveur maison avec `scripts/backup/` (script, service et minuterie systemd ; utilisateur temporaire sans droits, jeton passé par `LoadCredential`, sauvegardes gzip dans `/var/lib/unpark-backup` : `rapports-AAAA-MM-JJ.ndjson.gz` pour la base, `rapports-r2-AAAA-MM-JJ.ndjson.gz` pour les rapports, 60 jours gardés). Installation sur le serveur (une fois ; la 4e commande demande le jeton sans l'afficher, `read -s` exige bash) :
+    ```bash
+    sudo install -m 755 scripts/backup/unpark-backup.sh /usr/local/bin/
+    sudo install -m 644 scripts/backup/unpark-backup.service scripts/backup/unpark-backup.timer /etc/systemd/system/
+    sudo install -d -m 700 /etc/unpark-backup
+    sudo bash -c 'umask 077; read -rs -p "Jeton de sauvegarde : " t; echo; printf "Authorization: Bearer %s\n" "$t" > /etc/unpark-backup/header'
+    sudo systemctl daemon-reload && sudo systemctl enable --now unpark-backup.timer
+    sudo systemctl start unpark-backup.service && journalctl -u unpark-backup -n 3
+    ```
+    Après une mise à jour du script : refaire seulement la 1re commande.
+- L'exe (~70 Mo) va sur **GitHub Releases** : Cloudflare refuse les fichiers statiques de plus de 25 Mo.
+- `scripts/release.conf` : le dépôt GitHub des releases (`pseudo/depot`).
+- `prepare-release.sh` ne publie rien : il signe l'exe et l'installateur, met à jour le site, puis affiche la commande `gh release create` (installateur, exe portable et leurs `.sig`).
+- Le site se déploie tout seul quand `main` est poussé (Worker Cloudflare relié au dépôt GitHub) : ne pousser une modification du site qu'au moment de publier.
+- Adresse du site : **https://unpark.fr** (et www.unpark.fr), domaine acheté chez LWS, serveurs DNS confiés à Cloudflare, relié au Worker comme domaine personnalisé (tableau de bord Cloudflare). L'ancienne adresse https://unpark.vespa.workers.dev reste en ligne (`workers_dev: true` dans `wrangler.jsonc`) ; la page indique unpark.fr comme adresse principale (`canonical`). **https://discord.unpark.fr** redirige vers l'invitation Discord (règle de redirection Cloudflare) : pour changer d'invitation, modifier seulement cette règle.
+
+### Compilation GitHub Actions
+
+`.github/workflows/build.yml` compile Unpark sur les machines de GitHub à chaque push sur `main`, à chaque pull request et à chaque tag : tests, exe et installateur. **Il ne publie rien et ne crée jamais de release** ; la publication reste faite à la main depuis le serveur (`prepare-release.sh`, signature Ed25519, `gh release`).
+
+- Les fichiers **non signés** sont gardés 14 jours dans l'onglet Actions (artefact `Unpark-vX.Y.Z-non-signe`), pour vérifier que la compilation de GitHub marche.
+- Signature Windows (Authenticode) : étapes prêtes mais **inactives** tant que leur configuration n'existe pas dans les réglages du dépôt (détails en tête de `.github/workflows/build.yml`). Une fois actives, sur un tag `vX.Y.Z` : `Unpark.exe` et le désinstalleur `uninstall.exe` sont signés, puis l'installateur, refait avec ces deux fichiers signés par `scripts/ci-installer.sh`. Résultat : artefact `Unpark-vX.Y.Z` (exe et installateur signés, `SHA256SUMS.txt`), à publier à la main.
+- Le désinstalleur est fabriqué par `makensis` lui-même : `build.sh --ci` le copie dans `releases/uninstall.exe` (`-DUNINSTALLER_OUT`), puis le 2e passage le remplace par sa version signée (`-DSIGNED_UNINSTALLER`, `!uninstfinalize` dans `installer/unpark.nsi`). `scripts/authenticode-same.py` vérifie à chaque étape que le fichier signé est exactement le fichier compilé, plus une signature, et rien d'autre ; sinon tout s'arrête.
+- Seuls les fichiers dont le produit est « Unpark », l'éditeur « Unpark » et la version celle du tag sont signés.
+
+### Installateur (NSIS)
+
+- **NSIS 3** sur le serveur, une seule fois : `sudo apt install nsis` (compilateur `makensis`, paquet officiel d'Ubuntu). Aucun module tiers.
+- `installer/unpark.nsi` : assistant en français (Bienvenue, dossier, options, installation, terminé), raccourcis menu Démarrer et bureau, entrée « Applications installées » (`HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Unpark`, vue 64 bits, éditeur « Unpark »), désinstalleur (`Unpark.exe --tout-annuler`, question séparée sur `%AppData%\Unpark`, suppression de ses seuls fichiers).
+- `installer/welcome.bmp`, `installer/header.bmp` : images de l'assistant, générées par `scripts/make-icons.py`.
+- `build.sh` compile l'installateur après l'exe (`makensis -WX` : un avertissement arrête la compilation) → `releases/Unpark-Setup-vX.Y.Z.exe`. Il contient le même exe, installé sous le nom fixe `Unpark.exe`.
+- L'installateur est signé comme l'exe (`.sig`, même format). L'appli refuse de l'utiliser comme mise à jour : le nom signé n'est pas `Unpark-vX.Y.Z.exe`. La mise à jour automatique remplace toujours l'exe sur place, installé ou portable ; `InstalledCopy` corrige ensuite la version affichée.
+- Épinglage : la version installée a un chemin fixe et un raccourci dans le menu Démarrer (comme ParkControl), sans identifiant d'application forcé. Le journal note au lancement d'où tourne l'exe (« version installée » ou « version portable »).
+
+### Clé de signature des mises à jour
+
+La mise à jour intégrée n'installe qu'un exe signé avec la clé Ed25519 d'Unpark.
+
+- **Clé privée** : `~/.config/unpark/update-signing-key.pem` sur le serveur de compilation (dossier en `700`, fichier en `600`). Elle est **hors du dépôt** et ne doit jamais être commitée, envoyée sur Discord ou copiée sur un cloud non chiffré. Elle a été créée par `scripts/make-signing-key.sh`, qui refuse d'en écraser une existante.
+- **Clé publique** : dans `src/Unpark.Core/Updates/UpdateKeys.cs` (elle peut être publique).
+- **Signature** : `scripts/prepare-release.sh` appelle `scripts/sign-update.sh`, qui écrit `releases/Unpark-vX.Y.Z.exe.sig` (version, nom, taille, SHA-256 de l'exe, et la signature de ces lignes). Le script vérifie que la clé privée correspond bien à la clé publique de l'appli.
+- **La sauvegarder** (à faire tout de suite) : c'est un petit fichier texte de 3 lignes. Copie son contenu (`cat ~/.config/unpark/update-signing-key.pem`) dans une **note sécurisée d'un gestionnaire de mots de passe** (Bitwarden, KeePassXC…), et/ou une copie chiffrée sur une clé USB : `gpg -c ~/.config/unpark/update-signing-key.pem` (donne un `.pem.gpg`, protégé par une phrase de passe). Pour la remettre : recopier le fichier au même endroit puis `chmod 600`.
+- **Si elle est perdue** : impossible de signer de nouvelles versions. Les applis déjà installées ne se mettront plus à jour toutes seules : il faudra créer une nouvelle clé, publier une version avec la nouvelle clé publique, et que chacun la télécharge une fois à la main.
+- **Si elle a fuité** : même chose (nouvelle clé, nouvelle version à télécharger à la main). Pour piéger une mise à jour, il faudrait à la fois la clé ET un accès en écriture aux releases de `3vespa/unpark` : protège aussi ton compte GitHub (double authentification).
+
+**Tester une mise à jour avant de publier** : compile une version plus récente, signe-la (`scripts/sign-update.sh releases/Unpark-vX.Y.Z.exe X.Y.Z`), copie l'exe et son `.sig` dans un dossier du PC Windows, puis lance l'ancienne version avec `--maj-depuis "C:\chemin\du\dossier"`. Mêmes vérifications qu'un téléchargement (signature, version plus récente, SHA-256), puis le bandeau « Redémarrer maintenant » s'affiche. Rien n'est téléchargé dans ce mode.
