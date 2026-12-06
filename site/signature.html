@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Politique de signature du code (Code signing policy) — Unpark</title>
-  <meta name="description" content="Comment les fichiers d'Unpark sont construits et signés, qui approuve chaque signature, et ce que l'appli envoie sur Internet.">
+  <meta name="description" content="Comment vérifier les fichiers d'Unpark (SHA-256, signature Ed25519 des mises à jour), pourquoi Windows peut afficher un avertissement, et ce que l'appli envoie sur Internet.">
   <meta name="theme-color" content="#0F1115">
   <link rel="canonical" href="https://unpark.fr/signature">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -32,38 +32,38 @@
       <p class="lead">Code signing policy</p>
 
       <div class="card policy-status">
-        <p><strong>Statut :</strong> demande de signature gratuite pour les logiciels libres en cours auprès de SignPath Foundation.
-          Les versions publiées jusqu'ici (v1.0.3 comprise) <strong>ne sont pas encore signées</strong> par Authenticode : Windows affiche
-          « Éditeur inconnu ». Cette page sera mise à jour dès la première version signée.</p>
+        <p><strong>Statut :</strong> les versions d'Unpark <strong>ne sont pas encore signées avec un certificat Windows</strong> (Authenticode) :
+          Windows affiche « Éditeur inconnu ». Elles sont protégées autrement, comme expliqué ci-dessous. Cette page sera mise à jour si une signature Windows est ajoutée.</p>
       </div>
 
-      <h2>Signature</h2>
-      <p>Free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a>.</p>
-      <p>Les fichiers signés affichent l'éditeur <strong>« SignPath Foundation »</strong> (clic droit sur le fichier → Propriétés → Signatures numériques).
-        Sont signés, et seulement eux :</p>
+      <h2>Pourquoi Windows peut afficher un avertissement</h2>
+      <p>Windows SmartScreen prévient pour toute appli qui n'est pas signée avec un certificat reconnu par Microsoft et qui a encore été peu téléchargée : c'est le cas d'Unpark, et ce n'est pas le signe d'un virus.</p>
+
+      <h2>Comment vérifier les fichiers</h2>
       <ul>
-        <li><code>Unpark-Setup-vX.Y.Z.exe</code> : l'installateur ;</li>
-        <li><code>Unpark-vX.Y.Z.exe</code> : l'appli (version portable, la même que celle installée sous le nom <code>Unpark.exe</code>) ;</li>
-        <li><code>uninstall.exe</code> : le désinstalleur, placé par l'installateur dans le dossier d'Unpark.</li>
+        <li><strong>Empreinte SHA-256</strong> : l'empreinte de chaque fichier (installateur et version portable) est affichée sur la <a href="/#telechargement">page de téléchargement</a>
+          et dans les notes de chaque version sur <a href="https://github.com/3vespa/unpark/releases">GitHub</a>. Pour la comparer, dans PowerShell :
+          <code>Get-FileHash .\Unpark-Setup-vX.Y.Z.exe</code>.</li>
+        <li><strong>Mises à jour automatiques signées (Ed25519)</strong> : chaque fichier publié est accompagné d'une signature <code>.sig</code> faite avec la clé privée d'Unpark,
+          qui ne quitte pas l'ordinateur de l'auteur. La mise à jour intégrée vérifie cette signature, et la taille et l'empreinte du fichier, avant d'installer quoi que ce soit :
+          un fichier modifié ou venu d'ailleurs est refusé.</li>
+        <li>Les fichiers se téléchargent depuis GitHub (<code>github.com/3vespa/unpark/releases</code>), en HTTPS.</li>
       </ul>
-      <p>Aucun fichier d'un autre projet n'est signé avec ce certificat. Nom de produit : « Unpark » ; version : celle de la release (par exemple 1.0.3).</p>
 
       <h2>Comment les fichiers sont construits</h2>
       <ul>
         <li>Le code source est public : <a href="https://github.com/3vespa/unpark">github.com/3vespa/unpark</a>, sous licence <a href="https://github.com/3vespa/unpark/blob/main/LICENSE">GPL-3.0</a>.</li>
-        <li>Chaque version est compilée à partir de ce code par <a href="https://github.com/3vespa/unpark/actions/workflows/build.yml">GitHub Actions</a>, sur les machines hébergées par GitHub, à partir du tag de la version (<code>vX.Y.Z</code>).
-          Le script de compilation (<code>build.sh</code>) et le script de l'installateur (<code>installer/unpark.nsi</code>) sont dans le dépôt.</li>
-        <li>Les fichiers compilés sont envoyés à SignPath, qui vérifie qu'ils viennent bien de cette compilation. <strong>Chaque demande de signature est approuvée à la main</strong> par un approbateur (voir ci-dessous) : rien n'est signé automatiquement.</li>
-        <li>Les composants tiers inclus dans l'appli (environnement .NET, CommunityToolkit.Mvvm, BouncyCastle) sont des logiciels libres ; ils ne sont pas signés séparément avec ce certificat.</li>
-        <li>Indépendamment d'Authenticode, la mise à jour intégrée n'installe qu'un exe signé avec la clé Ed25519 d'Unpark, et le site publie l'empreinte SHA-256 de chaque fichier.</li>
+        <li>Le script de compilation (<code>build.sh</code>) et le script de l'installateur (<code>installer/unpark.nsi</code>) sont dans le dépôt : chacun peut recompiler Unpark lui-même.
+          Une compilation automatique par <a href="https://github.com/3vespa/unpark/actions/workflows/build.yml">GitHub Actions</a> vérifie aussi chaque modification.</li>
+        <li>Les composants tiers inclus dans l'appli (environnement .NET, CommunityToolkit.Mvvm, BouncyCastle) sont des logiciels libres.</li>
       </ul>
 
       <h2>Rôles de l'équipe</h2>
       <ul>
         <li><strong>Auteurs (committers) et relecteurs (reviewers)</strong> : <a href="https://github.com/3vespa">3vespa</a>. Toute modification proposée par quelqu'un d'autre est relue avant d'être intégrée.</li>
-        <li><strong>Approbateurs (approvers)</strong> : <a href="https://github.com/3vespa">3vespa</a>.</li>
+        <li><strong>Publication des versions</strong> : <a href="https://github.com/3vespa">3vespa</a>, seul détenteur de la clé de signature des mises à jour.</li>
       </ul>
-      <p>Les comptes GitHub et SignPath des membres de l'équipe sont protégés par la double authentification.</p>
+      <p>Le compte GitHub de l'équipe est protégé par la double authentification.</p>
 
       <h2>Confidentialité</h2>
       <p>Politique de confidentialité complète : <a href="/confidentialite">unpark.fr/confidentialite</a>.</p>
@@ -88,11 +88,11 @@
 
       <h2 lang="en">Code signing policy (English summary)</h2>
       <div lang="en">
-        <p>Free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a>.</p>
-        <p><strong>Status:</strong> application pending. Releases up to and including v1.0.3 are not Authenticode-signed yet.</p>
+        <p><strong>Status:</strong> Unpark releases are not signed with a Windows (Authenticode) certificate yet. Windows SmartScreen may warn about apps that are not signed with a certificate trusted by Microsoft and are still rarely downloaded; this does not mean the file is malicious.</p>
         <ul>
-          <li><strong>Signed files:</strong> the installer <code>Unpark-Setup-vX.Y.Z.exe</code>, the application <code>Unpark-vX.Y.Z.exe</code> and the uninstaller <code>uninstall.exe</code>, all built from <a href="https://github.com/3vespa/unpark">the public repository</a> (GPL-3.0) by GitHub Actions on GitHub-hosted runners. Every signing request is approved manually.</li>
-          <li><strong>Committers and reviewers:</strong> <a href="https://github.com/3vespa">3vespa</a>. <strong>Approvers:</strong> <a href="https://github.com/3vespa">3vespa</a>. All team members use multi-factor authentication.</li>
+          <li><strong>Verification:</strong> the SHA-256 hash of every file (installer and portable app) is published on the download page and in the GitHub release notes. Every published file comes with an Ed25519 signature (<code>.sig</code>) made with Unpark's private key; the built-in updater checks this signature, the size and the hash before installing anything.</li>
+          <li><strong>Build:</strong> built from <a href="https://github.com/3vespa/unpark">the public repository</a> (GPL-3.0) with the build and installer scripts it contains.</li>
+          <li><strong>Committers and reviewers:</strong> <a href="https://github.com/3vespa">3vespa</a>. The team's GitHub account uses multi-factor authentication.</li>
           <li><strong>Privacy</strong> (<a href="/confidentialite">privacy policy</a>)<strong>:</strong> this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it (such as the network measurements of the Diagnostic, run only when the user starts it, or sharing a diagnostic report to <code>unpark.fr</code>, only after the user reviews it and clicks “Send”), with one exception: the automatic update check (enabled by default, can be turned off on the Home page), which queries <code>api.github.com</code> for the latest release and downloads it from <code>github.com</code>. No data sent without the user's consent, no accounts, no ads; logs and diagnostics stay on the PC unless the user chooses to share a report.</li>
         </ul>
       </div>

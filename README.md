@@ -11,7 +11,7 @@ Fonctionne sur **Windows 10 (22H2)** et **Windows 11**. Rien à installer : c'es
 Deux façons, au choix (sur le site : https://unpark.fr) :
 
 **Installateur (conseillé)** : `Unpark-Setup-vX.Y.Z.exe`
-1. Double-clique dessus. **Windows SmartScreen bloque ?** C'est normal : l'appli n'a pas encore de signature Windows (demande en cours, voir [Politique de signature du code](#politique-de-signature-du-code-code-signing-policy)). Clique sur **« Informations complémentaires »**, puis sur **« Exécuter quand même »**, puis **Oui** à la demande d'autorisation.
+1. Double-clique dessus. **Windows SmartScreen bloque ?** C'est normal : l'appli n'a pas encore de signature Windows (voir [Politique de signature du code](#politique-de-signature-du-code-code-signing-policy)). Clique sur **« Informations complémentaires »**, puis sur **« Exécuter quand même »**, puis **Oui** à la demande d'autorisation.
 2. Assistant : **Bienvenue** → **dossier** (par défaut `C:\Program Files\Unpark`) → cases **« Créer un raccourci sur le bureau »** et **« Lancer Unpark à la fin »** → installation → terminé.
 3. Unpark est dans le **menu Démarrer** (clic droit → **Épingler à la barre des tâches** pour l'avoir sous la main) et dans **Paramètres → Applications installées**, avec son icône et sa version.
 4. Réinstaller par-dessus (nouvelle version téléchargée à la main) met à jour proprement, sans doublon, en gardant tes réglages.
@@ -277,9 +277,7 @@ Composants tiers inclus dans l'appli, chacun sous sa propre licence libre : envi
 
 ## Politique de signature du code (Code signing policy)
 
-Statut : **demande en cours** auprès de SignPath Foundation (signature gratuite pour les logiciels libres). Les versions publiées jusqu'ici ne sont pas signées par Authenticode.
-
-Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+Statut : les versions ne sont **pas signées par Authenticode**. Une première demande à SignPath Foundation (signature gratuite pour les logiciels libres) a été refusée en décembre 2026 (projet trop récent) ; nouvelle demande prévue plus tard. La compilation GitHub Actions et sa configuration SignPath restent prêtes (voir plus bas). En attendant : empreintes SHA-256 publiées et mises à jour signées Ed25519.
 
 - Fichiers signés : l'installateur, l'exe et le désinstalleur d'Unpark, compilés à partir de ce dépôt par GitHub Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml)). Chaque demande de signature est approuvée à la main.
 - Auteurs, relecteurs et approbateurs : [3vespa](https://github.com/3vespa).

@@ -51,7 +51,7 @@
         </a>
         <p class="dl-count" id="setup-downloads" hidden></p>
         <p class="hero-note">Installation classique, désinstallation propre. Tu préfères un seul fichier sans installation ? <a href="https://github.com/3vespa/unpark/releases/download/v1.2.0/Unpark-v1.2.0.exe" data-r-href="url">Version portable (exe seul)</a></p>
-        <p class="signing-note">Free code signing provided by SignPath.io, certificate by SignPath Foundation · <a href="/signature">Politique de signature du code</a> (demande en cours : les versions actuelles ne sont pas encore signées)</p>
+        <p class="signing-note">Pas encore de signature Windows : compare l'empreinte SHA-256 du fichier · <a href="/signature">Signature et vérification des fichiers</a></p>
         <a class="btn-discord" href="https://discord.unpark.fr" target="_blank" rel="noopener">
           <img src="discord.svg" alt="" width="22" height="22"> Rejoindre le Discord
         </a>
@@ -192,14 +192,14 @@
             </dl>
             <a class="btn" href="https://github.com/3vespa/unpark/releases/download/v1.2.0/Unpark-Setup-v1.2.0.exe" data-r-href="setup-url">Télécharger l'installateur</a>
             <a class="link" href="https://github.com/3vespa/unpark/releases/latest" data-r-href="latest">Toutes les versions sur GitHub</a>
-            <p class="signing-note">Free code signing provided by SignPath.io, certificate by SignPath Foundation · <a href="/signature">Politique de signature du code</a> (demande en cours : les versions actuelles ne sont pas encore signées)</p>
+            <p class="signing-note">Pas encore de signature Windows : compare l'empreinte SHA-256 du fichier · <a href="/signature">Signature et vérification des fichiers</a></p>
             <p class="muted">L'installateur met Unpark dans <strong>C:\Program Files\Unpark</strong>, avec un raccourci dans le menu Démarrer (et sur le bureau si tu veux). Il apparaît dans <strong>Paramètres → Applications installées</strong>, d'où tu peux le désinstaller : le désinstalleur propose de remettre tes réglages Windows comme avant.</p>
             <p class="muted"><strong>Version portable</strong> (un seul fichier, rien à installer) : <a href="https://github.com/3vespa/unpark/releases/download/v1.2.0/Unpark-v1.2.0.exe" data-r-href="url">Unpark-v<span data-r="version">1.2.0</span>.exe</a>, <span data-r="size">68 Mo</span>, SHA-256 <code data-r="sha256">e0f3d28e55d294e74627eb4bacf818ab0fb808e39e8d5961ce09e75d62e286bf</code>.</p>
             <p class="muted update-note">Déjà installé ? Unpark télécharge les nouvelles versions tout seul et les installe en un clic (« Redémarrer maintenant ») ou à la prochaine ouverture, que tu aies l'installateur ou la version portable (v0.10.0 et plus). Pour couper : <strong>Accueil → Mises à jour</strong>.</p>
           </div>
           <div class="card">
             <h3>Windows affiche une alerte bleue ?</h3>
-            <p>C'est normal : Unpark n'est pas encore <strong>signé</strong>. Une demande de signature gratuite pour les logiciels libres est en cours (voir la <a href="/signature">politique de signature du code</a>). En attendant, Windows SmartScreen prévient pour toute appli peu téléchargée.</p>
+            <p>C'est normal : Unpark n'est pas encore <strong>signé avec un certificat Windows</strong>, et Windows SmartScreen prévient pour toute appli non signée et encore peu téléchargée. Les mises à jour automatiques, elles, sont vérifiées par une signature Ed25519 (voir <a href="/signature">signature et vérification des fichiers</a>).</p>
             <ol class="steps">
               <li>Clique sur <strong>« Informations complémentaires »</strong>.</li>
               <li>Puis sur <strong>« Exécuter quand même »</strong>.</li>
