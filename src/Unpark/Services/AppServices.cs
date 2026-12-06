@@ -65,6 +65,7 @@ public sealed class AppServices
             id => id == LegacyDynamicAutostart.SettingId ? legacyDynamic : RefreshRate.Resolve(id) ?? Startup.Resolve(id));
         Preferences = new PreferencesStore(Paths.PreferencesFile, Log);
         LastDiagnostic = new DiagnosticStore(Paths.DiagnosticFile, Log);
+        AdvancedHistory = new Unpark.Core.Diagnostics.Advanced.AdvancedHistoryStore(Paths.AdvancedHistoryFile, Log);
         Updates = new UpdateService(new HttpUpdateClient(AppInfo.Version), Log, Paths.UpdatesDir, AppInfo.Version);
         UpdateInstaller = new UpdateInstaller(Log);
         SystemInfo = new SystemInfoService(new WmiHardwareInfoApi(), Registry, Power, Startup);
@@ -116,6 +117,8 @@ public sealed class AppServices
     public PreferencesStore Preferences { get; }
     /// <summary>Dernier diagnostic, réaffiché au lancement suivant.</summary>
     public DiagnosticStore LastDiagnostic { get; }
+    /// <summary>Historique local des diagnostics avancés (comparaison avant / après).</summary>
+    public Unpark.Core.Diagnostics.Advanced.AdvancedHistoryStore AdvancedHistory { get; }
     public UpdateService Updates { get; }
     public UpdateInstaller UpdateInstaller { get; }
 
@@ -191,6 +194,33 @@ public sealed class AppServices
         finally
         {
             Interlocked.Decrement(ref _busyCount);
+            BusyChanged?.Invoke(null);
+        }
+    }
+
+    /// <summary>Bouton « Arrêter » de l'opération en cours, ou null si elle ne peut pas être arrêtée.</summary>
+    public event Action<Action?>? BusyStopChanged;
+
+    /// <summary>
+    /// Opération longue avec un bouton « Arrêter » (diagnostic avancé) : le bouton annule le jeton passé à <paramref name="work"/>,
+    /// qui doit s'arrêter au plus vite et rendre un résultat (partiel).
+    /// </summary>
+    public async Task<T> RunStoppableAsync<T>(string text, Func<IProgress<string>, CancellationToken, Task<T>> work)
+    {
+        using var stop = new CancellationTokenSource();
+        Interlocked.Increment(ref _busyCount);
+        BusyChanged?.Invoke(text);
+        BusyStopChanged?.Invoke(() =>
+        {
+            try { stop.Cancel(); }
+            catch (ObjectDisposedException) { /* déjà terminé */ }
+        });
+        var progress = new Progress<string>(t => BusyChanged?.Invoke(t));
+        try { return await Task.Run(() => work(progress, stop.Token)); }
+        finally
+        {
+            Interlocked.Decrement(ref _busyCount);
+            BusyStopChanged?.Invoke(null);
             BusyChanged?.Invoke(null);
         }
     }

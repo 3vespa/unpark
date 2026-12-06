@@ -32,6 +32,7 @@ public sealed partial class MainViewModel : ObservableObject
         s.StateChanged += RefreshRestart;
         s.NavigateRequested += type => SelectedPage = Pages.FirstOrDefault(p => p.Key == type) ?? SelectedPage;
         s.BusyChanged += text => System.Windows.Application.Current.Dispatcher.Invoke(() => BusyText = text);
+        s.BusyStopChanged += stop => System.Windows.Application.Current.Dispatcher.Invoke(() => BusyStop = stop);
         RefreshRestart();
     }
 
@@ -43,6 +44,21 @@ public sealed partial class MainViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsBusy))]
     private string? _busyText;
     public bool IsBusy => BusyText is not null;
+
+    /// <summary>Arrêt de l'opération en cours (bouton « Arrêter » sur le cache), null si elle ne s'arrête pas.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanStopBusy))]
+    private Action? _busyStop;
+    public bool CanStopBusy => BusyStop is not null;
+
+    [RelayCommand]
+    private void StopBusy()
+    {
+        if (BusyStop is not { } stop) return;
+        BusyStop = null; // un seul clic : le bouton disparaît, le test se termine et affiche son résultat partiel
+        BusyText = "Arrêt en cours…";
+        stop();
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RestartNeeded))]

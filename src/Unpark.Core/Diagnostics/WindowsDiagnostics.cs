@@ -157,6 +157,9 @@ public sealed class WindowsDiagnostics(
         return new StabilityData(whea.Count, whea.Last, kp41.Count, kp41.Last, bsod.Count, bsod.Last);
     }
 
+    /// <summary>Erreurs WHEA du journal Système depuis une heure UTC (diagnostic avancé : erreurs pendant le test).</summary>
+    public static int WheaSince(DateTime startedUtc) => Events(Advanced.AdvancedRules.WheaXPathSince(startedUtc)).Count;
+
     private static (int Count, DateTime? Last) Events(string xpath)
     {
         var query = new EventLogQuery("System", PathType.LogName, xpath) { ReverseDirection = true };

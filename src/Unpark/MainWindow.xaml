@@ -110,6 +110,9 @@
                     <TextBlock Text="{Binding BusyText}" Style="{StaticResource BodyText}" HorizontalAlignment="Center" TextAlignment="Center" />
                     <ProgressBar IsIndeterminate="True" Height="4" Margin="0,16,0,0" Foreground="{StaticResource AccentBrush}"
                                  Background="{StaticResource BorderBrush}" BorderThickness="0" />
+                    <!-- Opérations qui peuvent s'arrêter à tout moment (diagnostic avancé) -->
+                    <Button Content="Arrêter" Command="{Binding StopBusyCommand}" HorizontalAlignment="Center" Margin="0,16,0,0" Padding="20,8"
+                            Visibility="{Binding CanStopBusy, Converter={StaticResource BoolToVis}}" />
                 </StackPanel>
             </Border>
         </Grid>

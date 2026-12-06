@@ -4,6 +4,7 @@ using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Unpark.Core.Diagnostics;
+using Unpark.Core.Diagnostics.Advanced;
 using Unpark.Core.Display;
 using Unpark.Services;
 
@@ -246,6 +247,12 @@ public sealed partial class DiagCheckViewModel : ObservableObject
 
 public sealed record DiagSectionViewModel(string Title, ObservableCollection<DiagCheckViewModel> Checks);
 
+/// <summary>Carte d'un composant du diagnostic avancé, avec la comparaison au test terminé précédent.</summary>
+public sealed record AdvancedResultViewModel(string Title, DiagStatus Status, string Value, string Explanation, string? Comparison)
+{
+    public bool HasComparison => Comparison is not null;
+}
+
 /// <summary>Page « Diagnostic » : lecture seule, résultat vert / orange / rouge, rapport à copier pour Discord.</summary>
 public sealed partial class DiagnosticViewModel : PageViewModel
 {
@@ -255,6 +262,7 @@ public sealed partial class DiagnosticViewModel : PageViewModel
     public DiagnosticViewModel() : base("Diagnostic", "")
     {
         _ = LoadSavedAsync();
+        _ = LoadAdvancedHistoryAsync();
         S.StateChanged += () => _ = RefreshLiveAsync();
     }
 
@@ -335,11 +343,113 @@ public sealed partial class DiagnosticViewModel : PageViewModel
     }
 
     public ObservableCollection<DiagSectionViewModel> Sections { get; } = [];
-    [ObservableProperty] private bool _hasResult;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanCopyReport))]
+    private bool _hasResult;
+    public bool CanCopyReport => HasResult || HasAdvanced;
     [ObservableProperty] private string _summary = "";
     [ObservableProperty] private int _redCount;
     [ObservableProperty] private int _orangeCount;
     [ObservableProperty] private int _greenCount;
+
+    // ---------- Diagnostic avancé ----------
+
+    private AdvancedRun? _advanced;
+    public ObservableCollection<AdvancedResultViewModel> AdvancedResults { get; } = [];
+    /// <summary>Tests précédents, du plus récent au plus ancien.</summary>
+    public ObservableCollection<string> AdvancedHistory { get; } = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanCopyReport))]
+    private bool _hasAdvanced;
+    [ObservableProperty] private string _advancedSummary = "";
+    [ObservableProperty] private string _advancedInfo = "";
+    public bool HasAdvancedHistory => AdvancedHistory.Count > 0;
+
+    private async Task LoadAdvancedHistoryAsync()
+    {
+        try
+        {
+            var history = await Task.Run(S.AdvancedHistory.Load);
+            if (history.Count == 0 || HasAdvanced) return; // un test lancé entre-temps a priorité
+            ShowAdvanced(history[^1], history);
+        }
+        catch (Exception e)
+        {
+            S.Log.Warn($"Historique du diagnostic avancé non réaffiché : {e.Message}");
+        }
+    }
+
+    private void ShowAdvanced(AdvancedRun run, IReadOnlyList<AdvancedRun> history)
+    {
+        _advanced = run;
+        var previous = AdvancedRules.PreviousCompleted(history, run);
+        AdvancedResults.Clear();
+        foreach (var r in run.Results)
+            AdvancedResults.Add(new AdvancedResultViewModel(AdvancedRules.Title(r.Component), r.Status, r.Value, r.Explanation, AdvancedRules.Compare(previous, r)));
+        AdvancedSummary = AdvancedRules.Summary(run);
+        var models = string.Join(" · ", new[] { run.Cpu, run.Gpu }.Where(x => x.Length > 0));
+        AdvancedInfo = $"Test du {run.StartedUtc.ToLocalTime():dd/MM/yyyy à HH:mm}, durée {AdvancedRules.DurationText(run.Duration)}" +
+                       (models.Length > 0 ? $" · {models}" : "");
+        AdvancedHistory.Clear();
+        foreach (var r in history.Where(h => h.StartedUtc != run.StartedUtc).OrderByDescending(h => h.StartedUtc))
+            AdvancedHistory.Add(AdvancedRules.HistoryLine(r));
+        OnPropertyChanged(nameof(HasAdvancedHistory));
+        HasAdvanced = true;
+    }
+
+    /// <summary>
+    /// Diagnostic avancé : vérifications (aucun jeu ouvert, portable sur secteur), message avant de lancer, puis test avec « Arrêter ».
+    /// Le diagnostic rapide fait pendant le test remplace le résultat affiché, comme un lancement normal.
+    /// </summary>
+    [RelayCommand]
+    private async Task RunAdvancedAsync()
+    {
+        try
+        {
+            var form = await S.DeviceFormAsync();
+            // Jeux : noms des processus et des .exe des bibliothèques seulement (aucun processus ouvert, voir RunningGames).
+            var (libraryExes, games, onAc) = await S.RunBusyAsync("Vérifications avant le diagnostic avancé…", () =>
+            {
+                var exes = RunningGames.ScanLibraries(S.Registry, TimeSpan.FromSeconds(3));
+                return (exes, RunningGames.Match(RunningGames.ProcessNames(), exes), S.Power.IsOnAcPower());
+            });
+            if (AdvancedRules.RefusalReason(form.IsLaptop, onAc, games) is { } refusal)
+            {
+                S.Log.Info($"Diagnostic avancé refusé : {refusal.Split('\n')[0]}");
+                Dialogs.Warn(refusal);
+                return;
+            }
+            if (!Dialogs.Confirm(AdvancedRules.BeforeStartText + "\n\nLancer le diagnostic avancé ?")) return;
+
+            // Sécurités vérifiées toutes les 2 s pendant le test : portable débranché, jeu lancé.
+            var checks = new List<Func<string?>>();
+            if (form.IsLaptop) checks.Add(() => S.Power.IsOnAcPower() ? null : AdvancedRules.StoppedUnplugged);
+            checks.Add(() => RunningGames.Match(RunningGames.ProcessNames(), libraryExes) is { Count: > 0 } started ? AdvancedRules.StoppedGameStarted(started[0]) : null);
+            var cpu = await Task.Run(() =>
+            {
+                try { return new Unpark.Core.SystemInfo.WmiHardwareInfoApi().Cpu()?.Name.Trim() ?? ""; }
+                catch { return ""; }
+            });
+            var runner = new AdvancedDiagnosticRunner((p, stop) => S.Diagnostics.RunAsync(p, stop), since => WindowsDiagnostics.WheaSince(since), checks, S.Log);
+            var outcome = await S.RunStoppableAsync("Diagnostic avancé…", (p, stop) => runner.RunAsync(cpu, p, stop));
+
+            if (outcome.Quick is { } data)
+            {
+                var sections = await Task.Run(() => DiagnosticAnalyzer.Analyze(data));
+                Show(data, sections);
+                SavedInfo = null;
+                _ = Task.Run(() => S.LastDiagnostic.Save(data));
+            }
+            var history = await Task.Run(() => S.AdvancedHistory.Add(outcome.Run));
+            ShowAdvanced(outcome.Run, history);
+            if (!outcome.Run.Completed) Dialogs.Info($"{outcome.Run.StopReason}\n\nLe résultat partiel est affiché et gardé dans l'historique.");
+        }
+        catch (Exception e)
+        {
+            S.Log.Error("Diagnostic avancé impossible", e);
+            Dialogs.Error($"Le diagnostic avancé n'a pas pu se terminer : {e.Message}");
+        }
+    }
 
     [RelayCommand]
     private async Task RunAsync()
@@ -375,9 +485,13 @@ public sealed partial class DiagnosticViewModel : PageViewModel
     [RelayCommand]
     private void CopyReport()
     {
-        if (_data is null) return;
+        if (_data is null && _advanced is null) return;
         // Rapport fait à partir des lignes affichées : il reprend les corrections et les tests faits depuis (fréquence, ping sous charge…).
-        var report = DiagnosticAnalyzer.Report(_data, Sections.Select(x => new DiagSection(x.Title, x.Checks.Select(c => c.Current).ToList())).ToList());
+        var parts = new List<string>();
+        if (_data is not null)
+            parts.Add(DiagnosticAnalyzer.Report(_data, Sections.Select(x => new DiagSection(x.Title, x.Checks.Select(c => c.Current).ToList())).ToList()));
+        if (_advanced is not null) parts.Add(AdvancedRules.Report(_advanced));
+        var report = string.Join("\n\n", parts);
         try
         {
             Clipboard.SetText(report);
