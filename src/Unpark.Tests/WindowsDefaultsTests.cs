@@ -1,0 +1,188 @@
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
+using Unpark.Core.Backup;
+using Unpark.Core.Debloat;
+using Unpark.Core.Diagnostics;
+using Unpark.Core.Registry;
+using Unpark.Core.Settings;
+using Xunit;
+
+namespace Unpark.Tests;
+
+/// <summary>
+/// Modifications déconseillées signalées par UserDiag (services DPS, Spooler, RmSvc, SysMain désactivés, MaintenanceDisabled,
+/// priorités « Games » du MMCSS, WaitToKill, AutoEndTasks, HungAppTimeout) : jamais écrites par un réglage d'Unpark, détectées
+/// par le Diagnostic, remises à la valeur de Windows sur demande, et « Tout annuler » remet la valeur d'avant.
+/// </summary>
+public sealed class WindowsDefaultsTests : IDisposable
+{
+    private readonly TempDir _dir = new();
+    private readonly FakeRegistry _reg = new();
+    private readonly MemoryLog _log = new();
+    private readonly SettingContext _ctx;
+
+    private const string Games = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games";
+    private const string Desktop = @"Control Panel\Desktop";
+    private static RegPath Start(string service) => new(RegHive.LocalMachine, $@"SYSTEM\CurrentControlSet\Services\{service}", "Start");
+    private static readonly RegPath Maintenance = new(RegHive.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\Maintenance", "MaintenanceDisabled");
+    private static readonly RegPath ServiceTimeout = new(RegHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control", "WaitToKillServiceTimeout");
+
+    public WindowsDefaultsTests() => _ctx = new SettingContext(_reg, new BackupStore(Path.Combine(_dir.Path, "backup.json"), _log), _log);
+    public void Dispose() => _dir.Dispose();
+
+    /// <summary>Windows neuf : services présents avec leur démarrage d'origine, rien d'autre d'écrit.</summary>
+    private void FreshWindows()
+    {
+        _reg.Values[Start("DPS")] = RegValue.DWord(2);
+        _reg.Values[Start("Spooler")] = RegValue.DWord(2);
+        _reg.Values[Start("SysMain")] = RegValue.DWord(2);
+        _reg.Values[Start("RmSvc")] = RegValue.DWord(3);
+        _reg.Values[new(RegHive.LocalMachine, Games, "GPU Priority")] = RegValue.DWord(8);
+        _reg.Values[new(RegHive.LocalMachine, Games, "Priority")] = RegValue.DWord(2);
+        _reg.Values[new(RegHive.LocalMachine, Games, "Scheduling Category")] = RegValue.String("Medium");
+        _reg.Values[new(RegHive.LocalMachine, Games, "SFIO Priority")] = RegValue.String("Normal");
+        _reg.Values[ServiceTimeout] = RegValue.String("5000");
+    }
+
+    /// <summary>Ce que l'autre optimiseur a fait d'après UserDiag (21:17 et 22:20).</summary>
+    private Dictionary<RegPath, RegValue> OtherOptimizer()
+    {
+        var changes = new Dictionary<RegPath, RegValue>
+        {
+            [Start("DPS")] = RegValue.DWord(4),
+            [Start("Spooler")] = RegValue.DWord(4),
+            [Start("SysMain")] = RegValue.DWord(4),
+            [Start("RmSvc")] = RegValue.DWord(4),
+            [Maintenance] = RegValue.DWord(1),
+            [new(RegHive.LocalMachine, Games, "Priority")] = RegValue.DWord(6),
+            [new(RegHive.LocalMachine, Games, "Scheduling Category")] = RegValue.String("High"),
+            [new(RegHive.LocalMachine, Games, "SFIO Priority")] = RegValue.String("High"),
+            [ServiceTimeout] = RegValue.String("2000"),
+            [new(RegHive.CurrentUser, Desktop, "WaitToKillAppTimeout")] = RegValue.String("2000"),
+            [new(RegHive.CurrentUser, Desktop, "HungAppTimeout")] = RegValue.String("1000"),
+            [new(RegHive.CurrentUser, Desktop, "AutoEndTasks")] = RegValue.String("1"),
+        };
+        foreach (var (k, v) in changes) _reg.Values[k] = v;
+        return changes;
+    }
+
+    [Fact]
+    public void Windows_neuf_aucune_modification_et_ligne_verte()
+    {
+        FreshWindows();
+        Assert.Empty(WindowsDefaults.Changed(_reg));
+        var check = Assert.Single(DiagnosticAnalyzer.ForeignChanges(Data([])));
+        Assert.Equal(DiagStatus.Green, check.Status);
+        Assert.Null(check.Action);
+    }
+
+    [Fact]
+    public void Service_absent_d_un_Windows_modifie_n_est_pas_signale()
+    {
+        Assert.Empty(WindowsDefaults.Changed(_reg)); // aucun service installé, aucune valeur : rien à remettre
+    }
+
+    [Fact]
+    public void Les_modifications_de_UserDiag_sont_toutes_detectees_avec_un_bouton()
+    {
+        FreshWindows();
+        OtherOptimizer();
+        var changed = WindowsDefaults.Changed(_reg);
+        Assert.Equal(7, changed.Count);
+        var checks = DiagnosticAnalyzer.ForeignChanges(Data(changed.Select(id => new ChangedDefault(id, WindowsDefaults.Find(id)!.Describe(_reg))).ToList()));
+        Assert.Equal(7, checks.Count);
+        Assert.All(checks, c =>
+        {
+            Assert.Equal(DiagStatus.Orange, c.Status);
+            Assert.IsType<RestoreDefaultAction>(c.Action);
+            Assert.Contains("pas un réglage d'Unpark", c.Explanation);
+        });
+        Assert.Contains(checks, c => c.Value.Contains("Priority = 6 (Windows : 2)"));
+        Assert.Contains(checks, c => c.Value.Contains("AutoEndTasks = 1 (Windows : (absente))"));
+    }
+
+    [Fact]
+    public void Remettre_par_defaut_puis_Tout_annuler_remet_exactement_les_valeurs_d_avant()
+    {
+        FreshWindows();
+        var before = OtherOptimizer();
+        var settings = WindowsDefaults.Create(_ctx);
+        var engine = new SettingsEngine(_ctx, settings, () => DateTime.MinValue);
+
+        foreach (var s in settings) Assert.True(engine.Apply(s).Success, s.Name);
+        Assert.Empty(WindowsDefaults.Changed(_reg));
+        Assert.Equal(2, _reg.Get(Start("DPS"))!.Number);
+        Assert.Equal(3, _reg.Get(Start("RmSvc"))!.Number);
+        Assert.Equal(0, _reg.Get(Maintenance)!.Number);
+        Assert.Equal("Medium", _reg.Get(new(RegHive.LocalMachine, Games, "Scheduling Category"))!.Text);
+        // Valeurs que Windows ne définit pas : supprimées, pas réécrites.
+        Assert.Null(_reg.Get(new(RegHive.CurrentUser, Desktop, "AutoEndTasks")));
+        Assert.Null(_reg.Get(new(RegHive.CurrentUser, Desktop, "HungAppTimeout")));
+        Assert.Null(_reg.Get(new(RegHive.CurrentUser, Desktop, "WaitToKillAppTimeout")));
+        Assert.Equal("5000", _reg.Get(ServiceTimeout)!.Text);
+        // Valeur déjà saine : ni sauvegardée ni touchée.
+        Assert.Equal(8, _reg.Get(new(RegHive.LocalMachine, Games, "GPU Priority"))!.Number);
+        Assert.DoesNotContain(_ctx.Backup.Get(WindowsDefaults.IdPrefix + "mmcss-jeux")!.Originals.Keys, k => k.Contains("GPU Priority"));
+
+        Assert.All(engine.RevertAll(), r => Assert.True(r.Success, r.Message));
+        foreach (var (path, value) in before) Assert.True(value.SameAs(_reg.Get(path)), $"{path} pas remis");
+        Assert.Equal(8, _reg.Get(new(RegHive.LocalMachine, Games, "GPU Priority"))!.Number);
+        Assert.False(_ctx.Backup.HasAnyEntry);
+    }
+
+    [Fact]
+    public void Valeur_absente_avant_redevient_absente_apres_Tout_annuler()
+    {
+        _reg.Values[Maintenance] = RegValue.DWord(1);
+        _reg.Values.Remove(new(RegHive.CurrentUser, Desktop, "AutoEndTasks"));
+        var maintenance = WindowsDefaults.Create(_ctx).Single(s => s.Id == WindowsDefaults.IdPrefix + "maintenance");
+        var engine = new SettingsEngine(_ctx, [maintenance], () => DateTime.MinValue);
+        Assert.True(engine.Apply(maintenance).Success);
+        Assert.True(maintenance.IsApplied());
+        engine.RevertAll();
+        Assert.Equal(1, _reg.Get(Maintenance)!.Number);
+    }
+
+    [Fact]
+    public void Ecriture_refusee_par_Windows_erreur_claire_et_rien_de_garde()
+    {
+        FreshWindows();
+        _reg.Values[Start("Spooler")] = RegValue.DWord(4);
+        _reg.IgnoreWritesOn.Add(Start("Spooler"));
+        var spooler = WindowsDefaults.Create(_ctx).Single(s => s.Id == WindowsDefaults.IdPrefix + "service-spooler");
+        var result = new SettingsEngine(_ctx, [spooler], () => DateTime.MinValue).Apply(spooler);
+        Assert.False(result.Success);
+        Assert.Contains("Rien n'a été modifié", result.Message);
+    }
+
+    [Fact]
+    public void Un_service_n_est_jamais_desactive_ni_mis_en_manuel_s_il_est_automatique_dans_Windows()
+    {
+        var services = WindowsDefaults.Definitions.SelectMany(d => d.Values).Where(v => v.Path.Key.Contains(@"\Services\")).ToList();
+        Assert.Equal(4, services.Count);
+        Assert.All(services, v => Assert.InRange(v.Default!.Number, 2, 3));
+    }
+
+    [Fact]
+    public void Aucun_autre_code_d_Unpark_n_ecrit_ces_valeurs()
+    {
+        var pattern = new Regex(@"\b(DPS|Spooler|RmSvc|SysMain)\b|MaintenanceDisabled|Tasks\\\\Games|SystemProfile|WaitToKill|AutoEndTasks|HungAppTimeout", RegexOptions.IgnoreCase);
+        var offenders = new[] { "Unpark", "Unpark.Core" }
+            .SelectMany(p => Directory.EnumerateFiles(Path.Combine(Src(), p), "*.cs", SearchOption.AllDirectories))
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
+            .Where(f => Path.GetFileName(f) != "WindowsDefaults.cs" && pattern.IsMatch(File.ReadAllText(f)))
+            .Select(Path.GetFileName).ToList();
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Obtenir_de_l_aide_n_est_plus_proposee_par_le_Debloat()
+    {
+        Assert.Equal(AppPolicy.Never, AppCatalog.PolicyOf("Microsoft.GetHelp"));
+    }
+
+    private static WindowsData Data(IReadOnlyList<ChangedDefault> changed) =>
+        new("Unpark", true, null, null, 0, null, [], false, 0, ChangedDefaults: changed);
+
+    private static string Src([CallerFilePath] string file = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, ".."));
+}

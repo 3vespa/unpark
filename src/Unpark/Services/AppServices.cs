@@ -66,7 +66,9 @@ public sealed class AppServices
         ScheduledOptimization = new ScheduledOptimizationSetting(Context, new WindowsScheduledOptimizationApi());
         RefreshRate = new RefreshRateChanger(Context, new WindowsDisplayModeApi());
         Privacy = PrivacySettings.Create(Context);
-        Engine = new SettingsEngine(Context, [PowerPlan, PortablePlan, PowerMode, CoolMode, .. Gaming, .. Privacy, .. legacy, ScheduledOptimization], SettingsEngine.SystemLastBootUtc,
+        // Valeurs de Windows changées par d'autres optimiseurs : remises seulement à la demande depuis le Diagnostic.
+        Defaults = WindowsDefaults.Create(Context);
+        Engine = new SettingsEngine(Context, [PowerPlan, PortablePlan, PowerMode, CoolMode, .. Gaming, .. Privacy, .. legacy, ScheduledOptimization, .. Defaults], SettingsEngine.SystemLastBootUtc,
             id => id == LegacyDynamicAutostart.SettingId ? legacyDynamic : RefreshRate.Resolve(id) ?? Startup.Resolve(id));
         Preferences = new PreferencesStore(Paths.PreferencesFile, Log);
         LastDiagnostic = new DiagnosticStore(Paths.DiagnosticFile, Log);
@@ -138,6 +140,8 @@ public sealed class AppServices
     public INetworkApi Network { get; }
     /// <summary>Confidentialité (page Debloat) : vie privée, pas de gain de FPS.</summary>
     public IReadOnlyList<ISetting> Privacy { get; }
+    /// <summary>Remise des valeurs de Windows changées par d'autres optimiseurs (boutons du Diagnostic).</summary>
+    public IReadOnlyList<ISetting> Defaults { get; }
     public ISearchIndexApi SearchIndex { get; }
     public StartupService Startup { get; }
     public CleanupService Cleanup { get; }

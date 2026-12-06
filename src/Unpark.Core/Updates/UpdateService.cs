@@ -102,7 +102,9 @@ public sealed partial class UpdateService(IUpdateHttp http, IActionLog log, stri
         {
             await using (var file = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None))
             {
-                var bytes = new Progress<long>(b => progress?.Report(Math.Clamp((double)b / manifest.Size, 0, 1)));
+                // Relais direct, sans Progress<long> : hors interface, Progress poste chaque valeur plus tard sur le pool de threads,
+                // et la dernière (100 %) pouvait arriver après la fin du téléchargement. L'appelant choisit son fil (Progress<double> de l'interface).
+                var bytes = new DirectProgress<long>(b => progress?.Report(Math.Clamp((double)b / manifest.Size, 0, 1)));
                 await http.DownloadAsync(info.ExeUrl, file, Math.Min(manifest.Size, MaxExeBytes), bytes, cancel);
             }
             manifest.VerifyFile(part);
@@ -198,4 +200,10 @@ public sealed partial class UpdateService(IUpdateHttp http, IActionLog log, stri
 
     [GeneratedRegex(@"^v\d{1,5}(\.\d{1,5}){1,3}$")]
     private static partial Regex TagRegex();
+}
+
+/// <summary>Avancement transmis tout de suite, sur le fil qui le signale.</summary>
+internal sealed class DirectProgress<T>(Action<T> report) : IProgress<T>
+{
+    public void Report(T value) => report(value);
 }

@@ -34,7 +34,7 @@ public static class DiagnosticAnalyzer
             new("Carte graphique", [.. Gpus(d.Gpus, d.Windows, d.Now), .. ShaderCache(d.ShaderCache)]),
             new("Stabilité (30 derniers jours)", Stability(d.Stability)),
             new("Stockage", Storage(d.Disks, d.Volumes, d.GameFolders)),
-            new("Windows", [.. Windows(d.Windows, d.Gpus), .. GamingWindows(d.Windows), .. Shutdown(d.Windows), .. Privacy(d.Windows)]),
+            new("Windows", [.. Windows(d.Windows, d.Gpus), .. GamingWindows(d.Windows), .. Shutdown(d.Windows), .. Privacy(d.Windows), .. ForeignChanges(d.Windows)]),
             new("Réseau", Network(d.Network, d.Now)),
             new("Processeur", [new DiagCheck("Température du processeur", DiagStatus.Info, "Non disponible", CpuTemperatureText)]),
         };
@@ -572,6 +572,23 @@ public static class DiagnosticAnalyzer
             "Réglages de vie privée de Paramètres → Confidentialité et sécurité (identifiant de publicité, données de diagnostic facultatives, " +
             "historique des activités, autorisations des applis…). Aucun effet sur les FPS. Page Debloat → Confidentialité pour les voir et les changer, " +
             "chacun annulable." + home, DiagFix.Privacy)];
+    }
+
+    /// <summary>
+    /// Modifications déconseillées faites par un autre optimiseur ou un Windows modifié (jamais par Unpark) : une ligne orange par
+    /// modification, avec « Remettre par défaut ». Aucune : une ligne verte.
+    /// </summary>
+    public static IReadOnlyList<DiagCheck> ForeignChanges(WindowsData? w)
+    {
+        if (w?.ChangedDefaults is not { } changed) return [];
+        if (changed.Count == 0)
+            return [new("Réglages système de Windows", DiagStatus.Green, "Valeurs de Windows",
+                "Aucune modification déconseillée d'un autre optimiseur : services de diagnostic, d'impression, de préchargement des applis et de gestion radio actifs, " +
+                "maintenance automatique active, priorités du planificateur multimédia et délais d'arrêt de Windows.")];
+        return changed.Select(c => WindowsDefaults.Find(c.Id) is { } d
+                ? new DiagCheck(d.Title, DiagStatus.Orange, c.Value, d.Explanation) { Action = new RestoreDefaultAction(d.Id) }
+                : null)
+            .OfType<DiagCheck>().ToList();
     }
 
     // ---------- Réseau ----------

@@ -56,7 +56,11 @@ public sealed record WindowsData(
     string? WindowsEdition = null,
     bool? Hibernation = null,
     bool? FastStartup = null,
-    long? HiberfilBytes = null);
+    long? HiberfilBytes = null,
+    IReadOnlyList<ChangedDefault>? ChangedDefaults = null);
+
+/// <summary>Valeur de Windows changée par un autre optimiseur ou un Windows modifié (voir WindowsDefaults) : identifiant et valeur lue.</summary>
+public sealed record ChangedDefault(string Id, string Value);
 
 /// <summary>Choix « Paramètres → Affichage → Graphiques » pour un exe situé dans un dossier de jeux (1 = économie d'énergie, 2 = hautes performances).</summary>
 public sealed record GameGpuPreference(string Exe, int Preference);
@@ -133,5 +137,11 @@ public sealed record MemoryIntegrityReenableAction : DiagAction;
 /// le résultat remplace la ligne.
 /// </summary>
 public sealed record BufferbloatTestAction : DiagAction;
+
+/// <summary>
+/// Bouton « Remettre par défaut » : remet la valeur de Windows changée par un autre optimiseur (réglage WindowsDefaultSetting :
+/// sauvegarde avant, relecture après, annulable par « Tout annuler »).
+/// </summary>
+public sealed record RestoreDefaultAction(string Id) : DiagAction;
 
 public sealed record DiagSection(string Title, IReadOnlyList<DiagCheck> Checks);

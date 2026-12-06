@@ -30,7 +30,6 @@ public static class AppCatalog
         new("Microsoft.BingNews", "Actualités", AppPolicy.Recommended),
         new("Microsoft.BingWeather", "Météo", AppPolicy.Recommended),
         new("Microsoft.BingSearch", "Recherche Bing", AppPolicy.Recommended),
-        new("Microsoft.GetHelp", "Obtenir de l'aide", AppPolicy.Recommended),
         new("Microsoft.Getstarted", "Astuces", AppPolicy.Recommended),
         new("Microsoft.MicrosoftSolitaireCollection", "Microsoft Solitaire Collection", AppPolicy.Recommended),
         new("Microsoft.MicrosoftOfficeHub", "Microsoft 365 (Office)", AppPolicy.Recommended),
@@ -74,6 +73,8 @@ public static class AppCatalog
 
         // Jamais proposées.
         new("Microsoft.WindowsStore", "Microsoft Store", AppPolicy.Never),
+        // Jamais proposée : les utilitaires de résolution des problèmes de Windows 11 passent par cette appli.
+        new("Microsoft.GetHelp", "Obtenir de l'aide", AppPolicy.Never),
         new("Microsoft.StorePurchaseApp", "Achats du Store", AppPolicy.Never),
         new("Microsoft.WindowsCalculator", "Calculatrice", AppPolicy.Never),
         new("Microsoft.Windows.Photos", "Photos", AppPolicy.Never),

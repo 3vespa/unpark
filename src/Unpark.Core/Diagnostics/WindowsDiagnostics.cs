@@ -274,7 +274,10 @@ public sealed class WindowsDiagnostics(
             WindowsEdition: registry.Get(new RegPath(RegHive.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "EditionID"))?.Text,
             Hibernation: registry.Get(TrueShutdownSetting.HibernateEnabled) is not { Number: 0 },
             FastStartup: registry.Get(TrueShutdownSetting.HibernateEnabled) is not { Number: 0 } && registry.Get(TrueShutdownSetting.FastStartup) is not { Number: 0 },
-            HiberfilBytes: HiberfilSize());
+            HiberfilBytes: HiberfilSize(),
+            // Modifications déconseillées d'autres optimiseurs (services, maintenance, MMCSS, délais d'arrêt) : lecture seule.
+            ChangedDefaults: Safe("valeurs de Windows", () => (IReadOnlyList<ChangedDefault>)WindowsDefaults.Changed(registry)
+                .Select(id => new ChangedDefault(id, WindowsDefaults.Find(id)!.Describe(registry))).ToList()));
     }
 
     /// <summary>Taille de hiberfil.sys à la racine du disque système (lue dans la liste du dossier, sans ouvrir le fichier).</summary>

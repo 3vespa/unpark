@@ -49,13 +49,14 @@ public sealed partial class DiagCheckViewModel : ObservableObject
     private DiagAction? _action;
 
     /// <summary>Bouton sur la ligne : correction directe (fréquence, pilote) ou page qui corrige.</summary>
-    public bool HasFix => Action is RefreshRateAction or DriverPageAction or MemoryIntegrityReenableAction or BufferbloatTestAction || (Action is null && _check.Fix != DiagFix.None);
-    public bool IsAccentFix => Action is RefreshRateAction or MemoryIntegrityReenableAction;
+    public bool HasFix => Action is RefreshRateAction or DriverPageAction or MemoryIntegrityReenableAction or BufferbloatTestAction or RestoreDefaultAction || (Action is null && _check.Fix != DiagFix.None);
+    public bool IsAccentFix => Action is RefreshRateAction or MemoryIntegrityReenableAction or RestoreDefaultAction;
     public string FixText => Action switch
     {
         RefreshRateAction r => $"Passer à {r.TargetHz} Hz",
         DriverPageAction => "Mettre à jour",
         MemoryIntegrityReenableAction => "Réactiver",
+        RestoreDefaultAction => "Remettre par défaut",
         BufferbloatTestAction => _tested ? "Refaire le test" : "Tester",
         _ => _check.Fix switch
         {
@@ -86,6 +87,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
             case DriverPageAction d: OpenWebPage(d.Url); return;
             case MemoryIntegrityReenableAction: _ = ReenableMemoryIntegrityAsync(); return;
             case BufferbloatTestAction: _ = RunBufferbloatAsync(); return;
+            case RestoreDefaultAction d: _ = RestoreDefaultAsync(d); return;
         }
         var s = AppServices.Current;
         switch (_check.Fix)
@@ -172,6 +174,24 @@ public sealed partial class DiagCheckViewModel : ObservableObject
         Status = DiagStatus.Info;
         Value = "Réactivée (après redémarrage)";
         Explanation = "Réactivée par Unpark. Redémarre le PC pour qu'elle prenne effet, puis relance le jeu.";
+        Action = null;
+        _changed();
+    }
+
+    /// <summary>
+    /// Remet la valeur de Windows changée par un autre optimiseur : sauvegarde, écriture, relecture (récapitulatif habituel en cas d'échec).
+    /// « Tout annuler » remet ensuite la valeur d'avant si besoin.
+    /// </summary>
+    private async Task RestoreDefaultAsync(RestoreDefaultAction action)
+    {
+        var s = AppServices.Current;
+        var setting = s.Defaults.Single(x => x.Id == action.Id);
+        await SafetyFlow.ApplyAsync(setting);
+        if (!await Task.Run(setting.IsApplied)) return; // échec ou abandon : le récapitulatif l'a déjà expliqué
+        Status = DiagStatus.Green;
+        Value = "Valeur de Windows remise";
+        Explanation = "Remise par Unpark" + (setting.RequiresRestart ? " : redémarre le PC pour qu'elle prenne effet" : "") +
+                      ". Pour revenir à l'ancienne valeur : Accueil → Tout annuler.";
         Action = null;
         _changed();
     }
