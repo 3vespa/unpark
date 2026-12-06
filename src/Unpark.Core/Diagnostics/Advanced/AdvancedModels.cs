@@ -7,7 +7,11 @@ public enum AdvancedComponent { Processor, Memory, Graphics, Storage, HardwareEr
 /// Résultat d'un composant. <paramref name="Score"/> : mesure chiffrée comparable d'un test à l'autre (plus haut = mieux),
 /// absente tant que le composant n'a pas de test sous charge.
 /// </summary>
-public sealed record ComponentResult(AdvancedComponent Component, DiagStatus Status, string Value, string Explanation, double? Score = null);
+/// <param name="Method">Version de la méthode de mesure (absente = 1). Deux scores de méthodes différentes ne sont jamais comparés.</param>
+/// <param name="Disturbance">Programme(s) en arrière-plan qui ont faussé le score (« Windows Defender (MsMpEng) 18 % »), sinon null :
+/// ce résultat n'est alors ni comparé, ni utilisé comme référence pour le test suivant.</param>
+public sealed record ComponentResult(AdvancedComponent Component, DiagStatus Status, string Value, string Explanation, double? Score = null,
+    int? Method = null, string? Disturbance = null);
 
 /// <summary>
 /// Un diagnostic avancé, tel qu'il est gardé dans l'historique local (%AppData%\Unpark\diagnostic-avance.json).
@@ -42,6 +46,19 @@ public sealed record CpuMeasures(StressResult Single, StressResult Multi, double
 /// <summary>Une étape de test sous charge : son composant, et la mesure (qui renvoie le résultat du composant).</summary>
 public sealed record AdvancedStage(AdvancedComponent Component, string Label,
     Func<DiagnosticData, IProgress<string>, CancellationToken, ComponentResult> Run);
+
+/// <summary>Mesures du test du SSD (ou du disque) qui contient Windows, sur un fichier temporaire écrit puis relu.</summary>
+/// <param name="Drive">Lecteur testé (« C: »).</param>
+/// <param name="Model">Nom du disque (diagnostic rapide), null si inconnu.</param>
+/// <param name="Media">Type vu par le diagnostic rapide (« SSD NVMe », « SSD », « HDD (disque dur) »…), null si inconnu.</param>
+/// <param name="SeqReadMBps">Lecture séquentielle (blocs de 1 Mo, 8 à la fois), en Mo/s.</param>
+/// <param name="SeqWriteMBps">Écriture séquentielle (blocs de 1 Mo, 8 à la fois, écrits jusqu'au disque), en Mo/s.</param>
+/// <param name="RandomReadIops">Lectures de 4 Ko au hasard, une à la fois, par seconde.</param>
+/// <param name="RandomLatencyUs">Durée moyenne d'une de ces lectures, en microsecondes.</param>
+/// <param name="Errors">Blocs relus différents de ceux écrits.</param>
+/// <param name="FreePercent">Place libre sur le lecteur avant le test, en %.</param>
+public sealed record StorageMeasures(string Drive, string? Model, string? Media, long FileBytes, double SeqReadMBps, double SeqWriteMBps,
+    double RandomReadIops, double RandomLatencyUs, long Errors, double? FreePercent);
 
 /// <summary>Mesures du test de la carte graphique : charge DirectX vérifiée, et capteurs NVIDIA pendant la charge (absents ailleurs).</summary>
 /// <param name="Adapter">Carte qui a fait le test (celle qui a le plus de mémoire vidéo).</param>

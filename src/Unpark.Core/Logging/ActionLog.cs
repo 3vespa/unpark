@@ -59,6 +59,14 @@ public sealed class ActionLog : IActionLog
         return string.Join(" → ", parts);
     }
 
+    /// <summary>
+    /// UTF-8 avec BOM : Windows PowerShell 5.1 (Select-String, Get-Content) et le Bloc-notes reconnaissent alors les accents
+    /// (« priorité » et non « priorit� »). Le BOM n'est écrit qu'en tête d'un fichier neuf.
+    /// </summary>
+    internal static readonly System.Text.UTF8Encoding Utf8Bom = new(encoderShouldEmitUTF8Identifier: true);
+
+    private string? _bomChecked;
+
     private void Write(string level, string message)
     {
         var line = $"{_now():yyyy-MM-dd HH:mm:ss} [{level}] {message}{Environment.NewLine}";
@@ -67,13 +75,37 @@ public sealed class ActionLog : IActionLog
             try
             {
                 Directory.CreateDirectory(_dir);
-                File.AppendAllText(CurrentFile, line);
+                var file = CurrentFile;
+                if (_bomChecked != file)
+                {
+                    AddBomIfMissing(file);
+                    _bomChecked = file;
+                }
+                File.AppendAllText(file, line, Utf8Bom); // fichier neuf : BOM puis la ligne ; fichier existant : la ligne seule
             }
             catch
             {
                 // Pas de journal plutôt qu'un plantage.
             }
         }
+    }
+
+    /// <summary>Journal du jour commencé par une version précédente (sans BOM) : BOM ajouté une fois, contenu inchangé.</summary>
+    private static void AddBomIfMissing(string file)
+    {
+        var info = new FileInfo(file);
+        if (!info.Exists || info.Length == 0) return;
+        var head = new byte[3];
+        using (var read = File.OpenRead(file))
+            if (read.Read(head, 0, 3) == 3 && head[0] == 0xEF && head[1] == 0xBB && head[2] == 0xBF) return;
+        var bytes = File.ReadAllBytes(file);
+        var tmp = file + ".tmp";
+        using (var write = File.Create(tmp))
+        {
+            write.Write(Utf8Bom.GetPreamble());
+            write.Write(bytes);
+        }
+        File.Move(tmp, file, overwrite: true);
     }
 
     private void PurgeOld()

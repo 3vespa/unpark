@@ -14,11 +14,11 @@ public static class AdvancedRules
     public const string BeforeStartText =
         "N'utilisez pas votre PC pendant le test et fermez vos jeux.\n\n" +
         "Le diagnostic avancé fait tout le diagnostic rapide, puis charge le processeur (environ 1 minute), la RAM (environ 1 minute) " +
-        "et la carte graphique (environ 1 minute), avec des calculs vérifiés, et surveille les erreurs matérielles signalées par Windows (WHEA). " +
+        "et la carte graphique (environ 1 minute), avec des calculs vérifiés, mesure la vitesse du SSD de Windows (environ 30 secondes, " +
+        "avec un fichier temporaire de 1 Go écrit, relu puis supprimé) et surveille les erreurs matérielles signalées par Windows (WHEA). " +
         "Ton PC peut ralentir et ses ventilateurs tourner plus fort : c'est normal. " +
         "Pendant le test de la carte graphique, ton écran peut ralentir, c'est normal. " +
-        "Le test s'arrête tout seul si la carte graphique devient trop chaude. " +
-        "Le test du SSD arrivera dans une prochaine pré-version.\n\n" +
+        "Le test s'arrête tout seul si la carte graphique devient trop chaude.\n\n" +
         "Tu peux tout arrêter à tout moment avec le bouton « Arrêter ». Rien n'est modifié sur ton PC et rien n'est envoyé sur Internet.";
 
     public const string PlugInText =
@@ -265,7 +265,7 @@ public static class AdvancedRules
             m.ClockMhz is > 0 ? $"{Points(m.ClockMhz.Value)} MHz" : null,
             m.MaxTemperatureC is { } temp ? $"{temp} °C" : null,
         }.Where(x => x is not null));
-        return new(AdvancedComponent.Graphics, status, value, string.Join(" ", parts), m.Score);
+        return new(AdvancedComponent.Graphics, status, value, string.Join(" ", parts), m.Score, GpuMethod);
     }
 
     // ---------- RAM ----------
@@ -394,24 +394,127 @@ public static class AdvancedRules
         return run.Completed ? verdict : $"{run.StopReason} Résultat partiel : {verdict}";
     }
 
+    // ---------- SSD ----------
+
+    /// <summary>Taille du fichier temporaire du test du SSD.</summary>
+    public const long StorageFileBytes = 1L << 30;
+
+    /// <summary>Place libre à garder en plus du fichier de test : sinon le test n'est pas fait.</summary>
+    public const long StorageSpareBytes = 5L << 30;
+
+    public static ComponentResult StorageNoSpace(string drive, long freeBytes) =>
+        new(AdvancedComponent.Storage, DiagStatus.Info, "Non testé",
+            $"Pas assez de place sur {drive} ({Gb(freeBytes)} libres) : le test a besoin d'environ {Gb(StorageFileBytes + StorageSpareBytes)} libres. " +
+            "Libère de la place (onglet Nettoyage) et relance le diagnostic avancé.");
+
+    private static string MBps(double v) => Math.Round(v).ToString("N0", Fr) + " Mo/s";
+
+    /// <summary>
+    /// Débit de lecture prévu pour notre mesure (Mo/s) et sa source, ou null (disque USB ou de type inconnu : pas de comparaison).
+    /// Modèle connu : sa vitesse annoncée × efficacité (notre test lit 8 blocs de 1 Mo à la fois, un peu moins que les outils des fabricants) ;
+    /// sinon un repère minimal selon le type de disque. Estimations à recaler avec de vrais rapports.
+    /// </summary>
+    public static (double Expected, string Source)? ExpectedStorageRead(string? model, string? media)
+    {
+        var nvme = media?.Contains("NVMe", StringComparison.OrdinalIgnoreCase) == true;
+        if (media?.Contains("USB", StringComparison.OrdinalIgnoreCase) == true) return null;
+        if (SsdReference.Find(model) is { } known)
+        {
+            var efficiency = known.Nvme ? 0.80 : 0.90;
+            return (known.ReadMBps * efficiency, $"{known.Name} annoncé à {MBps(known.ReadMBps)}");
+        }
+        if (nvme) return (1500, "repère minimal d'un SSD NVMe, modèle absent de la table");
+        if (media?.StartsWith("SSD", StringComparison.OrdinalIgnoreCase) == true) return (450, "repère d'un SSD SATA, modèle absent de la table");
+        if (media?.StartsWith("HDD", StringComparison.OrdinalIgnoreCase) == true) return (100, "repère d'un disque dur");
+        return null;
+    }
+
+    public static ComponentResult Storage(StorageMeasures m)
+    {
+        var status = DiagStatus.Green;
+        var parts = new List<string>();
+        var name = m.Model is { Length: > 0 } ? $"{m.Model} ({m.Drive})" : m.Drive;
+
+        if (m.Errors > 0)
+        {
+            status = DiagStatus.Red;
+            parts.Add($"{m.Errors} bloc{(m.Errors > 1 ? "s" : "")} relu{(m.Errors > 1 ? "s" : "")} différent{(m.Errors > 1 ? "s" : "")} de ce qui avait été écrit sur {name} : " +
+                      "le disque ou son câble / connecteur abîme des données. Sauvegarde tes fichiers importants dès maintenant, " +
+                      "puis regarde la ligne « Santé des disques » du diagnostic rapide.");
+        }
+        else
+        {
+            parts.Add($"Aucune erreur : {Gb(m.FileBytes)} écrits puis relus à l'identique sur {name} (fichier temporaire supprimé).");
+        }
+
+        if (ExpectedStorageRead(m.Model, m.Media) is var (expected, source))
+        {
+            var ratio = m.SeqReadMBps / expected;
+            var read = RatioStatus(ratio);
+            parts.Add($"Lecture : {MBps(m.SeqReadMBps)} pour {MBps(expected)} prévus ({Math.Round(ratio * 100)} % ; {source}).");
+            if (read != DiagStatus.Green)
+            {
+                var causes = new List<string>();
+                if (m.FreePercent is < 10) causes.Add($"disque presque plein ({Math.Round(m.FreePercent.Value)} % libres) : libère de la place");
+                if (m.Media?.Contains("NVMe", StringComparison.OrdinalIgnoreCase) == true)
+                    causes.Add("SSD dans un emplacement M.2 relié au chipset ou limité à 2 lignes PCIe (voir le manuel de la carte mère)");
+                causes.Add("SSD qui chauffe (radiateur M.2 absent)");
+                causes.Add("programme qui utilisait le disque pendant le test (mise à jour, antivirus, Steam)");
+                parts.Add($"Causes possibles : {string.Join(" ; ", causes)}. Relance le test PC au repos pour confirmer.");
+            }
+            status = Worst(status, read);
+        }
+        else
+        {
+            parts.Add($"Lecture : {MBps(m.SeqReadMBps)} (disque {(m.Media ?? "de type inconnu")} : pas de repère).");
+        }
+        parts.Add($"Écriture : {MBps(m.SeqWriteMBps)}. Petits fichiers (4 Ko au hasard) : {Math.Round(m.RandomReadIops).ToString("N0", Fr)} lectures/s, " +
+                  $"{Math.Round(m.RandomLatencyUs).ToString("N0", Fr)} µs chacune (indicatif).");
+
+        var value = $"{MBps(m.SeqReadMBps)} en lecture · {MBps(m.SeqWriteMBps)} en écriture" + (m.Errors > 0 ? $" · {m.Errors} erreur{(m.Errors > 1 ? "s" : "")}" : "");
+        return new(AdvancedComponent.Storage, status, value, string.Join(" ", parts), m.SeqReadMBps);
+    }
+
     // ---------- Historique : comparaison avant / après ----------
 
     public const string FirstTest = "Premier test de ce composant : le prochain test sera comparé à celui-ci.";
+    public const string NewMethod = "Premier test avec la nouvelle méthode de mesure : les scores d'avant ne sont pas comparables, le prochain test sera comparé à celui-ci.";
+
+    /// <summary>
+    /// Méthode de mesure de la carte graphique. 1 : gros lots (jusqu'à la v1.3.0 du 06/12, commit bdd97e3) ; 2 : lots courts et priorité GPU basse
+    /// pour que le PC reste fluide (environ 3 % de score en moins à fréquence égale, mesuré sur une GTX 1660 SUPER).
+    /// </summary>
+    public const int GpuMethod = 2;
+
+    private static int MethodOf(ComponentResult r) => r.Method ?? 1;
 
     /// <summary>Dernier test TERMINÉ avant <paramref name="current"/> (un test arrêté ne sert pas de référence).</summary>
     public static AdvancedRun? PreviousCompleted(IReadOnlyList<AdvancedRun> history, AdvancedRun current) =>
         history.Where(r => r.Completed && r.StartedUtc < current.StartedUtc).MaxBy(r => r.StartedUtc);
 
     /// <summary>
-    /// Comparaison d'un composant avec le test précédent, ou null (pas de test précédent, ou composant non mesuré des deux côtés).
-    /// Avec un score des deux côtés : écart en pourcentage. Sinon : ancienne valeur si elle a changé.
+    /// Comparaison d'un composant avec le dernier test terminé où il a été mesuré avec la même méthode et sans programme gênant, ou null
+    /// (rien de mesuré cette fois). <paramref name="history"/> peut contenir <paramref name="run"/> lui-même (ignoré).
     /// </summary>
-    public static string? Compare(AdvancedRun? previous, ComponentResult current)
+    public static string? Compare(IReadOnlyList<AdvancedRun> history, AdvancedRun run, ComponentResult current) =>
+        Compare(history.Where(r => r.Completed && r.StartedUtc < run.StartedUtc).OrderByDescending(r => r.StartedUtc), current);
+
+    /// <summary>Comparaison avec un seul test précédent (null = aucun).</summary>
+    public static string? Compare(AdvancedRun? previous, ComponentResult current) =>
+        Compare(previous is null ? [] : [previous], current);
+
+    private static string? Compare(IEnumerable<AdvancedRun> newestFirst, ComponentResult current)
     {
         if (current.Status == DiagStatus.Info) return null; // rien de mesuré cette fois : rien à comparer
-        // Pas de test terminé avant, ou composant pas encore mesuré la dernière fois (« Bientôt », « Non testé »…) : premier test.
-        if (previous?.Results.FirstOrDefault(r => r.Component == current.Component) is not { } before || before.Status == DiagStatus.Info)
-            return FirstTest;
+        if (current.Disturbance is { } d)
+            return $"Pas comparé : score faussé par {d}. Relance le test plus tard, quand ce programme a fini.";
+        var measured = newestFirst
+            .Select(r => (Run: r, Result: r.Results.FirstOrDefault(x => x.Component == current.Component)))
+            .Where(p => p.Result is { Status: not DiagStatus.Info, Disturbance: null })
+            .ToList();
+        var (previous, before) = measured.FirstOrDefault(p => MethodOf(p.Result!) == MethodOf(current));
+        if (previous is null || before is null) return measured.Count > 0 ? NewMethod : FirstTest;
+
         var when = $"Test du {previous.StartedUtc.ToLocalTime():dd/MM à HH:mm}";
         if (before.Score is > 0 && current.Score is > 0)
         {
@@ -424,6 +527,51 @@ public static class AdvancedRules
             ? $"{when} : pareil"
             : $"{when} : {before.Value}";
     }
+
+    // ---------- Programmes en arrière-plan pendant la charge du processeur ----------
+
+    /// <summary>Part du processeur prise par les autres programmes à partir de laquelle le score multi-cœur est faussé.</summary>
+    public const double DisturbingPercent = 5;
+
+    private static readonly Dictionary<string, string> KnownBackground = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["MsMpEng"] = "Windows Defender", ["MpDefenderCoreService"] = "Windows Defender", ["NisSrv"] = "Windows Defender",
+        ["TiWorker"] = "Windows Update", ["TrustedInstaller"] = "Windows Update", ["MoUsoCoreWorker"] = "Windows Update",
+        ["wuauclt"] = "Windows Update", ["UsoClient"] = "Windows Update",
+        ["SearchIndexer"] = "l'indexation Windows", ["SearchProtocolHost"] = "l'indexation Windows", ["SearchFilterHost"] = "l'indexation Windows",
+        ["CompatTelRunner"] = "la télémétrie Windows", ["MsCompatTelRunner"] = "la télémétrie Windows",
+        ["OneDrive"] = "OneDrive", ["steamwebhelper"] = "Steam", ["chrome"] = "Chrome", ["msedge"] = "Edge", ["firefox"] = "Firefox",
+    };
+
+    private static readonly HashSet<string> NotAProgram = new(StringComparer.OrdinalIgnoreCase) { "Idle", "System Idle Process", "_Total" };
+
+    /// <summary>
+    /// Programme(s) qui ont pris assez de processeur pendant la charge pour fausser le score (« Windows Defender (MsMpEng) 18 % »), ou null.
+    /// <paramref name="others"/> : processus autres qu'Unpark, en % de tout le processeur pendant la charge.
+    /// </summary>
+    public static string? Disturbance(IEnumerable<ProcessUsage> others)
+    {
+        var list = others.Where(p => !NotAProgram.Contains(p.Name) && p.Percent > 0).ToList();
+        if (list.Sum(p => p.Percent) < DisturbingPercent) return null;
+        var top = list.GroupBy(p => KnownBackground.GetValueOrDefault(p.Name) ?? p.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(g => (Name: KnownBackground.ContainsKey(g.First().Name)
+                    ? $"{g.Key} ({string.Join(", ", g.OrderByDescending(p => p.Percent).Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase))})"
+                    : g.Key,
+                Percent: g.Sum(p => p.Percent)))
+            .OrderByDescending(p => p.Percent)
+            .Where(p => p.Percent >= 1)
+            .Take(2)
+            .Select(p => $"{p.Name} {Math.Round(p.Percent).ToString("0", CultureInfo.InvariantCulture)} %");
+        var text = string.Join(", ", top);
+        return text.Length > 0 ? text : $"plusieurs programmes ({Math.Round(list.Sum(p => p.Percent)).ToString("0", CultureInfo.InvariantCulture)} %)";
+    }
+
+    /// <summary>Résultat marqué « faussé » : expliqué en premier, ni comparé ni gardé comme référence.</summary>
+    public static ComponentResult Disturbed(ComponentResult result, string disturbance) => result with
+    {
+        Disturbance = disturbance,
+        Explanation = $"Score faussé par un programme en arrière-plan ({disturbance}) : relance le test plus tard. {result.Explanation}",
+    };
 
     /// <summary>Ligne de l'historique : « 06/12/2026 à 10:02 · 5 min · terminé · 0 problème, 1 à vérifier ».</summary>
     public static string HistoryLine(AdvancedRun run)

@@ -382,10 +382,10 @@ public sealed partial class DiagnosticViewModel : PageViewModel
     private void ShowAdvanced(AdvancedRun run, IReadOnlyList<AdvancedRun> history)
     {
         _advanced = run;
-        var previous = AdvancedRules.PreviousCompleted(history, run);
         AdvancedResults.Clear();
+        // Chaque composant est comparé au dernier test où il a été mesuré avec la même méthode et sans programme gênant.
         foreach (var r in run.Results)
-            AdvancedResults.Add(new AdvancedResultViewModel(AdvancedRules.Title(r.Component), r.Status, r.Value, r.Explanation, AdvancedRules.Compare(previous, r)));
+            AdvancedResults.Add(new AdvancedResultViewModel(AdvancedRules.Title(r.Component), r.Status, r.Value, r.Explanation, AdvancedRules.Compare(history, run, r)));
         AdvancedSummary = AdvancedRules.Summary(run);
         var models = string.Join(" · ", new[] { run.Cpu, run.Gpu }.Where(x => x.Length > 0));
         AdvancedInfo = $"Test du {run.StartedUtc.ToLocalTime():dd/MM/yyyy à HH:mm}, durée {AdvancedRules.DurationText(run.Duration)}" +

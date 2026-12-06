@@ -30,7 +30,58 @@ public static class WindowsLoadStages
         new(AdvancedComponent.Processor, "processeur", (_, progress, stop) => Processor(log, progress, stop)),
         new(AdvancedComponent.Memory, "RAM", (quick, progress, stop) => Memory(log, quick, progress, stop)),
         new(AdvancedComponent.Graphics, "carte graphique", (quick, progress, stop) => Graphics(log, exePath, quick, progress, stop)),
+        new(AdvancedComponent.Storage, "SSD", (quick, progress, stop) => Storage(log, quick, progress, stop)),
     ];
+
+    // ---------- SSD ----------
+
+    /// <summary>
+    /// Disque qui contient Windows, sur un fichier temporaire de 1 Go dans %LocalAppData%\Unpark (écrit, relu, supprimé).
+    /// Pas fait s'il reste moins de 6 Go libres.
+    /// </summary>
+    private static ComponentResult Storage(IActionLog log, DiagnosticData quick, IProgress<string> progress, CancellationToken stop)
+    {
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Unpark");
+        Directory.CreateDirectory(folder);
+        var drive = new DriveInfo(Path.GetPathRoot(folder)!);
+        var letter = drive.Name.TrimEnd('\\');
+        if (drive.AvailableFreeSpace < AdvancedRules.StorageFileBytes + AdvancedRules.StorageSpareBytes)
+        {
+            log.Info($"Diagnostic avancé : SSD non testé, {drive.AvailableFreeSpace >> 20} Mo libres sur {letter}");
+            return AdvancedRules.StorageNoSpace(letter, drive.AvailableFreeSpace);
+        }
+        var disk = quick.Disks.FirstOrDefault(d => d.DriveLetters.Contains(letter, StringComparer.OrdinalIgnoreCase));
+        var free = drive.TotalSize > 0 ? 100.0 * drive.AvailableFreeSpace / drive.TotalSize : (double?)null;
+        var run = StorageTest.Run(Path.Combine(folder, "test-ssd.tmp"), AdvancedRules.StorageFileBytes, unbuffered: true, progress, stop);
+        var m = new StorageMeasures(letter, disk?.Model, disk?.Media, run.FileBytes, run.SeqReadMBps, run.SeqWriteMBps,
+            run.RandomReadIops, run.RandomLatencyUs, run.Errors, free);
+        log.Info($"Diagnostic avancé : disque {letter} « {m.Model} » ({m.Media}), lecture {m.SeqReadMBps:0} Mo/s, écriture {m.SeqWriteMBps:0} Mo/s, " +
+                 $"4 Ko {m.RandomReadIops:0}/s ({m.RandomLatencyUs:0} µs), erreurs {m.Errors}, libre {free:0} %, " +
+                 $"modèle reconnu : {SsdReference.Find(m.Model)?.Name ?? "non"}");
+        return AdvancedRules.Storage(m);
+    }
+
+    private static Dictionary<int, (string Name, TimeSpan Cpu)> SafeSnapshot()
+    {
+        try { return WindowsDiagnostics.Snapshot(); }
+        catch { return []; }
+    }
+
+    /// <summary>Processus autres qu'Unpark (et ses aides de diagnostic), en % de tout le processeur pendant <paramref name="elapsed"/>.</summary>
+    private static IReadOnlyList<ProcessUsage> OtherProcesses(Dictionary<int, (string Name, TimeSpan Cpu)> before,
+        Dictionary<int, (string Name, TimeSpan Cpu)> after, TimeSpan elapsed)
+    {
+        var capacity = elapsed.TotalMilliseconds * Environment.ProcessorCount;
+        if (capacity <= 0) return [];
+        var self = Environment.ProcessId;
+        return after
+            .Where(p => p.Key != 0 && p.Key != self && before.TryGetValue(p.Key, out var b) && b.Name == p.Value.Name)
+            .Select(p => new ProcessUsage(p.Value.Name, 100.0 * (p.Value.Cpu - before[p.Key].Cpu).TotalMilliseconds / capacity))
+            .Where(p => p.Percent > 0 && !DiagnosticParsers.DiagnosticHelpers.Contains(p.Name, StringComparer.OrdinalIgnoreCase))
+            .GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new ProcessUsage(g.Key, g.Sum(p => p.Percent)))
+            .ToList();
+    }
 
     // ---------- Carte graphique ----------
 
@@ -126,7 +177,11 @@ public static class WindowsLoadStages
             var (single, singleSamples) = WithSamples(counters, () => CpuStress.Run(1, SingleCore, stop));
             var threads = Environment.ProcessorCount;
             progress.Report($"processeur, tous les cœurs ({threads} fils, {AllCores.TotalSeconds:0} s)…");
+            // Temps processeur des autres programmes pendant la charge : au-delà de 5 %, le score multi-cœur est faussé (Defender, Windows Update…).
+            var before = SafeSnapshot();
+            var loadWatch = System.Diagnostics.Stopwatch.StartNew();
             var (multi, multiSamples) = WithSamples(counters, () => CpuStress.Run(threads, AllCores, stop));
+            var others = OtherProcesses(before, SafeSnapshot(), loadWatch.Elapsed);
 
             int? firmware;
             try { firmware = WindowsDiagnostics.FirmwareThrottlingSince(started); }
@@ -138,7 +193,10 @@ public static class WindowsLoadStages
                 Average(multiSamples.Select(s => s.PerformanceLimit)), firmware);
             log.Info($"Diagnostic avancé : processeur 1 cœur {single.Score:0}/s, {threads} fils {multi.Score:0}/s, erreurs {single.Errors + multi.Errors}, " +
                      $"base {m.BaseMhz:0} MHz, 1 cœur {m.SingleMhz:0} MHz, tous {m.MultiMhz:0} MHz, limite {m.PerformanceLimit:0} %, bridage microprogramme {firmware}");
-            return AdvancedRules.Processor(m);
+            var result = AdvancedRules.Processor(m);
+            var top = string.Join(", ", others.OrderByDescending(p => p.Percent).Take(3).Select(p => $"{p.Name} {p.Percent:0.#} %"));
+            log.Info($"Diagnostic avancé : autres programmes pendant la charge tous les cœurs {others.Sum(p => p.Percent):0.#} % ({top})");
+            return AdvancedRules.Disturbance(others) is { } disturbance ? AdvancedRules.Disturbed(result, disturbance) : result;
         }
         finally
         {

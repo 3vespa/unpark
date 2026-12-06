@@ -357,7 +357,7 @@ public sealed class WindowsDiagnostics(
         }
     }
 
-    private static Dictionary<int, (string Name, TimeSpan Cpu)> Snapshot()
+    internal static Dictionary<int, (string Name, TimeSpan Cpu)> Snapshot()
     {
         var map = new Dictionary<int, (string, TimeSpan)>();
         foreach (var p in Process.GetProcesses())
