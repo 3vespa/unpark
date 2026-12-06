@@ -174,3 +174,35 @@ ol.steps li { margin-bottom: 8px; }
 .signing-note { font-size: 13px; color: var(--dim); margin: 14px 0 0; }
 .signing-note a { color: var(--dim); text-decoration: underline; }
 .hero .signing-note { margin: 0 auto 22px; max-width: 680px; }
+
+/* ---------- Rapports en ligne (/r/…, /p/…, /rapports : pages fabriquées par le Worker) ---------- */
+.report { border-top: 0; }
+.report .wrap { max-width: 860px; }
+.report h1 { font-size: clamp(28px, 4.5vw, 40px); margin-bottom: 6px; }
+.report .lead { margin: 0 0 12px; }
+.report h2 { font-size: clamp(21px, 3vw, 26px); margin: 34px 0 12px; }
+.report h3 { font-size: 18px; margin: 24px 0 8px; color: var(--dim); }
+.report-counts { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; color: var(--dim); margin: 0 0 8px; }
+.report-config { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 8px 18px; margin: 0;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; }
+.report-config dt { color: var(--dim); }
+.report-config dd { margin: 0; overflow-wrap: anywhere; }
+.checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.checks li { display: flex; gap: 12px; align-items: flex-start; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+.checks li > div { min-width: 0; overflow-wrap: anywhere; }
+.checks p { margin: 6px 0 0; color: var(--dim); font-size: 15px; }
+.dot { flex: none; display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-top: 6px; background: var(--dim); }
+.report-counts .dot { margin-top: 0; }
+.dot-green { background: var(--green); }
+.dot-orange { background: #f0b44a; }
+.dot-red { background: var(--danger); }
+.dim { color: var(--dim); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.report-list { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+.report-list .card { padding: 16px 18px; }
+.report-list a { color: var(--text); text-decoration: none; }
+.report-list p { margin: 8px 0 0; font-size: 14px; }
+@media (max-width: 560px) {
+  .report-config { grid-template-columns: 1fr; gap: 2px; }
+  .report-config dd { margin-bottom: 10px; }
+}

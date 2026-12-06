@@ -1,0 +1,534 @@
+// Rapports en ligne d'Unpark (envoyés seulement quand l'utilisateur clique sur « Envoyer » dans l'appli).
+//
+// - POST   /api/reports            : { flags: { store, stats, public }, report } → { id, url?, publicUrl?, deleteCode }
+// - GET    /api/reports/{id}       : le rapport (JSON normalisé)
+// - DELETE /api/reports/{id}       : avec le code de suppression (en-tête X-Delete-Code) → rapport, version publique et statistiques effacés
+// - GET    /r/{id}                 : page du rapport (lien privé à donner au support), jamais indexée
+// - GET    /p/{publicId}           : version publique (config et résultats seulement), identifiant DIFFÉRENT du lien privé
+// - GET    /rapports               : derniers rapports publics
+// - DELETE /api/admin/reports/{id ou publicId} : suppression par l'administrateur (en-tête Authorization: Bearer ADMIN_TOKEN)
+// - tâche planifiée quotidienne : rapports non consultés depuis 1 an et statistiques de plus de 2 ans effacés
+//
+// Sécurité : seuls les champs connus sont gardés (tout le reste est refusé), longueurs bornées, textes affichés comme du texte
+// (échappés, jamais de HTML venant d'un rapport), politique de sécurité sans aucun script. Aucune adresse IP n'est enregistrée :
+// la limite d'envois s'en sert à la volée. Identifiants et codes de suppression : 128 bits aléatoires ; seule l'empreinte du code est gardée.
+
+export const MAX_BODY = 256 * 1024;
+export const REPORT_DAYS = 365;      // suppression après 1 an sans consultation
+export const STATS_DAYS = 2 * 365;   // statistiques gardées 2 ans
+const DAY = 86_400_000;
+const VIEW_UPDATE = DAY;            // date de consultation mise à jour au plus une fois par jour
+const SITE = "https://unpark.fr";
+const ID = /^[A-Za-z0-9_-]{22}$/;
+const PAGE_SIZE = 24;
+
+// ---------- Validation (mêmes limites que ShareReportBuilder.cs) ----------
+
+const L = { name: 120, value: 300, explanation: 1500, sections: 20, checks: 60, gpus: 4, disks: 12, displays: 6, results: 8 };
+const STATUSES = new Set(["green", "orange", "red", "info"]);
+const COMPONENTS = new Set(["processor", "memory", "graphics", "storage", "hardwareErrors"]);
+
+export class Invalid extends Error {}
+
+function obj(v, where) {
+  if (v === null || typeof v !== "object" || Array.isArray(v)) throw new Invalid(`${where} : objet attendu`);
+  return v;
+}
+function only(o, keys, where) {
+  for (const k of Object.keys(o)) if (!keys.includes(k)) throw new Invalid(`${where} : champ inconnu « ${String(k).slice(0, 40)} »`);
+}
+function str(v, max, where, optional = false) {
+  if (v === undefined || v === null) {
+    if (optional) return null;
+    throw new Invalid(`${where} : texte attendu`);
+  }
+  if (typeof v !== "string") throw new Invalid(`${where} : texte attendu`);
+  if (v.length > max) throw new Invalid(`${where} : trop long`);
+  // Caractères de contrôle retirés (sauf retour à la ligne), puis filtre de secours (chemins, IP, e-mails).
+  return scrub(v.replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, ""));
+}
+function num(v, min, max, where, optional = false, integer = false) {
+  if (v === undefined || v === null) {
+    if (optional) return null;
+    throw new Invalid(`${where} : nombre attendu`);
+  }
+  if (typeof v !== "number" || !Number.isFinite(v) || v < min || v > max || (integer && !Number.isInteger(v))) throw new Invalid(`${where} : nombre invalide`);
+  return v;
+}
+function bool(v, where, optional = false) {
+  if ((v === undefined || v === null) && optional) return null;
+  if (typeof v !== "boolean") throw new Invalid(`${where} : oui/non attendu`);
+  return v;
+}
+function list(v, max, where) {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v)) throw new Invalid(`${where} : liste attendue`);
+  if (v.length > max) throw new Invalid(`${where} : trop d'éléments`);
+  return v;
+}
+function date(v, where) {
+  if (typeof v !== "string" || v.length > 40 || Number.isNaN(Date.parse(v))) throw new Invalid(`${where} : date attendue`);
+  return new Date(Date.parse(v)).toISOString();
+}
+function oneOf(v, set, where) {
+  if (typeof v !== "string" || !set.has(v)) throw new Invalid(`${where} : valeur inconnue`);
+  return v;
+}
+
+/** Filtre de secours, en plus de celui de l'appli : chemins, adresses IP (v4) et MAC, e-mails. */
+export function scrub(s) {
+  return s
+    .replace(/\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/g, "[e-mail]")
+    .replace(/\\\\[^\s\\"«»<>|;,()]+\\(?:(?! — )[^\r\n"«»<>|;,():])*/g, "[dossier]")
+    .replace(/\b[A-Za-z]:\\(?:(?! — )[^\r\n"«»<>|;,():])*/g, "[dossier]")
+    .replace(/\b[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}\b/g, "[MAC]")
+    .replace(/\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b/g, "[IP]");
+}
+
+/** Rapport reconstruit champ par champ (jamais l'objet reçu tel quel). Lève Invalid si un champ est inconnu ou incorrect. */
+export function normalizeReport(input) {
+  const r = obj(input, "rapport");
+  only(r, ["schema", "app", "diagnosedAt", "config", "quick", "advanced"], "rapport");
+  if (r.schema !== 1) throw new Invalid("rapport : version de format inconnue");
+  const c = obj(r.config, "config");
+  only(c, ["cpu", "cpuCores", "cpuThreads", "gpus", "ram", "disks", "displays", "windows", "board", "network"], "config");
+  const config = {
+    cpu: str(c.cpu, L.name, "processeur", true),
+    cpuCores: num(c.cpuCores, 1, 1024, "cœurs", true, true),
+    cpuThreads: num(c.cpuThreads, 1, 4096, "fils", true, true),
+    gpus: list(c.gpus, L.gpus, "cartes graphiques").map((g, i) => {
+      obj(g, `carte graphique ${i}`);
+      only(g, ["name", "driver"], "carte graphique");
+      return { name: str(g.name, L.name, "carte graphique"), driver: str(g.driver, 40, "pilote", true) };
+    }),
+    ram: null,
+    disks: list(c.disks, L.disks, "disques").map((d) => {
+      obj(d, "disque");
+      only(d, ["model", "type", "sizeGb", "health"], "disque");
+      return { model: str(d.model, L.name, "disque"), type: str(d.type, 40, "type de disque"), sizeGb: num(d.sizeGb, 0, 1e6, "taille", true),
+        health: str(d.health, 20, "santé") };
+    }),
+    displays: list(c.displays, L.displays, "écrans").map((d) => {
+      obj(d, "écran");
+      only(d, ["name", "width", "height", "hz", "maxHz"], "écran");
+      return { name: str(d.name, L.name, "écran"), width: num(d.width, 0, 20000, "largeur", false, true), height: num(d.height, 0, 20000, "hauteur", false, true),
+        hz: num(d.hz, 0, 1000, "fréquence", false, true), maxHz: num(d.maxHz, 0, 1000, "fréquence max", false, true) };
+    }),
+    windows: str(c.windows, L.name, "Windows", true),
+    board: str(c.board, L.name, "carte mère", true),
+    network: null,
+  };
+  if (c.ram !== undefined && c.ram !== null) {
+    const m = obj(c.ram, "RAM");
+    only(m, ["totalGb", "modules", "type", "ratedMts", "configuredMts", "dualChannel", "xmp"], "RAM");
+    config.ram = { totalGb: num(m.totalGb, 0, 65536, "RAM"), modules: num(m.modules, 0, 64, "barrettes", false, true),
+      type: m.type == null ? null : oneOf(m.type, new Set(["DDR4", "DDR5"]), "type de RAM"),
+      ratedMts: num(m.ratedMts, 0, 20000, "vitesse prévue", true, true), configuredMts: num(m.configuredMts, 0, 20000, "vitesse", true, true),
+      dualChannel: bool(m.dualChannel, "double canal", true), xmp: m.xmp == null ? null : oneOf(m.xmp, new Set(["Active", "Inactive"]), "XMP") };
+  }
+  if (c.network !== undefined && c.network !== null) {
+    const n = obj(c.network, "réseau");
+    only(n, ["adapter", "kind", "linkMbps", "wifiBand"], "réseau");
+    config.network = { adapter: str(n.adapter, L.name, "carte réseau", true), kind: oneOf(n.kind, new Set(["Ethernet", "Wi-Fi", "Autre"]), "réseau"),
+      linkMbps: num(n.linkMbps, 0, 1e6, "débit du lien", true, true), wifiBand: n.wifiBand == null ? null : oneOf(n.wifiBand, new Set(["2,4 GHz", "5 GHz", "6 GHz"]), "bande Wi-Fi") };
+  }
+  const quick = list(r.quick, L.sections, "diagnostic").map((s) => {
+    obj(s, "section");
+    only(s, ["title", "checks"], "section");
+    return { title: str(s.title, L.name, "section"), checks: list(s.checks, L.checks, "lignes").map((k) => {
+      obj(k, "ligne");
+      only(k, ["title", "status", "value", "explanation"], "ligne");
+      return { title: str(k.title, L.name, "ligne"), status: oneOf(k.status, STATUSES, "couleur"), value: str(k.value, L.value, "valeur"),
+        explanation: str(k.explanation, L.explanation, "explication", true) };
+    }) };
+  });
+  let advanced = null;
+  if (r.advanced !== undefined && r.advanced !== null) {
+    const a = obj(r.advanced, "diagnostic avancé");
+    only(a, ["startedAt", "durationSeconds", "completed", "stopReason", "results"], "diagnostic avancé");
+    advanced = { startedAt: date(a.startedAt, "début"), durationSeconds: num(a.durationSeconds, 0, 86400, "durée", false, true),
+      completed: bool(a.completed, "terminé"), stopReason: str(a.stopReason, L.value, "arrêt", true),
+      results: list(a.results, L.results, "résultats").map((x) => {
+        obj(x, "résultat");
+        only(x, ["component", "title", "status", "value", "explanation", "score", "method", "disturbed"], "résultat");
+        return { component: oneOf(x.component, COMPONENTS, "composant"), title: str(x.title, L.name, "titre"), status: oneOf(x.status, STATUSES, "couleur"),
+          value: str(x.value, L.value, "valeur"), explanation: str(x.explanation, L.explanation, "explication", true),
+          score: num(x.score, -1e6, 1e9, "score", true), method: num(x.method, 1, 100, "méthode", true, true), disturbed: bool(x.disturbed, "faussé", true) };
+      }) };
+  }
+  return { schema: 1, app: str(r.app, 20, "version"), diagnosedAt: date(r.diagnosedAt, "date"), config, quick, advanced };
+}
+
+export function normalizeFlags(input) {
+  const f = obj(input, "cases");
+  only(f, ["store", "stats", "public"], "cases");
+  const flags = { store: bool(f.store, "enregistrer"), stats: bool(f.stats, "statistiques"), public: bool(f.public, "public") };
+  if (!flags.store && !flags.stats) throw new Invalid("aucune case cochée");
+  if (flags.public && !flags.store) throw new Invalid("rapport public sans enregistrement");
+  return flags;
+}
+
+/** Version publique : config sans carte réseau ni pilotes, couleurs du diagnostic rapide sans valeurs, résultats avancés sans explications. */
+export function publicView(report) {
+  const c = report.config;
+  return {
+    app: report.app,
+    diagnosedAt: report.diagnosedAt,
+    config: {
+      cpu: c.cpu, cpuCores: c.cpuCores, cpuThreads: c.cpuThreads,
+      gpus: c.gpus.map((g) => ({ name: g.name })),
+      ram: c.ram,
+      disks: c.disks.map((d) => ({ model: d.model, type: d.type, sizeGb: d.sizeGb })),
+      displays: c.displays.map((d) => ({ name: d.name, width: d.width, height: d.height, hz: d.hz, maxHz: d.maxHz })),
+      windows: c.windows, board: c.board,
+      network: c.network ? { kind: c.network.kind, linkMbps: c.network.linkMbps } : null,
+    },
+    quick: report.quick.map((s) => ({ title: s.title, checks: s.checks.map((k) => ({ title: k.title, status: k.status })) })),
+    advanced: report.advanced
+      ? { completed: report.advanced.completed, results: report.advanced.results.map((x) => ({ component: x.component, title: x.title, status: x.status, value: x.value })) }
+      : null,
+  };
+}
+
+/** Ligne de statistiques (scores faussés exclus), ou null si rien d'utile. */
+export function statsRow(report) {
+  const c = report.config;
+  const score = (component) => {
+    const x = report.advanced?.results.find((r) => r.component === component && r.status !== "info" && !r.disturbed);
+    return x && typeof x.score === "number" ? { score: x.score, method: x.method ?? 1 } : { score: null, method: null };
+  };
+  const cpu = score("processor"), ram = score("memory"), gpu = score("graphics"), ssd = score("storage");
+  return {
+    cpu: c.cpu, cpu_threads: c.cpuThreads, gpu: c.gpus[0]?.name ?? null, ram_gb: c.ram?.totalGb ?? null, ram_type: c.ram?.type ?? null,
+    ram_mts: c.ram?.configuredMts ?? null, dual: c.ram?.dualChannel == null ? null : c.ram.dualChannel ? 1 : 0, xmp: c.ram?.xmp ?? null,
+    windows: c.windows, cpu_score: cpu.score, cpu_method: cpu.method, ram_score: ram.score, gpu_score: gpu.score, gpu_method: gpu.method,
+    ssd_score: ssd.score, ssd_method: ssd.method,
+  };
+}
+
+// ---------- Stockage ----------
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS submissions (id TEXT PRIMARY KEY, delete_hash TEXT NOT NULL, created INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, public_id TEXT UNIQUE, created INTEGER NOT NULL, last_viewed INTEGER NOT NULL,
+     app TEXT, size INTEGER NOT NULL, public_json TEXT, hidden INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE INDEX IF NOT EXISTS reports_viewed ON reports(last_viewed)`,
+  `CREATE INDEX IF NOT EXISTS reports_public_created ON reports(created) WHERE public_id IS NOT NULL`,
+  `CREATE TABLE IF NOT EXISTS stats (id TEXT PRIMARY KEY, created INTEGER NOT NULL, app TEXT, cpu TEXT, cpu_threads INTEGER, gpu TEXT,
+     ram_gb REAL, ram_type TEXT, ram_mts INTEGER, dual INTEGER, xmp TEXT, windows TEXT, cpu_score REAL, cpu_method INTEGER, ram_score REAL,
+     gpu_score REAL, gpu_method INTEGER, ssd_score REAL, ssd_method INTEGER)`,
+  `CREATE INDEX IF NOT EXISTS stats_created ON stats(created)`,
+];
+const ready = new WeakMap();
+/** Tables créées au premier appel (rien à lancer à la main dans Cloudflare). */
+export function ensureSchema(db) {
+  if (!ready.has(db)) ready.set(db, db.batch(SCHEMA.map((sql) => db.prepare(sql))).catch((e) => { ready.delete(db); throw e; }));
+  return ready.get(db);
+}
+
+export function randomId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export async function sha256(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function timingSafeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+const r2Key = (id) => `reports/${id}.json`;
+
+async function deleteSubmission(env, id) {
+  await env.REPORTS.delete(r2Key(id));
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM reports WHERE id = ?").bind(id),
+    env.DB.prepare("DELETE FROM stats WHERE id = ?").bind(id),
+    env.DB.prepare("DELETE FROM submissions WHERE id = ?").bind(id),
+  ]);
+}
+
+/** Tâche quotidienne : rapports non consultés depuis 1 an, statistiques de plus de 2 ans, envois devenus vides. */
+export async function purge(env, now = Date.now()) {
+  await ensureSchema(env.DB);
+  const old = await env.DB.prepare("SELECT id FROM reports WHERE last_viewed < ? LIMIT 500").bind(now - REPORT_DAYS * DAY).all();
+  for (const { id } of old.results ?? []) {
+    await env.REPORTS.delete(r2Key(id));
+    await env.DB.prepare("DELETE FROM reports WHERE id = ?").bind(id).run();
+  }
+  await env.DB.prepare("DELETE FROM stats WHERE created < ?").bind(now - STATS_DAYS * DAY).run();
+  await env.DB.prepare("DELETE FROM submissions WHERE id NOT IN (SELECT id FROM reports) AND id NOT IN (SELECT id FROM stats)").run();
+  return (old.results ?? []).length;
+}
+
+// ---------- Réponses ----------
+
+const PAGE_HEADERS = {
+  "Content-Type": "text/html; charset=utf-8",
+  "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "X-Robots-Tag": "noindex, nofollow, noarchive",
+  "Referrer-Policy": "no-referrer",
+  "X-Content-Type-Options": "nosniff",
+  "Cache-Control": "no-store",
+};
+const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8", "X-Robots-Tag": "noindex", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
+const error = (status, message) => json({ error: message }, status);
+const page = (html, status = 200) => new Response(html, { status, headers: PAGE_HEADERS });
+
+// ---------- Pages (tout texte venant d'un rapport passe par esc) ----------
+
+export function esc(v) {
+  return String(v ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+}
+
+const STATUS_LABEL = { green: "OK", orange: "À vérifier", red: "Problème", info: "Info" };
+const dateFr = (iso) => new Date(iso).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const fr = (n, digits = 0) => Number(n).toLocaleString("fr-FR", { maximumFractionDigits: digits });
+
+function layout(title, body) {
+  return `<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>${esc(title)} — Unpark</title>
+  <meta name="theme-color" content="#0F1115">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="/" aria-label="Unpark, accueil"><img src="/logo.svg" alt="" width="32" height="32"><span>Unpark</span></a>
+      <nav aria-label="Navigation"><a href="/rapports">Derniers rapports</a><a class="nav-cta" href="/#telechargement">Télécharger</a></nav>
+    </div>
+  </header>
+  <main class="section report">
+    <div class="wrap">
+${body}
+    </div>
+  </main>
+  <footer class="footer"><div class="wrap footer-inner"><span>Rapport envoyé par son auteur depuis Unpark.</span><span class="muted"><a href="/confidentialite">Confidentialité</a> · <a href="https://discord.unpark.fr">Discord</a></span></div></footer>
+</body>
+</html>`;
+}
+
+function configRows(c, isPublic) {
+  const rows = [];
+  if (c.cpu) rows.push(["Processeur", `${c.cpu}${c.cpuCores ? ` (${c.cpuCores} cœurs, ${c.cpuThreads ?? "?"} fils)` : ""}`]);
+  for (const g of c.gpus) rows.push(["Carte graphique", g.driver && !isPublic ? `${g.name} (pilote ${g.driver})` : g.name]);
+  if (c.ram) {
+    const r = c.ram;
+    rows.push(["RAM", `${fr(r.totalGb, 1)} Go, ${r.modules} barrette${r.modules > 1 ? "s" : ""}${r.type ? ` ${r.type}` : ""}${r.configuredMts ? ` à ${r.configuredMts} MT/s` : ""}` +
+      `${r.dualChannel === true ? ", double canal" : r.dualChannel === false ? ", simple canal" : ""}${r.xmp ? `, XMP ${r.xmp === "Active" ? "actif" : "inactif"}` : ""}`]);
+  }
+  for (const d of c.disks) rows.push(["Disque", `${d.model} (${d.type}${d.sizeGb ? `, ${fr(d.sizeGb)} Go` : ""}${d.health && !isPublic ? `, santé ${d.health}` : ""})`]);
+  for (const d of c.displays) rows.push(["Écran", `${d.name} ${d.width}×${d.height} à ${d.hz} Hz (max ${d.maxHz} Hz)`]);
+  if (c.windows) rows.push(["Windows", c.windows]);
+  if (c.board) rows.push(["Carte mère / PC", c.board]);
+  if (c.network) {
+    const n = c.network;
+    rows.push(["Réseau", [n.kind, isPublic ? null : n.adapter, n.linkMbps ? `${fr(n.linkMbps)} Mb/s` : null, isPublic ? null : n.wifiBand].filter(Boolean).join(", ")]);
+  }
+  return `<dl class="report-config">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
+}
+
+const dot = (status) => `<span class="dot dot-${STATUS_LABEL[status] ? status : "info"}" title="${esc(STATUS_LABEL[status] ?? "Info")}"></span><span class="sr-only">${esc(STATUS_LABEL[status] ?? "Info")}</span>`;
+
+function counts(report) {
+  const all = report.quick.flatMap((s) => s.checks).concat(report.advanced?.results ?? []);
+  const n = (s) => all.filter((x) => x.status === s).length;
+  return `<p class="report-counts">${dot("red")} ${n("red")} problème${n("red") > 1 ? "s" : ""} · ${dot("orange")} ${n("orange")} à vérifier · ${dot("green")} ${n("green")} OK</p>`;
+}
+
+export function renderReport(report, { isPublic = false } = {}) {
+  const parts = [];
+  parts.push(`<h1>Rapport Unpark</h1>`);
+  parts.push(`<p class="lead">Diagnostic du ${esc(dateFr(report.diagnosedAt))} · Unpark ${esc(report.app)}</p>`);
+  parts.push(counts(report));
+  parts.push(`<h2>Configuration</h2>${configRows(report.config, isPublic)}`);
+  if (report.advanced) {
+    const a = report.advanced;
+    parts.push(`<h2>Diagnostic avancé</h2>`);
+    if (!isPublic) parts.push(`<p class="dim">Test du ${esc(dateFr(a.startedAt))}, ${esc(Math.round(a.durationSeconds / 60))} min${a.completed ? "" : ` · ${esc(a.stopReason ?? "arrêté")}`}</p>`);
+    parts.push(`<ul class="checks">${a.results.map((x) => `<li>${dot(x.status)}<div><strong>${esc(x.title)}</strong> : ${esc(x.value)}` +
+      `${!isPublic && x.explanation ? `<p>${esc(x.explanation)}</p>` : ""}</div></li>`).join("")}</ul>`);
+  }
+  if (report.quick.length > 0) parts.push(`<h2>Diagnostic rapide</h2>`);
+  for (const s of report.quick) {
+    parts.push(`<h3>${esc(s.title)}</h3><ul class="checks">${s.checks.map((k) => `<li>${dot(k.status)}<div><strong>${esc(k.title)}</strong>` +
+      `${isPublic ? "" : ` : ${esc(k.value)}${k.explanation ? `<p>${esc(k.explanation)}</p>` : ""}`}</div></li>`).join("")}</ul>`);
+  }
+  return layout("Rapport", parts.join("\n"));
+}
+
+export function renderList(items, next) {
+  const cards = items.map(({ publicId, view }) => {
+    const c = view.config;
+    const scores = (view.advanced?.results ?? []).filter((x) => x.component !== "hardwareErrors").map((x) => `${dot(x.status)} ${esc(x.title)}`).join(" · ");
+    return `<li class="card"><a href="/p/${esc(publicId)}"><strong>${esc(c.cpu ?? "Processeur inconnu")}</strong><br>${esc(c.gpus[0]?.name ?? "")}` +
+      `${c.ram ? `<br>${esc(fr(c.ram.totalGb, 1))} Go ${esc(c.ram.type ?? "")}${c.ram.configuredMts ? ` ${esc(c.ram.configuredMts)} MT/s` : ""}` : ""}</a>` +
+      `${counts(view)}${scores ? `<p class="dim">${scores}</p>` : ""}<p class="dim">${esc(dateFr(view.diagnosedAt))}</p></li>`;
+  }).join("");
+  const more = next ? `<p><a class="btn" href="/rapports?avant=${esc(next)}">Rapports plus anciens</a></p>` : "";
+  return layout("Derniers rapports", `<h1>Derniers rapports</h1>
+<p class="lead">Rapports que leurs auteurs ont choisi de rendre publics depuis Unpark : configuration et résultats seulement.</p>
+${items.length ? `<ul class="report-list">${cards}</ul>` : "<p>Aucun rapport public pour l'instant.</p>"}${more}`);
+}
+
+const notFound = () => page(layout("Rapport introuvable", `<h1>Rapport introuvable</h1><p>Ce rapport n'existe pas ou a été supprimé par son auteur.</p>`), 404);
+
+// ---------- Routes ----------
+
+/** Réponse pour les adresses des rapports, ou null si l'adresse n'en est pas une. */
+export async function handleReports(request, env, ctx) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const method = request.method;
+  const m = (re) => re.exec(path);
+  let match;
+
+  if (path === "/api/reports" && method === "POST") return submit(request, env);
+  if ((match = m(/^\/api\/reports\/([^/]+)$/))) {
+    if (method === "GET") return getJson(env, ctx, match[1]);
+    if (method === "DELETE") return remove(request, env, match[1]);
+    return error(405, "méthode non autorisée");
+  }
+  if ((match = m(/^\/api\/admin\/reports\/([^/]+)$/)) && method === "DELETE") return adminRemove(request, env, match[1]);
+  if (path.startsWith("/api/reports") || path.startsWith("/api/admin")) return error(404, "adresse inconnue");
+  if ((match = m(/^\/r\/([^/]+)$/)) && (method === "GET" || method === "HEAD")) return privatePage(env, ctx, match[1]);
+  if ((match = m(/^\/p\/([^/]+)$/)) && (method === "GET" || method === "HEAD")) return publicPage(env, match[1]);
+  if ((path === "/rapports" || path === "/rapports/") && (method === "GET" || method === "HEAD")) return listPage(env, url);
+  return null;
+}
+
+async function submit(request, env) {
+  if (!(request.headers.get("Content-Type") || "").startsWith("application/json")) return error(415, "JSON attendu");
+  const length = Number(request.headers.get("Content-Length") || 0);
+  if (length > MAX_BODY) return error(413, "rapport trop gros");
+  if (env.SHARE_LIMIT) {
+    // Adresse IP utilisée seulement ici, pour la limite d'envois : jamais enregistrée.
+    const { success } = await env.SHARE_LIMIT.limit({ key: request.headers.get("CF-Connecting-IP") || "?" });
+    if (!success) return error(429, "trop d'envois : réessaie dans une minute");
+  }
+  const text = await request.text();
+  if (text.length > MAX_BODY) return error(413, "rapport trop gros");
+  let flags, report;
+  try {
+    const body = obj(JSON.parse(text), "envoi");
+    only(body, ["flags", "report"], "envoi");
+    flags = normalizeFlags(body.flags);
+    report = normalizeReport(body.report);
+  } catch (e) {
+    if (e instanceof Invalid || e instanceof SyntaxError) return error(400, e instanceof SyntaxError ? "JSON illisible" : e.message);
+    throw e;
+  }
+
+  await ensureSchema(env.DB);
+  const now = Date.now();
+  const id = randomId();
+  const deleteCode = randomId();
+  const statements = [env.DB.prepare("INSERT INTO submissions (id, delete_hash, created) VALUES (?, ?, ?)").bind(id, await sha256(deleteCode), now)];
+  let publicId = null;
+  if (flags.store) {
+    const stored = JSON.stringify(report);
+    await env.REPORTS.put(r2Key(id), stored, { httpMetadata: { contentType: "application/json" } });
+    publicId = flags.public ? randomId() : null;
+    statements.push(env.DB.prepare("INSERT INTO reports (id, public_id, created, last_viewed, app, size, public_json) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .bind(id, publicId, now, now, report.app, stored.length, publicId ? JSON.stringify(publicView(report)) : null));
+  }
+  if (flags.stats) {
+    const s = statsRow(report);
+    statements.push(env.DB.prepare(`INSERT INTO stats (id, created, app, cpu, cpu_threads, gpu, ram_gb, ram_type, ram_mts, dual, xmp, windows,
+        cpu_score, cpu_method, ram_score, gpu_score, gpu_method, ssd_score, ssd_method) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(id, now, report.app, s.cpu, s.cpu_threads, s.gpu, s.ram_gb, s.ram_type, s.ram_mts, s.dual, s.xmp, s.windows,
+        s.cpu_score, s.cpu_method, s.ram_score, s.gpu_score, s.gpu_method, s.ssd_score, s.ssd_method));
+  }
+  try {
+    await env.DB.batch(statements);
+  } catch (e) {
+    if (flags.store) await env.REPORTS.delete(r2Key(id)); // pas de rapport orphelin
+    throw e;
+  }
+  return json({
+    id, deleteCode,
+    url: flags.store ? `${SITE}/r/${id}` : null,
+    publicUrl: publicId ? `${SITE}/p/${publicId}` : null,
+    stored: flags.store, stats: flags.stats, public: flags.public,
+  }, 201);
+}
+
+async function loadReport(env, ctx, id) {
+  if (!ID.test(id)) return null;
+  await ensureSchema(env.DB);
+  const row = await env.DB.prepare("SELECT last_viewed FROM reports WHERE id = ?").bind(id).first();
+  if (!row) return null;
+  const object = await env.REPORTS.get(r2Key(id));
+  if (!object) return null;
+  const now = Date.now();
+  if (now - row.last_viewed > VIEW_UPDATE) {
+    const update = env.DB.prepare("UPDATE reports SET last_viewed = ? WHERE id = ?").bind(now, id).run();
+    if (ctx?.waitUntil) ctx.waitUntil(update); else await update;
+  }
+  return JSON.parse(await object.text());
+}
+
+async function getJson(env, ctx, id) {
+  const report = await loadReport(env, ctx, id);
+  return report ? json(report) : error(404, "rapport introuvable");
+}
+
+async function privatePage(env, ctx, id) {
+  const report = await loadReport(env, ctx, id);
+  return report ? page(renderReport(report)) : notFound();
+}
+
+async function publicPage(env, publicId) {
+  if (!ID.test(publicId)) return notFound();
+  await ensureSchema(env.DB);
+  const row = await env.DB.prepare("SELECT public_json FROM reports WHERE public_id = ? AND hidden = 0").bind(publicId).first();
+  return row?.public_json ? page(renderReport(JSON.parse(row.public_json), { isPublic: true })) : notFound();
+}
+
+async function listPage(env, url) {
+  await ensureSchema(env.DB);
+  const before = Number(url.searchParams.get("avant"));
+  const cursor = Number.isSafeInteger(before) && before > 0 ? before : Number.MAX_SAFE_INTEGER;
+  const rows = await env.DB.prepare("SELECT public_id, created, public_json FROM reports WHERE public_id IS NOT NULL AND hidden = 0 AND created < ? ORDER BY created DESC LIMIT ?")
+    .bind(cursor, PAGE_SIZE + 1).all();
+  const list = rows.results ?? [];
+  const items = list.slice(0, PAGE_SIZE).map((r) => ({ publicId: r.public_id, view: JSON.parse(r.public_json) }));
+  const next = list.length > PAGE_SIZE ? list[PAGE_SIZE - 1].created : null;
+  return page(renderList(items, next));
+}
+
+async function remove(request, env, id) {
+  if (!ID.test(id)) return error(404, "envoi introuvable");
+  const code = request.headers.get("X-Delete-Code") || "";
+  await ensureSchema(env.DB);
+  const row = await env.DB.prepare("SELECT delete_hash FROM submissions WHERE id = ?").bind(id).first();
+  if (!row) return error(404, "envoi introuvable");
+  if (!ID.test(code) || !timingSafeEqual(await sha256(code), row.delete_hash)) return error(403, "code de suppression incorrect");
+  await deleteSubmission(env, id);
+  return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+}
+
+async function adminRemove(request, env, idOrPublic) {
+  const auth = request.headers.get("Authorization") || "";
+  if (!env.ADMIN_TOKEN || !timingSafeEqual(auth, `Bearer ${env.ADMIN_TOKEN}`)) return error(401, "non autorisé");
+  if (!ID.test(idOrPublic)) return error(404, "envoi introuvable");
+  await ensureSchema(env.DB);
+  const row = await env.DB.prepare("SELECT id FROM submissions WHERE id = ? UNION SELECT id FROM reports WHERE public_id = ?").bind(idOrPublic, idOrPublic).first();
+  if (!row) return error(404, "envoi introuvable");
+  await deleteSubmission(env, row.id);
+  return new Response(null, { status: 204 });
+}

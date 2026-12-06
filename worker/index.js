@@ -1,3 +1,5 @@
+import { handleReports, purge } from "./reports.js";
+
 // Worker du site unpark.fr : sert les fichiers de site/ tels quels, sauf :
 // - la page d'accueil, où il écrit le nombre de téléchargements de l'installateur sous le bouton (<p id="setup-downloads" hidden>) ;
 // - https://unpark.fr/api/stats (lecture seule) : le même chiffre, avec le même cache, et la dernière version publiée, en JSON.
@@ -168,6 +170,9 @@ class Counter {
 
 export default {
   async fetch(request, env, ctx) {
+    // Rapports en ligne (/api/reports, /r/…, /p/…, /rapports) : voir reports.js.
+    const report = await handleReports(request, env, ctx);
+    if (report) return report;
     const url = new URL(request.url);
     if (url.pathname === STATS_PATH) return statsResponse(request, env, ctx);
     const isHome = (request.method === "GET" || request.method === "HEAD") && (url.pathname === "/" || url.pathname === "/index.html");
@@ -186,5 +191,10 @@ export default {
     response.headers.delete("ETag");
     if (typeof total !== "number" || total <= 0) return response;
     return new HTMLRewriter().on("#setup-downloads", new Counter(total)).transform(response);
+  },
+
+  // Tâche quotidienne (wrangler.jsonc, « triggers ») : suppression des rapports non consultés depuis 1 an et des vieilles statistiques.
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(purge(env));
   },
 };

@@ -1,0 +1,249 @@
+// Tests des rapports en ligne (node --test worker/*.test.mjs) : vraie base SQLite en mémoire (module node:sqlite) derrière une fausse D1,
+// faux R2 en mémoire, fausse limite d'envois.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { DatabaseSync } from "node:sqlite";
+import worker from "./index.js";
+import { normalizeReport, publicView, statsRow, scrub, esc, renderReport, purge, Invalid, MAX_BODY } from "./reports.js";
+
+function fakeD1() {
+  const db = new DatabaseSync(":memory:");
+  const statement = (sql, args = []) => ({
+    bind: (...a) => statement(sql, a),
+    first: async () => db.prepare(sql).get(...args) ?? null,
+    all: async () => ({ results: db.prepare(sql).all(...args) }),
+    run: async () => { db.prepare(sql).run(...args); return { success: true }; },
+    _run: () => db.prepare(sql).run(...args),
+  });
+  return {
+    sqlite: db,
+    prepare: (sql) => statement(sql),
+    batch: async (list) => {
+      db.exec("BEGIN");
+      try { for (const s of list) s._run(); db.exec("COMMIT"); } catch (e) { db.exec("ROLLBACK"); throw e; }
+      return list.map(() => ({ success: true }));
+    },
+  };
+}
+
+function fakeR2() {
+  const store = new Map();
+  return {
+    store,
+    put: async (k, v) => { store.set(k, String(v)); },
+    get: async (k) => (store.has(k) ? { text: async () => store.get(k) } : null),
+    delete: async (k) => { store.delete(k); },
+  };
+}
+
+function env(extra = {}) {
+  let allowed = Infinity;
+  return {
+    DB: fakeD1(),
+    REPORTS: fakeR2(),
+    SHARE_LIMIT: { limit: async () => ({ success: allowed-- > 0 }) },
+    ADMIN_TOKEN: "admin-secret-pour-les-tests",
+    ASSETS: { fetch: async () => new Response("asset") },
+    setAllowed(n) { allowed = n; },
+    ...extra,
+  };
+}
+
+const ctx = { waitUntil: () => {} };
+
+function report(overrides = {}) {
+  return {
+    schema: 1, app: "1.4.0", diagnosedAt: "2026-12-06T15:00:00Z",
+    config: {
+      cpu: "AMD Ryzen 5 5500", cpuCores: 6, cpuThreads: 12,
+      gpus: [{ name: "NVIDIA GeForce GTX 1660 SUPER", driver: "32.0.15.6094" }],
+      ram: { totalGb: 16, modules: 2, type: "DDR4", ratedMts: 3600, configuredMts: 3600, dualChannel: true, xmp: "Active" },
+      disks: [{ model: "CT500P310SSD8", type: "SSD NVMe", sizeGb: 500, health: "Healthy" }],
+      displays: [{ name: "LG 27GL850", width: 2560, height: 1440, hz: 144, maxHz: 144 }],
+      windows: "Windows 11 Famille 24H2", board: "MSI B550-A PRO",
+      network: { adapter: "Realtek PCIe GbE Family Controller", kind: "Ethernet", linkMbps: 1000 },
+    },
+    quick: [{ title: "Démarrage", checks: [{ title: "Programmes au démarrage", status: "orange", value: "Discord, Steam, OneDrive", explanation: "Désactive ceux qui ne servent pas." }] }],
+    advanced: {
+      startedAt: "2026-12-06T15:05:00Z", durationSeconds: 330, completed: true,
+      results: [
+        { component: "processor", title: "Processeur sous charge", status: "green", value: "16 228 pts · 71 °C", explanation: "Aucune erreur.", score: 16228, method: 2 },
+        { component: "storage", title: "Vitesse du SSD", status: "orange", value: "2 893 Mo/s", explanation: "SSD chaud (MsMpEng).", score: 2893, method: 2, disturbed: true },
+      ],
+    },
+    ...overrides,
+  };
+}
+
+async function call(e, method, path, { body, headers = {} } = {}) {
+  const init = { method, headers: { ...headers } };
+  if (body !== undefined) {
+    init.body = typeof body === "string" ? body : JSON.stringify(body);
+    init.headers["Content-Type"] ??= "application/json";
+  }
+  return worker.fetch(new Request(`https://unpark.fr${path}`, init), e, ctx);
+}
+
+const send = (e, flags, r = report()) => call(e, "POST", "/api/reports", { body: { flags, report: r } });
+
+test("envoi complet : lien privé, version publique séparée, statistiques, code de suppression", async () => {
+  const e = env();
+  const res = await send(e, { store: true, stats: true, public: true });
+  assert.equal(res.status, 201);
+  const out = await res.json();
+  assert.match(out.id, /^[A-Za-z0-9_-]{22}$/);
+  assert.match(out.deleteCode, /^[A-Za-z0-9_-]{22}$/);
+  assert.equal(out.url, `https://unpark.fr/r/${out.id}`);
+  const publicId = out.publicUrl.split("/p/")[1];
+  assert.notEqual(publicId, out.id); // le lien public ne donne jamais le lien privé
+  assert.ok(e.REPORTS.store.has(`reports/${out.id}.json`));
+  // Le code de suppression n'est jamais gardé en clair.
+  const sub = e.DB.sqlite.prepare("SELECT delete_hash FROM submissions WHERE id = ?").get(out.id);
+  assert.equal(sub.delete_hash.length, 64);
+  assert.ok(!JSON.stringify(e.DB.sqlite.prepare("SELECT * FROM submissions").all()).includes(out.deleteCode));
+  // Statistiques : score faussé du SSD exclu.
+  const stats = e.DB.sqlite.prepare("SELECT cpu, cpu_score, cpu_method, ssd_score, dual, xmp FROM stats WHERE id = ?").get(out.id);
+  assert.deepEqual({ ...stats }, { cpu: "AMD Ryzen 5 5500", cpu_score: 16228, cpu_method: 2, ssd_score: null, dual: 1, xmp: "Active" });
+
+  const page = await call(e, "GET", `/r/${out.id}`);
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get("X-Robots-Tag"), /noindex/);
+  assert.match(page.headers.get("Content-Security-Policy"), /default-src 'none'/);
+  assert.doesNotMatch(page.headers.get("Content-Security-Policy"), /script-src/); // aucun script autorisé
+  const html = await page.text();
+  assert.match(html, /AMD Ryzen 5 5500/);
+  assert.match(html, /Discord, Steam, OneDrive/); // le lien privé (support) garde les noms de programmes
+  assert.match(html, /Realtek PCIe GbE/);
+
+  const pubPage = await (await call(e, "GET", `/p/${publicId}`)).text();
+  const pub = pubPage.slice(pubPage.indexOf("<main"), pubPage.indexOf("</main>")); // le pied de page cite le Discord d'Unpark
+  assert.match(pub, /AMD Ryzen 5 5500/);
+  for (const hidden of ["Discord", "Steam", "OneDrive", "Realtek", "MsMpEng", "32.0.15.6094"]) assert.ok(!pub.includes(hidden), hidden);
+
+  const list = await (await call(e, "GET", "/rapports")).text();
+  assert.match(list, new RegExp(`/p/${publicId}`));
+  assert.ok(!list.includes(out.id));
+});
+
+test("statistiques seules : rien d'enregistré en ligne, mais supprimables avec le code", async () => {
+  const e = env();
+  const out = await (await send(e, { store: false, stats: true, public: false })).json();
+  assert.equal(out.url, null);
+  assert.equal(e.REPORTS.store.size, 0);
+  assert.equal(e.DB.sqlite.prepare("SELECT COUNT(*) AS n FROM stats").get().n, 1);
+  assert.equal((await call(e, "DELETE", `/api/reports/${out.id}`, { headers: { "X-Delete-Code": out.deleteCode } })).status, 204);
+  assert.equal(e.DB.sqlite.prepare("SELECT COUNT(*) AS n FROM stats").get().n, 0);
+});
+
+test("suppression : mauvais code refusé, bon code efface rapport, version publique et statistiques", async () => {
+  const e = env();
+  const out = await (await send(e, { store: true, stats: true, public: true })).json();
+  assert.equal((await call(e, "DELETE", `/api/reports/${out.id}`, { headers: { "X-Delete-Code": "A".repeat(22) } })).status, 403);
+  assert.equal((await call(e, "DELETE", `/api/reports/${out.id}`)).status, 403);
+  assert.equal((await call(e, "DELETE", `/api/reports/${out.id}`, { headers: { "X-Delete-Code": out.deleteCode } })).status, 204);
+  assert.equal(e.REPORTS.store.size, 0);
+  for (const table of ["submissions", "reports", "stats"]) assert.equal(e.DB.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0, table);
+  assert.equal((await call(e, "GET", `/r/${out.id}`)).status, 404);
+  assert.equal((await call(e, "GET", out.publicUrl.replace("https://unpark.fr", ""))).status, 404);
+});
+
+test("administrateur : suppression par l'identifiant public, jamais sans le bon jeton", async () => {
+  const e = env();
+  const out = await (await send(e, { store: true, stats: false, public: true })).json();
+  const publicId = out.publicUrl.split("/p/")[1];
+  assert.equal((await call(e, "DELETE", `/api/admin/reports/${publicId}`)).status, 401);
+  assert.equal((await call(e, "DELETE", `/api/admin/reports/${publicId}`, { headers: { Authorization: "Bearer faux" } })).status, 401);
+  assert.equal((await call(e, "DELETE", `/api/admin/reports/${publicId}`, { headers: { Authorization: `Bearer ${e.ADMIN_TOKEN}` } })).status, 204);
+  assert.equal(e.REPORTS.store.size, 0);
+  const noToken = env({ ADMIN_TOKEN: undefined });
+  assert.equal((await call(noToken, "DELETE", `/api/admin/reports/${publicId}`, { headers: { Authorization: "Bearer undefined" } })).status, 401);
+});
+
+test("envois refusés : aucune case, public sans enregistrement, champ inconnu, trop gros, pas du JSON, trop d'envois", async () => {
+  const e = env();
+  assert.equal((await send(e, { store: false, stats: false, public: false })).status, 400);
+  assert.equal((await send(e, { store: false, stats: true, public: true })).status, 400);
+  const extra = report();
+  extra.config.ssid = "MaBox-1234";
+  const res = await send(e, { store: true, stats: false, public: false }, extra);
+  assert.equal(res.status, 400);
+  assert.match((await res.json()).error, /champ inconnu/);
+  assert.equal((await call(e, "POST", "/api/reports", { body: "x".repeat(MAX_BODY + 1) })).status, 413);
+  assert.equal((await call(e, "POST", "/api/reports", { body: "{", headers: { "Content-Type": "application/json" } })).status, 400);
+  assert.equal((await call(e, "POST", "/api/reports", { body: "{}", headers: { "Content-Type": "text/plain" } })).status, 415);
+  e.setAllowed(1);
+  assert.equal((await send(e, { store: true, stats: false, public: false })).status, 201);
+  assert.equal((await send(e, { store: true, stats: false, public: false })).status, 429);
+  assert.equal(e.REPORTS.store.size, 1);
+});
+
+test("affichage sûr : aucun HTML venant d'un rapport, et filtre de secours sur les chemins et IP", async () => {
+  const e = env();
+  const evil = report();
+  evil.config.cpu = `<script>alert(1)</script><img src=x onerror=alert(2)>`;
+  evil.quick[0].checks[0].value = `Dossier C:\\Users\\Jean\\Jeux, box 192.168.1.1`;
+  const out = await (await send(e, { store: true, stats: false, public: true }, evil)).json();
+  const html = await (await call(e, "GET", `/r/${out.id}`)).text();
+  assert.ok(!html.includes("<script>alert"));
+  assert.ok(!html.includes("<img src=x"));
+  assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.match(html, /Dossier \[dossier\], box \[IP\]/);
+  assert.equal(esc(`"'<>&`), "&quot;&#39;&lt;&gt;&amp;");
+  assert.equal(scrub("joe@mail.fr 3C:7C:3F:12:AB:CD"), "[e-mail] [MAC]");
+});
+
+test("le rapport est reconstruit champ par champ et la version publique ne garde que config et résultats", () => {
+  const r = normalizeReport(report());
+  assert.deepEqual(Object.keys(r), ["schema", "app", "diagnosedAt", "config", "quick", "advanced"]);
+  assert.throws(() => normalizeReport({ ...report(), schema: 2 }), Invalid);
+  assert.throws(() => normalizeReport({ ...report(), app: "x".repeat(21) }), Invalid);
+  assert.throws(() => normalizeReport({ ...report(), quick: [{ title: "a", checks: [{ title: "b", status: "violet", value: "c" }] }] }), Invalid);
+  const p = publicView(r);
+  assert.equal(p.config.network.adapter, undefined);
+  assert.equal(p.config.gpus[0].driver, undefined);
+  assert.deepEqual(p.quick[0].checks[0], { title: "Programmes au démarrage", status: "orange" });
+  assert.equal(p.advanced.results[1].explanation, undefined);
+  assert.equal(statsRow(r).ssd_score, null); // faussé
+  assert.ok(renderReport(p, { isPublic: true }).includes("Diagnostic avancé"));
+});
+
+test("lecture : la date de consultation est mise à jour au plus une fois par jour, et la purge efface après 1 an sans consultation", async () => {
+  const e = env();
+  const out = await (await send(e, { store: true, stats: true, public: false })).json();
+  const day = 86_400_000;
+  e.DB.sqlite.prepare("UPDATE reports SET last_viewed = ? WHERE id = ?").run(Date.now() - 2 * day, out.id);
+  assert.equal((await call(e, "GET", `/api/reports/${out.id}`)).status, 200);
+  const viewed = e.DB.sqlite.prepare("SELECT last_viewed FROM reports WHERE id = ?").get(out.id).last_viewed;
+  assert.ok(Date.now() - viewed < 60_000);
+
+  assert.equal(await purge(e, Date.now() + 364 * day), 0);
+  assert.equal(await purge(e, Date.now() + 366 * day), 1);
+  assert.equal(e.REPORTS.store.size, 0);
+  assert.equal(e.DB.sqlite.prepare("SELECT COUNT(*) AS n FROM stats").get().n, 1);      // statistiques gardées 2 ans
+  assert.equal(e.DB.sqlite.prepare("SELECT COUNT(*) AS n FROM submissions").get().n, 1); // code toujours valable pour elles
+  await purge(e, Date.now() + 731 * day);
+  for (const table of ["submissions", "reports", "stats"]) assert.equal(e.DB.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0, table);
+});
+
+test("adresses inconnues ou identifiants invalides : 404, et le reste du site n'est pas touché", async () => {
+  const e = env();
+  assert.equal((await call(e, "GET", "/r/court")).status, 404);
+  assert.equal((await call(e, "GET", `/r/${"A".repeat(22)}`)).status, 404);
+  assert.equal((await call(e, "GET", "/api/reports/x/y")).status, 404);
+  assert.equal((await call(e, "PUT", `/api/reports/${"A".repeat(22)}`)).status, 405);
+  assert.equal(await (await call(e, "GET", "/styles.css")).text(), "asset");
+  const empty = await (await call(e, "GET", "/rapports")).text();
+  assert.match(empty, /Aucun rapport public/);
+});
+
+test("liste publique : 24 par page, du plus récent au plus ancien, rapports masqués exclus", async () => {
+  const e = env();
+  for (let i = 0; i < 26; i++) await send(e, { store: true, stats: false, public: true }, report({ app: `1.4.${i}` }));
+  e.DB.sqlite.exec("UPDATE reports SET created = rowid * 1000");
+  e.DB.sqlite.exec("UPDATE reports SET hidden = 1 WHERE app = '1.4.25'");
+  const first = await (await call(e, "GET", "/rapports")).text();
+  assert.equal((first.match(/<li class="card">/g) ?? []).length, 24);
+  const next = /avant=(\d+)/.exec(first)[1];
+  const second = await (await call(e, "GET", `/rapports?avant=${next}`)).text();
+  assert.equal((second.match(/<li class="card">/g) ?? []).length, 1);
+});

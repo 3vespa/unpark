@@ -1,5 +1,6 @@
-// Site vitrine d'Unpark : Worker Cloudflare à fichiers statiques. Seule la page d'accueil passe par le code
+// Site vitrine d'Unpark : Worker Cloudflare à fichiers statiques. La page d'accueil passe par le code
 // (worker/index.js) : il y écrit le nombre de téléchargements de l'installateur, lu sur GitHub et gardé une heure en cache.
+// Les rapports en ligne (envoyés depuis Unpark sur clic de l'utilisateur) passent aussi par le code : worker/reports.js.
 // /api/stats renvoie le même chiffre (même cache) et la dernière version publiée, en JSON (lecture seule).
 // Déploiement : « npx wrangler deploy » à la racine du dépôt, ou Workers Builds relié au dépôt GitHub.
 {
@@ -16,7 +17,22 @@
     // Adresse inconnue : site/404.html avec le statut 404.
     "not_found_handling": "404-page",
     "binding": "ASSETS",
-    // Seules la page d'accueil et /api/stats passent par le Worker ; tout le reste est servi directement.
-    "run_worker_first": ["/", "/index.html", "/api/stats"]
-  }
+    // Passent par le Worker : la page d'accueil, /api/stats et les rapports en ligne ; tout le reste est servi directement.
+    "run_worker_first": ["/", "/index.html", "/api/stats", "/api/reports", "/api/reports/*", "/api/admin/*", "/r/*", "/p/*", "/rapports", "/rapports/"]
+  },
+  // Rapports en ligne (worker/reports.js). Base D1 : index et statistiques (tables créées par le Worker au premier appel).
+  "d1_databases": [
+    { "binding": "DB", "database_name": "unpark-rapports", "database_id": "de6285e0-efe2-4a94-81ae-3b2b714203aa" }
+  ],
+  // Bucket R2 des rapports complets, en juridiction Union européenne, accès public désactivé.
+  "r2_buckets": [
+    { "binding": "REPORTS", "bucket_name": "unpark-rapports", "jurisdiction": "eu" }
+  ],
+  // Limite d'envois : 3 par minute et par adresse IP (adresse jamais enregistrée).
+  "ratelimits": [
+    { "name": "SHARE_LIMIT", "namespace_id": "1001", "simple": { "limit": 3, "period": 60 } }
+  ],
+  // Suppression automatique chaque nuit (3 h 17 UTC).
+  "triggers": { "crons": ["17 3 * * *"] }
+  // Secret ADMIN_TOKEN : à créer dans le tableau de bord (Workers → unpark → Paramètres → Variables et secrets), jamais dans ce fichier.
 }

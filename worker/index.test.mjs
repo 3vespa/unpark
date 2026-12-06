@@ -1,4 +1,4 @@
-// Tests du Worker (node --test worker/) : faux GitHub, faux cache Cloudflare, faux HTMLRewriter.
+// Tests du Worker (node --test worker/*.test.mjs) : faux GitHub, faux cache Cloudflare, faux HTMLRewriter.
 // Chaque test charge une instance neuve du module (cache en mémoire vide).
 import assert from "node:assert/strict";
 import { test } from "node:test";
