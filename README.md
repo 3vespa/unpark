@@ -2,7 +2,11 @@
 
 Petite appli Windows pour optimiser ton PC pour le jeu, **sans rien casser** : avant chaque modification, Unpark sauvegarde le réglage d'origine, et tout s'annule en un clic.
 
-Fonctionne sur **Windows 10 (22H2)** et **Windows 11**. Rien à installer : c'est un seul fichier `.exe`.
+Fonctionne sur **Windows 10 (22H2)** et **Windows 11**, avec un installateur ou en version portable (un seul `.exe`).
+
+- **Site** : https://unpark.fr · **Discord** (aide et retours) : https://discord.unpark.fr
+- **Gratuit et libre** : licence [GPL-3.0](LICENSE), sans pub, sans compte. **Aucune donnée envoyée sans ton accord** ([confidentialité](https://unpark.fr/confidentialite)).
+- Unpark est conçu et testé par [3vespa](https://github.com/3vespa) ; le code est écrit avec l'aide de l'IA ([Claude Code](https://claude.com/claude-code)).
 
 ---
 
@@ -67,7 +71,7 @@ Unpark ne garde que des réglages à l'effet reconnu, et dit honnêtement ce que
 | **Optimisation des lecteurs** (page Nettoyage) | Entretien du disque : temps de chargement et longévité, aucun effet direct sur les FPS. TRIM pour un SSD, défragmentation pour un disque dur, jamais de défragmentation sur un SSD. | — entretien normal de Windows ; l'activation de l'optimisation planifiée, elle, est annulable ✅ |
 | **Confidentialité** (page Debloat) | **Vie privée, aucun effet sur les FPS.** Réglages de Paramètres → Confidentialité et sécurité : identifiant de publicité, contenu suggéré dans Paramètres, suivi des lancements d'applis, liste des langues pour les sites, dictionnaire personnel de saisie, données de diagnostic facultatives, expériences personnalisées, demandes de commentaires, historique des activités, autorisations des applis (informations de compte, contacts, calendrier, historique des appels, tâches, diagnostics d'application) et envoi P2P des mises à jour. Contacts, calendrier et tâches décochés par défaut, avec un avertissement (Courrier, Calendrier, Outlook, Teams). | ✅ chacun, et « Tout annuler » |
 | **Debloat** | Rangement : quasi aucun effet sur les FPS. Seules les applis connues de la liste d'Unpark sont proposées : jamais le Store, la Calculatrice, Photos, le Terminal, les applis Xbox, Sécurité Windows, un jeu (Store / Game Pass) ni une appli inconnue. | ⚠️ réinstallation depuis le Microsoft Store (bouton dans la page) |
-| **Diagnostic** | Lecture seule : RAM (XMP/EXPO, double canal), fréquence de l'écran, pilote graphique, erreurs, disques, réseau (voir [Réseau](#réseau-diagnostic-et-gaming))… avec des corrections directement sur la ligne (voir ci-dessous). **« Copier le rapport »** pour Discord. | ✅ la fréquence de l'écran (« Tout annuler ») |
+| **Diagnostic** | Deux niveaux : **rapide** (30-45 s) et **avancé** (5 min, voir [Diagnostic avancé](#diagnostic-avancé)), avec partage facultatif du rapport (voir [Rapports en ligne](#rapports-en-ligne)). Lecture seule : RAM (XMP/EXPO, double canal), fréquence de l'écran, pilote graphique, erreurs, disques, réseau (voir [Réseau](#réseau-diagnostic-et-gaming))… avec des corrections directement sur la ligne (voir ci-dessous). **« Copier le rapport »** pour Discord. | ✅ la fréquence de l'écran (« Tout annuler ») |
 | **Infos système** | Processeur, carte graphique, mémoire, disques… Bouton **« Copier le résumé »**. | — |
 
 ### Plan d'alimentation : ce qui est réglé
@@ -136,6 +140,28 @@ C'est l'outil Windows « Optimiser les lecteurs », dans Unpark :
 
 Entretien du disque : temps de chargement et longévité, aucun effet direct sur les FPS.
 
+### Diagnostic avancé
+
+Disponible dans la pré-version **v1.4.0** (page Diagnostic, bouton « Diagnostic avancé (5 min) »). Lecture seule : rien n'est modifié sur le PC.
+
+- Fait tout le diagnostic rapide, puis teste sous charge, avec des **calculs vérifiés** (toute erreur = composant instable) :
+  - **processeur** (1 cœur puis tous les cœurs) : score, fréquence atteinte, bridage signalé par Windows, **température** (lue dans HWiNFO s'il est lancé, sinon zone thermique de Windows ; aucun pilote installé), arrêt automatique si elle dépasse la limite du processeur ;
+  - **RAM** : débit comparé à un repère selon la plateforme, latence, test de la mémoire libre ;
+  - **carte graphique** (DirectX 11, environ 1 min) : score, et sur les cartes NVIDIA fréquence comparée au boost prévu, température, arrêt si elle devient trop chaude ;
+  - **SSD de Windows** : fichier temporaire de 1 Go écrit, relu, vérifié puis supprimé ; débit comparé à la fiche du SSD et au lien PCIe réel ;
+  - **erreurs matérielles (WHEA)** signalées par Windows pendant le test.
+- Refusé si un jeu est ouvert (Unpark lit seulement les noms des processus), portable obligatoirement sur secteur, bouton **Arrêter** à tout moment.
+- Vert / orange / rouge par composant, **historique local** des 20 derniers tests et comparaison avec le précédent ; un score faussé par un programme en arrière-plan ou un SSD chaud est signalé et n'est pas comparé.
+
+### Rapports en ligne
+
+Disponible dans la pré-version **v1.4.0**. **Rien n'est envoyé sans ton clic.**
+
+- **« Partager le rapport »** (page Diagnostic) montre l'aperçu exact de ce qui partira et propose trois cases séparées : créer un lien privé `unpark.fr/r/…` (pour demander de l'aide), ajouter ta config et tes scores aux statistiques Unpark (décochée par défaut), afficher une version réduite dans les [derniers rapports publics](https://unpark.fr/rapports) (décochée par défaut).
+- Retirés avant l'envoi : nom du PC, nom d'utilisateur, adresses IP et MAC, chemins de fichiers, nom de la connexion réseau, dossiers de jeux.
+- **« Mes rapports en ligne »** : tes envois, avec **Supprimer** (sans compte : un code de suppression est gardé chiffré sur ton PC). Code perdu : contact@unpark.fr.
+- Un rapport reste en ligne jusqu'à ce que tu le supprimes, et il est effacé tout seul après 1 an sans être ouvert. Détails : https://unpark.fr/confidentialite.
+
 ### Corrections en un clic dans le Diagnostic
 
 Sur la ligne du problème, sans changer de page :
@@ -203,7 +229,7 @@ La liaison est comparée au **maximum que la carte supporte vraiment**, pas à x
 Anti-triche pris en compte : **Riot Vanguard** (Valorant, League of Legends), **FACEIT**, **Easy Anti-Cheat**, **BattlEye**.
 
 - **Jamais touchés** : TPM, Secure Boot, VBS, IOMMU / protection DMA, virtualisation (hyperviseur), Windows Defender, pare-feu, signature des pilotes, services de sécurité de Windows. Aucune commande `bcdedit`, aucun service désactivé.
-- **Aucun pilote** : Unpark n'installe et ne charge aucun pilote noyau (c'est pour ça qu'il n'affiche pas la température du processeur).
+- **Aucun pilote** : Unpark n'installe et ne charge aucun pilote noyau. La température du processeur (diagnostic avancé) est lue dans HWiNFO si tu l'as lancé, ou dans les capteurs que Windows expose déjà.
 - **Jeux** : Unpark ne lit, ne modifie, ne supprime ni ne déplace aucun fichier de jeu, et n'ouvre jamais les processus des jeux ni des anti-triche (pas même pour lire leur consommation dans le Diagnostic). Les bibliothèques Steam et Epic sont seulement lues pour savoir sur quel disque sont les jeux.
 - **Intégrité de la mémoire** : si Riot Vanguard est installé (services Windows `vgc` ou `vgk`), le réglage qui la désactive est **bloqué** (grisé), avec l'explication : « Riot Vanguard peut exiger l'Intégrité de la mémoire. La désactiver peut bloquer le lancement de Valorant (erreur VAN: RESTRICTION). » **Annuler** reste possible pour la réactiver. Dans le **Diagnostic**, si Vanguard est installé et qu'elle est désactivée : ligne **orange** avec un bouton **« Réactiver »**.
 - **Démarrage** : les programmes de Riot Vanguard, FACEIT, Easy Anti-Cheat, BattlEye et de Sécurité Windows sont marqués « Protégé » et ne peuvent pas être désactivés.
@@ -232,6 +258,7 @@ Ces garanties sont vérifiées par des tests automatiques à chaque compilation 
 | Optimisation des lecteurs (TRIM / défragmentation) | Aucun | Outil de Windows (`defrag.exe`) |
 | Fréquence de l'écran (Diagnostic) | Aucun | — |
 | Diagnostic | Aucun (lecture seule) | **Durci** : les processus des anti-triche ne sont jamais ouverts. Réseau : événements de Windows lus sans ouvrir de processus, anti-triche jamais listés |
+| Diagnostic avancé (charge processeur, RAM, carte graphique, SSD) | Aucun | Refusé si un jeu est ouvert, arrêt si un jeu est lancé pendant le test ; aucun pilote, processus des jeux et anti-triche jamais ouverts. Vérifié avec Valorant (Vanguard) |
 | Mises à jour d'Unpark, point de restauration | Aucun | — |
 
 ## 5. Mises à jour
@@ -262,7 +289,7 @@ Trois niveaux, du plus simple au plus radical :
 
 ## 7. En cas de souci
 
-- **Journal** : chaque action est notée dans `%AppData%\Unpark\logs\` (Accueil → « Ouvrir les journaux »). Envoie le fichier du jour sur Discord.
+- **Journal** : chaque action est notée dans `%AppData%\Unpark\logs\` (Accueil → « Ouvrir les journaux »). Envoie le fichier du jour sur le [Discord](https://discord.unpark.fr), ou partage ton rapport depuis le Diagnostic (« Partager le rapport » ou « Copier le rapport »).
 - **Mise à jour** : elle marche de la même façon pour la version installée (dans `C:\Program Files\Unpark`) et pour la version portable ; la version affichée dans les Applications installées suit. L'ancienne version est gardée à côté de l'exe (`….exe.old`) jusqu'au lancement suivant. Si une mise à jour a mal tourné et qu'Unpark ne s'ouvre plus, supprime le nouvel exe et retire `.old` du nom de l'ancien (ex. `Unpark.exe.old` → `Unpark.exe`).
 - **Sauvegarde** : les réglages d'origine sont dans `%AppData%\Unpark\backup.json`. **Ne supprime pas ce fichier** tant que des réglages Unpark sont actifs, sinon « Tout annuler » ne pourra plus les remettre.
 - **Infos système → Copier le résumé** pour décrire ton PC en une seconde.
@@ -277,10 +304,10 @@ Composants tiers inclus dans l'appli, chacun sous sa propre licence libre : envi
 
 ## Politique de signature du code (Code signing policy)
 
-Statut : les versions ne sont **pas signées par Authenticode**. Une première demande à SignPath Foundation (signature gratuite pour les logiciels libres) a été refusée en décembre 2026 (projet trop récent) ; nouvelle demande prévue plus tard. La compilation GitHub Actions et sa configuration SignPath restent prêtes (voir plus bas). En attendant : empreintes SHA-256 publiées et mises à jour signées Ed25519.
+Statut : les versions ne sont **pas encore signées avec un certificat Windows** (Authenticode) ; Windows SmartScreen peut donc afficher un avertissement pour cette appli peu téléchargée. Une signature Windows sera de nouveau demandée plus tard.
 
-- Fichiers signés : l'installateur, l'exe et le désinstalleur d'Unpark, compilés à partir de ce dépôt par GitHub Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml)). Chaque demande de signature est approuvée à la main.
-- Auteurs, relecteurs et approbateurs : [3vespa](https://github.com/3vespa).
+- Vérification : l'empreinte SHA-256 de chaque fichier est publiée sur le site et dans les notes de version ; chaque fichier publié a une signature Ed25519 (`.sig`), vérifiée par la mise à jour intégrée avec la taille et l'empreinte avant toute installation.
+- Auteur, relecteur et publication des versions : [3vespa](https://github.com/3vespa).
 - Confidentialité : Unpark se connecte tout seul seulement à GitHub, pour la mise à jour automatique (désactivable sur l'Accueil). Le Diagnostic, quand tu le lances, mesure ta connexion (ping de 1.1.1.1 et de la box, centres de données de jeux, test de débit à la demande). Il n'y a ni statistiques en arrière-plan ni compte, et les journaux restent sur le PC. Aucune donnée envoyée sans ton accord : à partir de la v1.4.0, « Partager le rapport » envoie un rapport anonymisé à unpark.fr seulement après aperçu et clic sur « Envoyer ».
   Politique de confidentialité : https://unpark.fr/confidentialite.
 
@@ -361,15 +388,14 @@ python3 scripts/make-icons.py      # régénère les icônes (exe, favicon) à p
 - Le site se déploie tout seul quand `main` est poussé (Worker Cloudflare relié au dépôt GitHub) : ne pousser une modification du site qu'au moment de publier.
 - Adresse du site : **https://unpark.fr** (et www.unpark.fr), domaine acheté chez LWS, serveurs DNS confiés à Cloudflare, relié au Worker comme domaine personnalisé (tableau de bord Cloudflare). L'ancienne adresse https://unpark.vespa.workers.dev reste en ligne (`workers_dev: true` dans `wrangler.jsonc`) ; la page indique unpark.fr comme adresse principale (`canonical`). **https://discord.unpark.fr** redirige vers l'invitation Discord (règle de redirection Cloudflare) : pour changer d'invitation, modifier seulement cette règle.
 
-### Compilation GitHub Actions et signature SignPath
+### Compilation GitHub Actions
 
 `.github/workflows/build.yml` compile Unpark sur les machines de GitHub à chaque push sur `main`, à chaque pull request et à chaque tag : tests, exe et installateur. **Il ne publie rien et ne crée jamais de release** ; la publication reste faite à la main depuis le serveur (`prepare-release.sh`, signature Ed25519, `gh release`).
 
-- Sans SignPath configuré : les fichiers **non signés** sont gardés 14 jours dans l'onglet Actions (artefact `Unpark-vX.Y.Z-non-signe`), pour vérifier que la compilation de GitHub marche.
-- Sur un tag `vX.Y.Z`, une fois SignPath configuré : deux demandes de signature, à approuver chacune sur SignPath. La première signe `Unpark.exe` et le désinstalleur `uninstall.exe` (configuration « binaires »). La seconde signe l'installateur, refait avec ces deux fichiers signés par `scripts/ci-installer.sh` (configuration « installateur »). Résultat : artefact `Unpark-vX.Y.Z` (exe et installateur signés, `SHA256SUMS.txt`), à publier à la main.
+- Les fichiers **non signés** sont gardés 14 jours dans l'onglet Actions (artefact `Unpark-vX.Y.Z-non-signe`), pour vérifier que la compilation de GitHub marche.
+- Signature Windows (Authenticode) : étapes prêtes mais **inactives** tant que leur configuration n'existe pas dans les réglages du dépôt (détails en tête de `.github/workflows/build.yml`). Une fois actives, sur un tag `vX.Y.Z` : `Unpark.exe` et le désinstalleur `uninstall.exe` sont signés, puis l'installateur, refait avec ces deux fichiers signés par `scripts/ci-installer.sh`. Résultat : artefact `Unpark-vX.Y.Z` (exe et installateur signés, `SHA256SUMS.txt`), à publier à la main.
 - Le désinstalleur est fabriqué par `makensis` lui-même : `build.sh --ci` le copie dans `releases/uninstall.exe` (`-DUNINSTALLER_OUT`), puis le 2e passage le remplace par sa version signée (`-DSIGNED_UNINSTALLER`, `!uninstfinalize` dans `installer/unpark.nsi`). `scripts/authenticode-same.py` vérifie à chaque étape que le fichier signé est exactement le fichier compilé, plus une signature, et rien d'autre ; sinon tout s'arrête.
-- Configurations d'artefacts SignPath (copies) : `.signpath/artifact-configurations/`. Seuls les fichiers dont le produit est « Unpark », l'éditeur « Unpark » et la version celle du tag sont signés.
-- Réglages GitHub à créer une fois le projet accepté (Settings → Secrets and variables → Actions) : secret `SIGNPATH_API_TOKEN`, variable `SIGNPATH_ORGANIZATION_ID`, et au besoin `SIGNPATH_PROJECT_SLUG` (`unpark` par défaut) et `SIGNPATH_SIGNING_POLICY_SLUG` (`release-signing` par défaut). Tant que `SIGNPATH_ORGANIZATION_ID` n'existe pas, rien n'est envoyé à SignPath.
+- Seuls les fichiers dont le produit est « Unpark », l'éditeur « Unpark » et la version celle du tag sont signés.
 
 ### Installateur (NSIS)
 
