@@ -57,8 +57,15 @@ public sealed record AdvancedStage(AdvancedComponent Component, string Label,
 /// <param name="RandomLatencyUs">Durée moyenne d'une de ces lectures, en microsecondes.</param>
 /// <param name="Errors">Blocs relus différents de ceux écrits.</param>
 /// <param name="FreePercent">Place libre sur le lecteur avant le test, en %.</param>
+/// <param name="Link">Lien PCIe du SSD NVMe (null : SATA, illisible).</param>
 public sealed record StorageMeasures(string Drive, string? Model, string? Media, long FileBytes, double SeqReadMBps, double SeqWriteMBps,
-    double RandomReadIops, double RandomLatencyUs, long Errors, double? FreePercent);
+    double RandomReadIops, double RandomLatencyUs, long Errors, double? FreePercent, PcieLink? Link = null);
+
+/// <summary>
+/// Lien PCIe d'un SSD NVMe : génération (1 à 5) et nombre de lignes, actuels et maximum du SSD, et maximum de l'emplacement
+/// (port PCIe du processeur ou du chipset auquel il est branché), lus dans les propriétés de périphérique de Windows.
+/// </summary>
+public sealed record PcieLink(int Gen, int Width, int SsdMaxGen, int SsdMaxWidth, int? PortMaxGen, int? PortMaxWidth);
 
 /// <summary>Mesures du test de la carte graphique : charge DirectX vérifiée, et capteurs NVIDIA pendant la charge (absents ailleurs).</summary>
 /// <param name="Adapter">Carte qui a fait le test (celle qui a le plus de mémoire vidéo).</param>

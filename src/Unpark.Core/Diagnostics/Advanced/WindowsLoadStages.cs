@@ -53,8 +53,20 @@ public static class WindowsLoadStages
         var disk = quick.Disks.FirstOrDefault(d => d.DriveLetters.Contains(letter, StringComparer.OrdinalIgnoreCase));
         var free = drive.TotalSize > 0 ? 100.0 * drive.AvailableFreeSpace / drive.TotalSize : (double?)null;
         var run = StorageTest.Run(Path.Combine(folder, "test-ssd.tmp"), AdvancedRules.StorageFileBytes, unbuffered: true, progress, stop);
+        // Lien PCIe lu juste après le test (SSD encore actif) ; facultatif.
+        PcieLink? link = null;
+        try
+        {
+            var (l, raw) = WindowsPcie.ForDrive(letter);
+            link = l;
+            log.Info($"Diagnostic avancé : lien PCIe du disque {letter}, {raw}{(l is null ? " (non utilisé)" : "")}");
+        }
+        catch (Exception e)
+        {
+            log.Warn($"Diagnostic avancé : lien PCIe du disque illisible ({e.Message})");
+        }
         var m = new StorageMeasures(letter, disk?.Model, disk?.Media, run.FileBytes, run.SeqReadMBps, run.SeqWriteMBps,
-            run.RandomReadIops, run.RandomLatencyUs, run.Errors, free);
+            run.RandomReadIops, run.RandomLatencyUs, run.Errors, free, link);
         log.Info($"Diagnostic avancé : disque {letter} « {m.Model} » ({m.Media}), lecture {m.SeqReadMBps:0} Mo/s, écriture {m.SeqWriteMBps:0} Mo/s, " +
                  $"4 Ko {m.RandomReadIops:0}/s ({m.RandomLatencyUs:0} µs), erreurs {m.Errors}, libre {free:0} %, " +
                  $"modèle reconnu : {SsdReference.Find(m.Model)?.Name ?? "non"}");

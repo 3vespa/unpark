@@ -8,7 +8,8 @@ public sealed record SsdModel(string Name, int ReadMBps, bool Nvme);
 /// <summary>
 /// Vitesses de lecture annoncées des SSD courants, reconnus par leur nom Windows : nom commercial (« Samsung SSD 980 PRO 1TB »,
 /// « WD_BLACK SN850X 1000GB ») ou référence (« CT1000P3PSSD8 », « KINGSTON SNV2S1000G », « WDC WDS100T2B0C-00PXH0 »).
-/// Les petites capacités (250 Go) sont parfois un peu plus lentes : l'efficacité appliquée dans AdvancedRules en tient compte.
+/// Les petites capacités (250 Go) sont parfois un peu plus lentes : l'efficacité appliquée dans AdvancedRules en tient compte ; quand la fiche
+/// donne une vitesse nettement plus basse pour une capacité, elle a sa propre ligne (avant la ligne générale du modèle).
 /// </summary>
 public static class SsdReference
 {
@@ -40,6 +41,9 @@ public static class SsdReference
         (R(@"T705|CT\d+T705"), new("Crucial T705", 14500, true)),
         (R(@"T700|CT\d+T700"), new("Crucial T700", 12400, true)),
         (R(@"CT\d+T500|CRUCIAL.*T500"), new("Crucial T500", 7400, true)),
+        (R(@"CT250P310"), new("Crucial P310 250 Go", 6000, true)),
+        (R(@"CT500P310"), new("Crucial P310 500 Go", 6600, true)),
+        (R(@"CT\d+P310|CRUCIAL.*P310"), new("Crucial P310", 7100, true)),
         (R(@"CT\d+P5PSSD|P5\s*PLUS"), new("Crucial P5 Plus", 6600, true)),
         (R(@"CT\d+P3PSSD|P3\s*PLUS"), new("Crucial P3 Plus", 5000, true)),
         (R(@"CT\d+P3SSD|CRUCIAL.*\bP3\b"), new("Crucial P3", 3500, true)),

@@ -100,6 +100,9 @@ public class AdvancedStorageTests
     [InlineData("KINGSTON SA400S37480G", "Kingston A400", 500)]
     [InlineData("SHGP31-1000GM", "SK hynix Gold P31", 3500)]
     [InlineData("Lexar SSD NM790 2TB", "Lexar NM790", 7400)]
+    [InlineData("CT500P310SSD8", "Crucial P310 500 Go", 6600)]
+    [InlineData("CT1000P310SSD8", "Crucial P310", 7100)]
+    [InlineData("CT2000P310SSD2", "Crucial P310", 7100)]
     public void SSD_reconnus_par_nom_commercial_ou_reference(string name, string model, int read)
     {
         var m = SsdReference.Find(name);
@@ -150,7 +153,7 @@ public class AdvancedStorageTests
         Assert.Equal(6100, r.Score);
         Assert.Contains("Aucune erreur", r.Explanation);
         Assert.Contains("annoncé à", r.Explanation);
-        Assert.Null(r.Method);
+        Assert.Equal(AdvancedRules.StorageMethod, r.Method);
     }
 
     [Fact]
@@ -183,6 +186,71 @@ public class AdvancedStorageTests
         Assert.Equal(DiagStatus.Info, none.Status);
         Assert.Contains("onglet Nettoyage", none.Explanation);
     }
+
+    // ---------- Lien PCIe (cas réel : Crucial P310 Gen4 sur Ryzen 5 5500, PCIe 3.0) ----------
+
+    private static readonly PcieLink Gen4InGen3Slot = new(3, 4, 4, 4, 3, 4);
+
+    [Fact]
+    public void SSD_Gen4_sur_plateforme_Gen3_repere_plafonne_et_explique_sans_orange()
+    {
+        var (expected, source) = AdvancedRules.ExpectedStorageRead("CT500P310SSD8", "SSD NVMe", Gen4InGen3Slot)!.Value;
+        Assert.Equal(985 * 4 * 0.90 * 0.80, expected, 3);                         // ≈ 2 837 Mo/s au lieu de 6 600 × 0,8
+        Assert.Contains("plafonné", source);
+        Assert.Contains("Gen3 x4", source);
+        var (text, abnormal) = AdvancedRules.LinkExplanation(Gen4InGen3Slot);
+        Assert.False(abnormal);
+        Assert.Contains("Ton SSD Gen4 tourne en Gen3 à cause du processeur ou de l'emplacement M.2", text);
+        var r = AdvancedRules.Storage(Ssd(read: 3400, write: 3000, model: "CT500P310SSD8") with { Link = Gen4InGen3Slot });
+        Assert.Equal(DiagStatus.Green, r.Status);
+        Assert.DoesNotContain("chipset ou limité", r.Explanation);                  // le lien est connu : pas de cause devinée
+    }
+
+    [Fact]
+    public void Lien_plus_lent_que_SSD_et_emplacement_orange()
+    {
+        var slow = AdvancedRules.LinkExplanation(new(3, 4, 4, 4, 4, 4));
+        Assert.True(slow.Abnormal);
+        Assert.Contains("bien enfoncé", slow.Text);
+        var narrow = AdvancedRules.LinkExplanation(new(4, 2, 4, 4, 4, 4));
+        Assert.True(narrow.Abnormal);
+        Assert.Contains("que 2 lignes sur 4", narrow.Text);
+        var x2Slot = AdvancedRules.LinkExplanation(new(3, 2, 3, 4, 3, 2));          // emplacement x2 par conception : expliqué, pas orange
+        Assert.False(x2Slot.Abnormal);
+        Assert.Contains("n'a que 2 lignes", x2Slot.Text);
+        var full = AdvancedRules.LinkExplanation(new(4, 4, 4, 4, 4, 4));
+        Assert.False(full.Abnormal);
+        Assert.Equal("Lien PCIe : Gen4 x4 (SSD : Gen4 x4, emplacement : Gen4 x4).", full.Text);
+        Assert.Equal(DiagStatus.Orange, AdvancedRules.Storage(Ssd() with { Link = new(4, 2, 4, 4, 4, 4) }).Status);
+    }
+
+    [Fact]
+    public void Valeurs_PCIe_incoherentes_ignorees()
+    {
+        Assert.Equal(Gen4InGen3Slot, WindowsPcie.Validate(3, 4, 4, 4, 3, 4));
+        Assert.Null(WindowsPcie.Validate(null, 4, 4, 4, 3, 4));
+        Assert.Null(WindowsPcie.Validate(4, 4, 3, 4, 4, 4));                       // actuel plus rapide que le maximum du SSD
+        Assert.Null(WindowsPcie.Validate(3, 3, 4, 4, 4, 4));                       // largeur impossible
+        Assert.Equal(new PcieLink(3, 4, 4, 4, null, null), WindowsPcie.Validate(3, 4, 4, 4, 2, 4)); // emplacement incohérent : oublié
+    }
+
+    [Fact]
+    public void Ancienne_mesure_du_SSD_jamais_comparee_a_la_nouvelle()
+    {
+        var old = Run(T0, new ComponentResult(AdvancedComponent.Storage, DiagStatus.Green, "2 499 Mo/s", "", 2499));
+        var now = Run(T0.AddHours(1), AdvancedRules.Storage(Ssd(read: 3400, model: "CT500P310SSD8") with { Link = Gen4InGen3Slot }));
+        Assert.Equal(AdvancedRules.NewMethod, AdvancedRules.Compare([old, now], now, now.Results[0]));
+    }
+
+    [Fact]
+    public void Fichier_de_test_ouvert_en_asynchrone_pour_8_demandes_a_la_fois()
+    {
+        var src = File.ReadAllText(Path.Combine(Src(), "Unpark.Core", "Diagnostics", "Advanced", "StorageTest.cs"));
+        Assert.Contains("FileOptions.Asynchronous", src);
+        Assert.Contains("private const int Workers = 8;", src);
+    }
+
+    private static string Src([System.Runtime.CompilerServices.CallerFilePath] string file = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, ".."));
 
     // ---------- Test d'entrée/sortie (sous Linux, avec cache) ----------
 

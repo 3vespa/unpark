@@ -581,7 +581,7 @@ public sealed class WindowsDiagnostics(
 
     // ---------- Outils ----------
 
-    private static List<ManagementBaseObject> Wmi(string scope, string query)
+    internal static List<ManagementBaseObject> Wmi(string scope, string query)
     {
         using var searcher = new ManagementObjectSearcher(scope, query);
         return searcher.Get().Cast<ManagementBaseObject>().ToList();

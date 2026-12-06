@@ -37,7 +37,9 @@ public static unsafe class StorageTest
             for (var i = 0; i < Block / 8; i++) ((ulong*)reference)[i] = SplitMix(ref seed);
 
             if (File.Exists(path)) File.Delete(path); // reste d'un test interrompu par une coupure
-            var options = FileOptions.DeleteOnClose | FileOptions.WriteThrough | (unbuffered ? NoBuffering : 0);
+            // Asynchronous indispensable : sur un fichier ouvert en mode synchrone, Windows fait passer les demandes UNE PAR UNE, même envoyées
+            // par 8 fils (v1.3.0 du 06/12 : 1 demande à la fois mesurée au lieu de 8, environ 2 500 Mo/s au lieu de 3 500 sur un NVMe en Gen3).
+            var options = FileOptions.DeleteOnClose | FileOptions.WriteThrough | FileOptions.Asynchronous | (unbuffered ? NoBuffering : 0);
             using var handle = File.OpenHandle(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, options);
             RandomAccess.SetLength(handle, fileBytes);
 
