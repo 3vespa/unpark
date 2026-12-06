@@ -399,7 +399,13 @@ export async function handleReports(request, env, ctx) {
   const m = (re) => re.exec(path);
   let match;
 
-  if (path === "/api/reports" && method === "POST") return submit(request, env);
+  if (path === "/api/reports" && method === "POST") {
+    const res = await submit(request, env);
+    // Indique si la limite d'envois est branchée (sans elle, le Worker accepte tout : à repérer tout de suite).
+    res.headers.set("X-Unpark-Limit", env.SHARE_LIMIT ? "on" : "off");
+    if (!env.SHARE_LIMIT) console.warn("Limite d'envois absente (binding SHARE_LIMIT)");
+    return res;
+  }
   if ((match = m(/^\/api\/reports\/([^/]+)$/))) {
     if (method === "GET") return getJson(env, ctx, match[1]);
     if (method === "DELETE") return remove(request, env, match[1]);

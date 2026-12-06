@@ -162,7 +162,10 @@ test("administrateur : suppression par l'identifiant public, jamais sans le bon 
 
 test("envois refusés : aucune case, public sans enregistrement, champ inconnu, trop gros, pas du JSON, trop d'envois", async () => {
   const e = env();
-  assert.equal((await send(e, { store: false, stats: false, public: false })).status, 400);
+  const refused = await send(e, { store: false, stats: false, public: false });
+  assert.equal(refused.status, 400);
+  assert.equal(refused.headers.get("X-Unpark-Limit"), "on");
+  assert.equal((await send(env({ SHARE_LIMIT: undefined }), { store: false, stats: false, public: false })).headers.get("X-Unpark-Limit"), "off");
   assert.equal((await send(e, { store: false, stats: true, public: true })).status, 400);
   const extra = report();
   extra.config.ssid = "MaBox-1234";
