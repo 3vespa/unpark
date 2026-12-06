@@ -6,7 +6,10 @@ using Microsoft.Win32.SafeHandles;
 namespace Unpark.Core.Diagnostics.Advanced;
 
 /// <summary>Résultat brut du test du disque (sans jugement : voir AdvancedRules.Storage).</summary>
-public sealed record StorageRun(long FileBytes, double SeqReadMBps, double SeqWriteMBps, double RandomReadIops, double RandomLatencyUs, long Errors);
+/// <param name="WriteStartMBps">Écriture pendant le premier quart du fichier ; <paramref name="WriteEndMBps"/> : pendant le dernier quart
+/// (un effondrement en cours de route = cache d'écriture du SSD plein, ou SSD qui chauffe).</param>
+public sealed record StorageRun(long FileBytes, double SeqReadMBps, double SeqWriteMBps, double RandomReadIops, double RandomLatencyUs, long Errors,
+    double WriteStartMBps = 0, double WriteEndMBps = 0);
 
 /// <summary>
 /// Test du disque sur UN fichier temporaire (rien d'autre n'est lu ni écrit) : écriture séquentielle de blocs de 1 Mo (8 à la fois),
@@ -44,12 +47,16 @@ public static unsafe class StorageTest
             RandomAccess.SetLength(handle, fileBytes);
 
             progress?.Report($"SSD, écriture de {fileBytes >> 20} Mo…");
+            var finished = new long[blocks]; // heure de fin d'écriture de chaque bloc
+            var writeStart = Stopwatch.GetTimestamp();
             var write = Parallel(blocks, stop, (buffer, index) =>
             {
                 Fill(buffer, reference, index);
                 RandomAccess.Write(handle, new ReadOnlySpan<byte>((void*)buffer, Block), index * Block);
+                finished[index] = Stopwatch.GetTimestamp();
                 return 0;
             });
+            var (writeFirst, writeLast) = Quarters(finished, writeStart);
             progress?.Report($"SSD, relecture de {fileBytes >> 20} Mo…");
             long errors = 0;
             var read = Parallel(blocks, stop, (buffer, index) =>
@@ -61,12 +68,23 @@ public static unsafe class StorageTest
             progress?.Report("SSD, petits fichiers au hasard…");
             var (iops, latencyUs, randomErrors) = RandomReads(handle, reference, fileBytes, stop);
             var mb = fileBytes / 1e6;
-            return new(fileBytes, mb / read.TotalSeconds, mb / write.TotalSeconds, iops, latencyUs, errors + randomErrors);
+            return new(fileBytes, mb / read.TotalSeconds, mb / write.TotalSeconds, iops, latencyUs, errors + randomErrors, writeFirst, writeLast);
         }
         finally
         {
             NativeMemory.AlignedFree(reference);
         }
+    }
+
+    /// <summary>Débit (Mo/s) du premier et du dernier quart des blocs, d'après leurs heures de fin.</summary>
+    internal static (double First, double Last) Quarters(long[] finished, long start)
+    {
+        if (finished.Length < 8) return (0, 0);
+        var times = finished.OrderBy(t => t).ToArray();
+        var quarter = times.Length / 4;
+        var mb = quarter * (double)Block / 1e6;
+        double Seconds(long a, long b) => Math.Max(1, b - a) / (double)Stopwatch.Frequency;
+        return (mb / Seconds(start, times[quarter - 1]), mb / Seconds(times[^(quarter + 1)], times[^1]));
     }
 
     /// <summary>Blocs 0..count-1 traités dans l'ordre par <see cref="Workers"/> fils (8 demandes en cours) ; renvoie la durée.</summary>

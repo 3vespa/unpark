@@ -329,6 +329,92 @@ public class AdvancedStorageTests
         Assert.EndsWith("(−3 %)", AdvancedRules.Compare([g], c, Gpu(610, 2)));
     }
 
+    // ---------- Port du processeur AMD au maximum illisible (cas réel : PCI\VEN_1022&DEV_1634, Ryzen 5 5500) ----------
+
+    [Fact]
+    public void Port_AMD_du_processeur_reconnu_par_sa_position()
+    {
+        Assert.True(WindowsPcie.IsAmdCpuPort(@"PCI\VEN_1022&DEV_1634&SUBSYS_14531022&REV_00\3&2411E6FE&0&0A", @"ACPI\PNP0A08\0"));
+        Assert.False(WindowsPcie.IsAmdCpuPort(@"PCI\VEN_1022&DEV_43EA&SUBSYS_33061B21&REV_00\4&1", @"PCI\VEN_1022&DEV_43EE\4&2")); // chipset
+        Assert.False(WindowsPcie.IsAmdCpuPort(@"PCI\VEN_8086&DEV_7AB8\3&1", @"ACPI\PNP0A08\0"));                                // Intel : pas de déduction
+        Assert.False(WindowsPcie.IsAmdCpuPort(@"PCI\VEN_1022&DEV_1634\3&1", null));
+    }
+
+    [Fact]
+    public void Maximum_deduit_du_processeur_explique_mais_jamais_orange()
+    {
+        var mine = new PcieLink(3, 4, 4, 4, 3, null, PortFromCpu: true);
+        var r = AdvancedRules.Storage(Ssd(read: 3654, write: 1492, model: "CT500P310SSD8") with { Link = mine, Cpu = Ryzen5500 });
+        Assert.Equal(DiagStatus.Green, r.Status);
+        Assert.Contains("emplacement relié au processeur : Gen3", r.Explanation);
+        Assert.Contains("plafonné par le processeur (Ryzen 5 5500 : PCIe 3.0)", r.Explanation);
+        // Processeur Gen4 (déduit) mais lien Gen3 : peut-être la carte mère (B450), expliqué sans orange.
+        var b450 = AdvancedRules.LinkExplanation(new(3, 4, 4, 4, 4, null, PortFromCpu: true), CpuReference.PcieGen("AMD Ryzen 5 5600X 6-Core Processor"));
+        Assert.False(b450.Abnormal);
+        Assert.Contains("la carte mère limite peut-être cet emplacement", b450.Text);
+        Assert.False(AdvancedRules.LinkExplanation(new(3, 2, 3, 4, 3, null, PortFromCpu: true)).Abnormal);
+    }
+
+    // ---------- SSD chaud ou cache saturé (cas réel : P310 QLC sans dissipateur, 3e test : 2 893 / 637 Mo/s) ----------
+
+    [Fact]
+    public void SSD_QLC_chaud_et_ecriture_effondree_explique_orange_et_pas_compare()
+    {
+        var m = Ssd(read: 2893, write: 637, model: "CT500P310SSD8") with
+        {
+            Link = new(3, 4, 4, 4, 3, null, PortFromCpu: true), Cpu = Ryzen5500, TempBeforeC = 58, TempAfterC = 76, WriteStartMBps = 1450, WriteEndMBps = 410,
+        };
+        var r = AdvancedRules.Storage(m);
+        Assert.Equal(DiagStatus.Orange, r.Status);
+        Assert.StartsWith("SSD chaud ou cache saturé, relance plus tard : SSD à 76 °C (contre 58 °C avant le test), cache d'écriture saturé", r.Explanation);
+        Assert.Contains("dissipateur M.2", r.Explanation);
+        Assert.Contains("de 1 450 Mo/s au début à 410 Mo/s à la fin".Replace(" ", ""), r.Explanation.Replace(" ", "").Replace("\u202F", "").Replace("\u00A0", ""));
+        Assert.NotNull(r.Disturbance);
+        var before = Run(T0, AdvancedRules.Storage(Ssd(read: 3654, model: "CT500P310SSD8") with { Link = new(3, 4, 4, 4, 3, null, true), Cpu = Ryzen5500 }));
+        var now = Run(T0.AddHours(1), r);
+        Assert.StartsWith("Pas comparé : vitesse faussée", AdvancedRules.Compare([before, now], now, r));
+    }
+
+    [Fact]
+    public void Cache_QLC_sature_des_le_debut_reconnu_sans_temperature()
+    {
+        var m = Ssd(read: 2893, write: 637, model: "CT500P310SSD8") with { Link = new(3, 4, 4, 4, 3, null, true), Cpu = Ryzen5500 };
+        var t = AdvancedRules.StorageTransient(m);
+        Assert.Equal("cache d'écriture probablement saturé dès le début (SSD QLC, écriture à 637 Mo/s)", t?.Replace('\u202F', ' ').Replace('\u00A0', ' '));
+        Assert.Contains("SSD chaud ou cache saturé", AdvancedRules.Storage(m).Explanation);
+    }
+
+    [Fact]
+    public void SSD_rapide_mais_chaud_reste_vert_avec_conseil()
+    {
+        var r = AdvancedRules.Storage(Ssd() with { TempBeforeC = 50, TempAfterC = 72 });
+        Assert.Equal(DiagStatus.Green, r.Status);
+        Assert.Null(r.Disturbance);                                                  // vitesse normale : comparée
+        Assert.Contains("Température du SSD : 50 °C avant le test, 72 °C après.", r.Explanation);
+        Assert.Contains("dissipateur", r.Explanation);
+        Assert.Null(AdvancedRules.StorageTransient(Ssd() with { TempBeforeC = 40, TempAfterC = 52, WriteStartMBps = 5000, WriteEndMBps = 4200 }));
+    }
+
+    [Fact]
+    public void Lent_sans_chauffe_ni_cache_garde_les_causes_habituelles()
+    {
+        var r = AdvancedRules.Storage(Ssd(read: 5200) with { TempBeforeC = 40, TempAfterC = 48, WriteStartMBps = 5000, WriteEndMBps = 4800 });
+        Assert.Equal(DiagStatus.Orange, r.Status);
+        Assert.Contains("Causes possibles", r.Explanation);
+        Assert.DoesNotContain("cache saturé", r.Explanation);
+    }
+
+    [Fact]
+    public void Debit_du_premier_et_du_dernier_quart_de_l_ecriture()
+    {
+        // 8 blocs de 1 Mo : les 2 premiers en 1 s, les 2 derniers en 4 s.
+        var f = System.Diagnostics.Stopwatch.Frequency;
+        long[] finished = [f / 2, f, 2 * f, 3 * f, 4 * f, 5 * f, 7 * f, 9 * f];
+        var (first, last) = StorageTest.Quarters(finished, 0);
+        Assert.Equal(2 * 1.048576, first, 3);
+        Assert.Equal(2 * 1.048576 / 4, last, 3);
+    }
+
     [Fact]
     public void Valeurs_PCIe_incoherentes_ignorees()
     {

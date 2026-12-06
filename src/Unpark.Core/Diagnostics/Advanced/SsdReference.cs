@@ -3,7 +3,8 @@ using System.Text.RegularExpressions;
 namespace Unpark.Core.Diagnostics.Advanced;
 
 /// <summary>Un SSD connu : nom affiché, lecture séquentielle annoncée par le fabricant (Mo/s, plus grande capacité), NVMe ou SATA.</summary>
-public sealed record SsdModel(string Name, int ReadMBps, bool Nvme);
+/// <param name="Qlc">Mémoire QLC : écriture rapide tant que le cache (SLC) n'est pas plein, puis très lente ; elle chauffe aussi plus vite.</param>
+public sealed record SsdModel(string Name, int ReadMBps, bool Nvme, bool Qlc = false);
 
 /// <summary>
 /// Vitesses de lecture annoncées des SSD courants, reconnus par leur nom Windows : nom commercial (« Samsung SSD 980 PRO 1TB »,
@@ -25,7 +26,7 @@ public static class SsdReference
         (R(@"970\s*EVO"), new("Samsung 970 EVO", 3400, true)),
         (R(@"970\s*PRO"), new("Samsung 970 PRO", 3500, true)),
         (R(@"870\s*EVO"), new("Samsung 870 EVO", 560, false)),
-        (R(@"870\s*QVO"), new("Samsung 870 QVO", 560, false)),
+        (R(@"870\s*QVO"), new("Samsung 870 QVO", 560, false, Qlc: true)),
         (R(@"860\s*EVO"), new("Samsung 860 EVO", 550, false)),
         // Western Digital (nom commercial ou référence WDS…)
         (R(@"SN850X|WDS\d{3}T2X0E"), new("WD_BLACK SN850X", 7300, true)),
@@ -41,12 +42,12 @@ public static class SsdReference
         (R(@"T705|CT\d+T705"), new("Crucial T705", 14500, true)),
         (R(@"T700|CT\d+T700"), new("Crucial T700", 12400, true)),
         (R(@"CT\d+T500|CRUCIAL.*T500"), new("Crucial T500", 7400, true)),
-        (R(@"CT250P310"), new("Crucial P310 250 Go", 6000, true)),
-        (R(@"CT500P310"), new("Crucial P310 500 Go", 6600, true)),
-        (R(@"CT\d+P310|CRUCIAL.*P310"), new("Crucial P310", 7100, true)),
+        (R(@"CT250P310"), new("Crucial P310 250 Go", 6000, true, Qlc: true)),
+        (R(@"CT500P310"), new("Crucial P310 500 Go", 6600, true, Qlc: true)),
+        (R(@"CT\d+P310|CRUCIAL.*P310"), new("Crucial P310", 7100, true, Qlc: true)),
         (R(@"CT\d+P5PSSD|P5\s*PLUS"), new("Crucial P5 Plus", 6600, true)),
-        (R(@"CT\d+P3PSSD|P3\s*PLUS"), new("Crucial P3 Plus", 5000, true)),
-        (R(@"CT\d+P3SSD|CRUCIAL.*\bP3\b"), new("Crucial P3", 3500, true)),
+        (R(@"CT\d+P3PSSD|P3\s*PLUS"), new("Crucial P3 Plus", 5000, true, Qlc: true)),
+        (R(@"CT\d+P3SSD|CRUCIAL.*\bP3\b"), new("Crucial P3", 3500, true, Qlc: true)),
         (R(@"CT\d+P2SSD"), new("Crucial P2", 2400, true)),
         (R(@"CT\d+P1SSD"), new("Crucial P1", 2000, true)),
         (R(@"CT\d+MX500|MX500"), new("Crucial MX500", 560, false)),

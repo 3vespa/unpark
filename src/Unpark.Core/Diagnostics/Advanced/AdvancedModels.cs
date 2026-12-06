@@ -58,14 +58,19 @@ public sealed record AdvancedStage(AdvancedComponent Component, string Label,
 /// <param name="Errors">Blocs relus différents de ceux écrits.</param>
 /// <param name="FreePercent">Place libre sur le lecteur avant le test, en %.</param>
 /// <param name="Link">Lien PCIe du SSD NVMe (null : SATA, illisible).</param>
+/// <param name="TempBeforeC">Température du SSD avant le test (compteurs de fiabilité de Windows), null si illisible ; <paramref name="TempAfterC"/> : juste après.</param>
+/// <param name="WriteStartMBps">Écriture pendant le premier quart du fichier ; <paramref name="WriteEndMBps"/> : pendant le dernier quart.</param>
 public sealed record StorageMeasures(string Drive, string? Model, string? Media, long FileBytes, double SeqReadMBps, double SeqWriteMBps,
-    double RandomReadIops, double RandomLatencyUs, long Errors, double? FreePercent, PcieLink? Link = null, string? Cpu = null);
+    double RandomReadIops, double RandomLatencyUs, long Errors, double? FreePercent, PcieLink? Link = null, string? Cpu = null,
+    int? TempBeforeC = null, int? TempAfterC = null, double WriteStartMBps = 0, double WriteEndMBps = 0);
 
 /// <summary>
 /// Lien PCIe d'un SSD NVMe : génération (1 à 5) et nombre de lignes, actuels et maximum du SSD, et maximum de l'emplacement
 /// (port PCIe du processeur ou du chipset auquel il est branché), lus dans les propriétés de périphérique de Windows.
 /// </summary>
-public sealed record PcieLink(int Gen, int Width, int SsdMaxGen, int SsdMaxWidth, int? PortMaxGen, int? PortMaxWidth);
+/// <param name="PortFromCpu">Maximum de l'emplacement DÉDUIT du processeur (port du processeur dont la propriété est illisible) :
+/// sert aux explications, jamais à un orange (la carte mère peut limiter un port, ex. B450 avec un Ryzen 5000).</param>
+public sealed record PcieLink(int Gen, int Width, int SsdMaxGen, int SsdMaxWidth, int? PortMaxGen, int? PortMaxWidth, bool PortFromCpu = false);
 
 /// <summary>Mesures du test de la carte graphique : charge DirectX vérifiée, et capteurs NVIDIA pendant la charge (absents ailleurs).</summary>
 /// <param name="Adapter">Carte qui a fait le test (celle qui a le plus de mémoire vidéo).</param>

@@ -453,7 +453,9 @@ public static class AdvancedRules
     public static (string Text, bool Abnormal) LinkExplanation(PcieLink l, CpuPcie? cpu = null)
     {
         var head = $"Lien PCIe : Gen{l.Gen} x{l.Width} (SSD : Gen{l.SsdMaxGen} x{l.SsdMaxWidth}, " +
-                   (l.PortMaxGen is { } pg ? $"emplacement : Gen{pg} x{l.PortMaxWidth}" : "emplacement : non lu") +
+                   (l.PortMaxGen is { } pg
+                       ? l.PortFromCpu ? $"emplacement relié au processeur : Gen{pg}" : $"emplacement : Gen{pg} x{l.PortMaxWidth}"
+                       : "emplacement : non lu") +
                    (cpu is { } c0 ? $", processeur : PCIe {c0.Gen}.0" : "") + ").";
         var parts = new List<string> { head };
         var abnormal = false;
@@ -465,6 +467,9 @@ public static class AdvancedRules
                 parts.Add($"Ton SSD Gen{l.SsdMaxGen} tourne en Gen{l.Gen}, plafonné par le processeur ({cpu!.Name} : PCIe {cpu.Gen}.0) : ce n'est pas un défaut, " +
                           $"il est simplement limité vers {MBps(LinkMBps(l.Gen, l.Width))}. Pour profiter du Gen{l.SsdMaxGen}, il faudrait un processeur qui gère " +
                           $"le PCIe {l.SsdMaxGen}.0 (et un emplacement M.2 relié au processeur).");
+            else if (l.PortFromCpu && l.PortMaxGen is { } cpuPort && Math.Min(l.SsdMaxGen, cpuPort) > l.Gen)
+                parts.Add($"Ton processeur et ton SSD gèrent le PCIe {Math.Min(l.SsdMaxGen, cpuPort)}.0, mais le lien tourne en Gen{l.Gen} : la carte mère limite " +
+                          "peut-être cet emplacement (par exemple B450 ou A520 : PCIe 3.0), ou sa vitesse est forcée dans le BIOS (réglage « PCIe speed » sur Auto).");
             else if (l.PortMaxGen is { } port && Math.Min(l.SsdMaxGen, port) > l.Gen)
             {
                 abnormal = true;
@@ -482,7 +487,7 @@ public static class AdvancedRules
                           "(Unpark n'a pas pu le vérifier).");
         }
 
-        if (l.PortMaxWidth is { } pw)
+        if (l.PortMaxWidth is { } pw && !l.PortFromCpu)
         {
             var bestWidth = Math.Min(l.SsdMaxWidth, pw);
             if (l.Width < bestWidth)
@@ -494,11 +499,45 @@ public static class AdvancedRules
             else if (pw < l.SsdMaxWidth)
                 parts.Add($"Cet emplacement M.2 n'a que {pw} ligne{(pw > 1 ? "s" : "")} PCIe (souvent relié au chipset) : un autre emplacement M.2 de la carte mère est peut-être plus rapide.");
         }
-        else if (l.Width < l.SsdMaxWidth)
+        else if (l.Width < l.SsdMaxWidth && l.PortMaxWidth is null)
             parts.Add($"Le lien n'utilise que {l.Width} ligne{(l.Width > 1 ? "s" : "")} sur {l.SsdMaxWidth} : emplacement M.2 à {l.Width} lignes ou SSD mal enfoncé " +
                       "(voir le manuel de la carte mère).");
         return (string.Join(" ", parts), abnormal);
     }
+
+    /// <summary>SSD trop chaud : à partir de 70 °C, ou s'il a pris au moins 15 °C pendant le test en dépassant 60 °C.</summary>
+    public const int SsdHotC = 70;
+
+    /// <summary>
+    /// État passager qui fausse la vitesse (« SSD à 74 °C », « cache d'écriture saturé… »), ou null. Écriture effondrée : le dernier quart
+    /// du fichier s'écrit à moins de la moitié du premier ; SSD QLC dont l'écriture est déjà sous la moitié de la lecture : cache plein dès le début.
+    /// </summary>
+    public static string? StorageTransient(StorageMeasures m)
+    {
+        var reasons = new List<string>();
+        if (m.TempAfterC is { } after && (after >= SsdHotC || (m.TempBeforeC is { } before && after - before >= 15 && after > 60)))
+            reasons.Add($"SSD à {after} °C" + (m.TempBeforeC is { } b && b != after ? $" (contre {b} °C avant le test)" : ""));
+        if (m.WriteStartMBps > 0 && m.WriteEndMBps > 0 && m.WriteEndMBps < m.WriteStartMBps * 0.5)
+            reasons.Add($"cache d'écriture saturé (écriture tombée de {MBps(m.WriteStartMBps)} à {MBps(m.WriteEndMBps)} pendant le test)");
+        else if (SsdReference.Find(m.Model) is { Qlc: true } && m.SeqWriteMBps < m.SeqReadMBps * 0.5)
+            reasons.Add($"cache d'écriture probablement saturé dès le début (SSD QLC, écriture à {MBps(m.SeqWriteMBps)})");
+        return reasons.Count > 0 ? string.Join(", ", reasons) : null;
+    }
+
+    private static string? TemperatureText(StorageMeasures m)
+    {
+        if (m.TempAfterC is not { } after) return m.TempBeforeC is { } only ? $"Température du SSD : {only} °C avant le test." : null;
+        var text = m.TempBeforeC is { } before ? $"Température du SSD : {before} °C avant le test, {after} °C après." : $"Température du SSD : {after} °C après le test.";
+        if (after >= SsdHotC)
+            text += " C'est chaud pour un SSD : sans dissipateur, il ralentit pour se protéger. Un dissipateur M.2 (souvent fourni avec la carte mère) " +
+                    "ou un flux d'air devant l'emplacement aide.";
+        return text;
+    }
+
+    private static string WriteTrend(StorageMeasures m) =>
+        m.WriteStartMBps > 0 && m.WriteEndMBps > 0 && m.WriteEndMBps < m.WriteStartMBps * 0.5
+            ? $" (de {MBps(m.WriteStartMBps)} au début à {MBps(m.WriteEndMBps)} à la fin)"
+            : "";
 
     public static ComponentResult Storage(StorageMeasures m)
     {
@@ -524,12 +563,19 @@ public static class AdvancedRules
             parts.Add(text);
             if (abnormal) status = Worst(status, DiagStatus.Orange);
         }
+        var transient = StorageTransient(m);
         if (ExpectedStorageRead(m.Model, m.Media, m.Link) is var (expected, source))
         {
             var ratio = m.SeqReadMBps / expected;
             var read = RatioStatus(ratio);
             parts.Add($"Lecture : {MBps(m.SeqReadMBps)} pour {MBps(expected)} prévus ({Math.Round(ratio * 100)} % ; {source}).");
-            if (read != DiagStatus.Green)
+            if (read != DiagStatus.Green && transient is not null)
+            {
+                // Chauffe ou cache plein : un état passager, pas un défaut. Expliqué en premier, jamais rouge, ni comparé ni gardé comme référence.
+                parts.Insert(0, $"SSD chaud ou cache saturé, relance plus tard : {transient}. Laisse le PC au repos une dizaine de minutes puis relance le test.");
+                read = DiagStatus.Orange;
+            }
+            else if (read != DiagStatus.Green)
             {
                 var causes = new List<string>();
                 if (m.FreePercent is < 10) causes.Add($"disque presque plein ({Math.Round(m.FreePercent.Value)} % libres) : libère de la place");
@@ -545,11 +591,14 @@ public static class AdvancedRules
         {
             parts.Add($"Lecture : {MBps(m.SeqReadMBps)} (disque {(m.Media ?? "de type inconnu")} : pas de repère).");
         }
-        parts.Add($"Écriture : {MBps(m.SeqWriteMBps)}. Petits fichiers (4 Ko au hasard) : {Math.Round(m.RandomReadIops).ToString("N0", Fr)} lectures/s, " +
+        if (TemperatureText(m) is { } temperature) parts.Add(temperature);
+        parts.Add($"Écriture : {MBps(m.SeqWriteMBps)}{WriteTrend(m)}. Petits fichiers (4 Ko au hasard) : {Math.Round(m.RandomReadIops).ToString("N0", Fr)} lectures/s, " +
                   $"{Math.Round(m.RandomLatencyUs).ToString("N0", Fr)} µs chacune (indicatif).");
 
         var value = $"{MBps(m.SeqReadMBps)} en lecture · {MBps(m.SeqWriteMBps)} en écriture" + (m.Errors > 0 ? $" · {m.Errors} erreur{(m.Errors > 1 ? "s" : "")}" : "");
-        return new(AdvancedComponent.Storage, status, value, string.Join(" ", parts), m.SeqReadMBps, StorageMethod);
+        var result = new ComponentResult(AdvancedComponent.Storage, status, value, string.Join(" ", parts), m.SeqReadMBps, StorageMethod);
+        var slow = ExpectedStorageRead(m.Model, m.Media, m.Link) is var (e2, _) && RatioStatus(m.SeqReadMBps / e2) != DiagStatus.Green;
+        return slow && transient is not null && m.Errors == 0 ? result with { Disturbance = transient } : result;
     }
 
     // ---------- Historique : comparaison avant / après ----------
@@ -602,7 +651,9 @@ public static class AdvancedRules
     {
         if (current.Status == DiagStatus.Info) return null; // rien de mesuré cette fois : rien à comparer
         if (current.Disturbance is { } d)
-            return $"Pas comparé : score faussé par {d}. Relance le test plus tard, quand ce programme a fini.";
+            return current.Component == AdvancedComponent.Storage
+                ? $"Pas comparé : vitesse faussée ({d}). Relance le test plus tard, SSD refroidi."
+                : $"Pas comparé : score faussé par {d}. Relance le test plus tard, quand ce programme a fini.";
         var measured = newestFirst
             .Select(r => (Run: r, Result: r.Results.FirstOrDefault(x => x.Component == current.Component)))
             .Where(p => p.Result is { Status: not DiagStatus.Info, Disturbance: null })

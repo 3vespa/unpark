@@ -17,8 +17,11 @@ public static unsafe class WindowsPcie
     private const uint CurrentSpeed = 9, CurrentWidth = 10, MaxSpeed = 11, MaxWidth = 12;
     private const uint DevpropTypeUint32 = 0x7;
 
-    /// <summary>Lien du disque qui porte <paramref name="driveLetter"/>, avec le texte brut pour le journal ; (null, raison) sinon.</summary>
-    public static (PcieLink? Link, string Log) ForDrive(string driveLetter)
+    /// <summary>
+    /// Lien du disque qui porte <paramref name="driveLetter"/>, avec le texte brut pour le journal ; (null, raison) sinon.
+    /// <paramref name="cpuGen"/> : génération PCIe du processeur, utilisée quand le maximum d'un port AMD du processeur est illisible.
+    /// </summary>
+    public static (PcieLink? Link, string Log) ForDrive(string driveLetter, int? cpuGen = null)
     {
         var letter = driveLetter.TrimEnd(':', '\\');
         var disk = WindowsDiagnostics.Wmi(@"root\Microsoft\Windows\Storage", $"SELECT DiskNumber FROM MSFT_Partition WHERE DriveLetter = '{letter[0]}'")
@@ -43,7 +46,7 @@ public static unsafe class WindowsPcie
         var ssdGen = Read(controller, MaxSpeed);
         var ssdWidth = Read(controller, MaxWidth);
         int? portGen = null, portWidth = null;
-        string? portId = null;
+        string? portId = null, aboveId = null;
         if (CM_Get_Parent(out var port, controller, 0) == 0)
         {
             portId = DeviceId(port);
@@ -51,12 +54,29 @@ public static unsafe class WindowsPcie
             {
                 portGen = Read(port, MaxSpeed);
                 portWidth = Read(port, MaxWidth);
+                if (CM_Get_Parent(out var above, port, 0) == 0) aboveId = DeviceId(above);
             }
         }
         var raw = $"contrôleur {DeviceId(controller)} : actuel {gen}/x{width}, max SSD {ssdGen}/x{ssdWidth}, " +
-                  $"emplacement {portId ?? "?"} : max {portGen?.ToString() ?? "non lu"}/x{portWidth?.ToString() ?? "non lu"}";
-        return (Validate(gen, width, ssdGen, ssdWidth, portGen, portWidth), raw);
+                  $"emplacement {portId ?? "?"} (sous {aboveId ?? "?"}) : max {portGen?.ToString() ?? "non lu"}/x{portWidth?.ToString() ?? "non lu"}";
+        var link = Validate(gen, width, ssdGen, ssdWidth, portGen, portWidth);
+        if (link is { PortMaxGen: null } && IsAmdCpuPort(portId, aboveId) && cpuGen is >= 1 and <= 6 && link.Gen <= cpuGen)
+        {
+            link = link with { PortMaxGen = cpuGen, PortMaxWidth = null, PortFromCpu = true };
+            raw += $" → port du processeur AMD, maximum déduit du processeur : Gen{cpuGen}";
+        }
+        return (link, raw);
     }
+
+    /// <summary>
+    /// Port PCIe du processeur AMD : pont AMD (VEN_1022) directement sous le complexe racine PCI (ACPI PNP0A08 / PNP0A03).
+    /// Les ports du chipset sont derrière d'autres ponts PCI. (Chez Intel, les ports du chipset sont aussi sous la racine : pas de déduction.)
+    /// Exemple : PCI\VEN_1022&amp;DEV_1634 (Renoir / Cezanne, Ryzen 4000 et 5000 G, 5500, 5700).
+    /// </summary>
+    public static bool IsAmdCpuPort(string? portId, string? aboveId) =>
+        portId?.StartsWith(@"PCI\VEN_1022&", StringComparison.OrdinalIgnoreCase) == true
+        && aboveId is not null
+        && (aboveId.StartsWith(@"ACPI\PNP0A08", StringComparison.OrdinalIgnoreCase) || aboveId.StartsWith(@"ACPI\PNP0A03", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Lien cohérent, ou null (valeurs hors des plages PCIe, ou lien actuel plus rapide que le maximum annoncé).</summary>
     public static PcieLink? Validate(int? gen, int? width, int? ssdGen, int? ssdWidth, int? portGen, int? portWidth)
