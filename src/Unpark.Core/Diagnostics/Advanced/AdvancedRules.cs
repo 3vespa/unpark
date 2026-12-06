@@ -414,13 +414,18 @@ public static class AdvancedRules
 
     private static readonly int[] LaneMBps = [0, 250, 500, 985, 1969, 3938, 7877]; // débit utile d'une ligne PCIe, par génération
 
-    /// <summary>Débit maximal réaliste d'un lien PCIe (90 % du débit utile : protocole NVMe).</summary>
-    public static double LinkMBps(int gen, int width) => gen is >= 1 and <= 6 && width > 0 ? LaneMBps[gen] * width * 0.90 : double.PositiveInfinity;
+    /// <summary>Débit maximal réaliste d'un lien PCIe (95 % du débit utile ; recalé le 06/12 : 3 654 Mo/s mesurés en Gen3 x4).</summary>
+    public static double LinkMBps(int gen, int width) => gen is >= 1 and <= 6 && width > 0 ? LaneMBps[gen] * width * 0.95 : double.PositiveInfinity;
+
+    /// <summary>
+    /// Part de la vitesse annoncée (plafonnée par le lien) prévue pour notre mesure. NVMe recalé le 06/12/2026 sur un vrai PC : Unpark 3 654 Mo/s,
+    /// CrystalDiskMark SEQ1M Q8T1 3 522 Mo/s (même méthode, 8 demandes de 1 Mo) : on atteint la vitesse annoncée ; 0,90 garde une marge.
+    /// </summary>
+    public const double NvmeEfficiency = 0.90, SataEfficiency = 0.90;
 
     /// <summary>
     /// Débit de lecture prévu pour notre mesure (Mo/s) et sa source, ou null (disque USB ou de type inconnu : pas de comparaison).
-    /// Modèle connu : sa vitesse annoncée, plafonnée par le lien PCIe réel s'il est plus lent, × efficacité (notre test lit 8 blocs de 1 Mo
-    /// à la fois, comme CrystalDiskMark SEQ1M Q8T1) ; sinon un repère minimal selon le type. Efficacité estimée, à recaler avec de vrais rapports.
+    /// Modèle connu : sa vitesse annoncée, plafonnée par le lien PCIe réel s'il est plus lent, × efficacité ; sinon un repère minimal selon le type.
     /// </summary>
     public static (double Expected, string Source)? ExpectedStorageRead(string? model, string? media, PcieLink? link = null)
     {
@@ -429,54 +434,69 @@ public static class AdvancedRules
         var cap = link is null ? double.PositiveInfinity : LinkMBps(link.Gen, link.Width);
         if (SsdReference.Find(model) is { } known)
         {
-            var efficiency = known.Nvme ? 0.80 : 0.90;
+            var efficiency = known.Nvme ? NvmeEfficiency : SataEfficiency;
             return known.ReadMBps <= cap
                 ? (known.ReadMBps * efficiency, $"{known.Name} annoncé à {MBps(known.ReadMBps)}")
                 : (cap * efficiency, $"{known.Name} annoncé à {MBps(known.ReadMBps)}, plafonné à {MBps(cap)} par le lien PCIe Gen{link!.Gen} x{link.Width}");
         }
-        if (nvme) return (Math.Min(1500, cap * 0.80), "repère minimal d'un SSD NVMe, modèle absent de la table");
+        if (nvme) return (Math.Min(1500, cap * NvmeEfficiency), "repère minimal d'un SSD NVMe, modèle absent de la table");
         if (media?.StartsWith("SSD", StringComparison.OrdinalIgnoreCase) == true) return (450, "repère d'un SSD SATA, modèle absent de la table");
         if (media?.StartsWith("HDD", StringComparison.OrdinalIgnoreCase) == true) return (100, "repère d'un disque dur");
         return null;
     }
 
     /// <summary>
-    /// Explication du lien PCIe et s'il est anormal (orange) : moins rapide que ce que le SSD ET l'emplacement gèrent tous les deux.
-    /// SSD plus récent que l'emplacement (Gen4 dans un emplacement Gen3) : normal, expliqué, pas orange.
+    /// Explication du lien PCIe, et s'il est anormal (orange) : seulement quand le maximum de l'EMPLACEMENT a été lu et que le lien est plus lent
+    /// que ce que le SSD et l'emplacement gèrent tous les deux. Emplacement inconnu : jamais d'orange, jamais d'affirmation sur ce qu'il gère.
+    /// <paramref name="cpu"/> : génération PCIe des lignes du processeur (CpuReference), si connue.
     /// </summary>
-    public static (string Text, bool Abnormal) LinkExplanation(PcieLink l)
+    public static (string Text, bool Abnormal) LinkExplanation(PcieLink l, CpuPcie? cpu = null)
     {
-        var parts = new List<string>
-        {
-            $"Lien PCIe : Gen{l.Gen} x{l.Width} (SSD : Gen{l.SsdMaxGen} x{l.SsdMaxWidth}" +
-            (l.PortMaxGen is { } pg ? $", emplacement : Gen{pg} x{l.PortMaxWidth}" : "") + ")."
-        };
+        var head = $"Lien PCIe : Gen{l.Gen} x{l.Width} (SSD : Gen{l.SsdMaxGen} x{l.SsdMaxWidth}, " +
+                   (l.PortMaxGen is { } pg ? $"emplacement : Gen{pg} x{l.PortMaxWidth}" : "emplacement : non lu") +
+                   (cpu is { } c0 ? $", processeur : PCIe {c0.Gen}.0" : "") + ").";
+        var parts = new List<string> { head };
         var abnormal = false;
-        var bestGen = Math.Min(l.SsdMaxGen, l.PortMaxGen ?? l.SsdMaxGen);
-        if (l.Gen < bestGen)
+        var cpuCaps = cpu is { } c && c.Gen == l.Gen && l.Gen < l.SsdMaxGen;
+
+        if (l.Gen < l.SsdMaxGen)
         {
-            abnormal = true;
-            parts.Add($"Le lien tourne en Gen{l.Gen} alors que le SSD et son emplacement gèrent le Gen{bestGen} : vérifie que le SSD est bien enfoncé et vissé, " +
-                      "et que la vitesse de l'emplacement n'est pas forcée dans le BIOS (réglage « PCIe speed » ou « M.2 link speed » sur Auto).");
+            if (cpuCaps)
+                parts.Add($"Ton SSD Gen{l.SsdMaxGen} tourne en Gen{l.Gen}, plafonné par le processeur ({cpu!.Name} : PCIe {cpu.Gen}.0) : ce n'est pas un défaut, " +
+                          $"il est simplement limité vers {MBps(LinkMBps(l.Gen, l.Width))}. Pour profiter du Gen{l.SsdMaxGen}, il faudrait un processeur qui gère " +
+                          $"le PCIe {l.SsdMaxGen}.0 (et un emplacement M.2 relié au processeur).");
+            else if (l.PortMaxGen is { } port && Math.Min(l.SsdMaxGen, port) > l.Gen)
+            {
+                abnormal = true;
+                parts.Add($"Le lien tourne en Gen{l.Gen} alors que le SSD et son emplacement gèrent le Gen{Math.Min(l.SsdMaxGen, port)} : vérifie que le SSD est bien " +
+                          "enfoncé et vissé, et que la vitesse de l'emplacement n'est pas forcée dans le BIOS (réglage « PCIe speed » ou « M.2 link speed » sur Auto).");
+            }
+            else if (l.PortMaxGen == l.Gen)
+                parts.Add($"Ton SSD Gen{l.SsdMaxGen} tourne en Gen{l.Gen} à cause de l'emplacement M.2, qui ne gère que le PCIe {l.Gen}.0 (souvent un emplacement " +
+                          "relié au chipset) : ce n'est pas un défaut. Le manuel de la carte mère indique si un autre emplacement est plus rapide.");
+            else if (cpu is { } faster && faster.Gen > l.Gen)
+                parts.Add($"Ton processeur gère le PCIe {faster.Gen}.0 : l'emplacement M.2 de ce SSD est probablement relié au chipset, souvent limité au " +
+                          $"PCIe {l.Gen}.0. Le manuel de la carte mère indique quel emplacement est relié au processeur.");
+            else
+                parts.Add($"Ton SSD Gen{l.SsdMaxGen} tourne en Gen{l.Gen} : le processeur ou l'emplacement M.2 ne gère sans doute que le PCIe {l.Gen}.0 " +
+                          "(Unpark n'a pas pu le vérifier).");
         }
-        else if (l.SsdMaxGen > l.Gen && l.PortMaxGen == l.Gen)
+
+        if (l.PortMaxWidth is { } pw)
         {
-            parts.Add($"Ton SSD Gen{l.SsdMaxGen} tourne en Gen{l.Gen} à cause du processeur ou de l'emplacement M.2, qui ne gèrent que le PCIe {l.Gen}.0 : " +
-                      $"ce n'est pas un défaut, il est simplement plafonné vers {MBps(LinkMBps(l.Gen, l.Width))}. " +
-                      $"Pour profiter du Gen{l.SsdMaxGen}, il faudrait un processeur et un emplacement M.2 qui gèrent le PCIe {l.SsdMaxGen}.0 " +
-                      "(voir le manuel de la carte mère : certains emplacements dépendent du processeur, d'autres du chipset).");
+            var bestWidth = Math.Min(l.SsdMaxWidth, pw);
+            if (l.Width < bestWidth)
+            {
+                abnormal = true;
+                parts.Add($"Le lien n'utilise que {l.Width} ligne{(l.Width > 1 ? "s" : "")} sur {bestWidth} : SSD mal enfoncé, ou emplacement qui partage ses lignes " +
+                          "avec un autre (port SATA ou PCIe utilisé, voir le manuel de la carte mère).");
+            }
+            else if (pw < l.SsdMaxWidth)
+                parts.Add($"Cet emplacement M.2 n'a que {pw} ligne{(pw > 1 ? "s" : "")} PCIe (souvent relié au chipset) : un autre emplacement M.2 de la carte mère est peut-être plus rapide.");
         }
-        var bestWidth = Math.Min(l.SsdMaxWidth, l.PortMaxWidth ?? l.SsdMaxWidth);
-        if (l.Width < bestWidth)
-        {
-            abnormal = true;
-            parts.Add($"Le lien n'utilise que {l.Width} ligne{(l.Width > 1 ? "s" : "")} sur {bestWidth} : SSD mal enfoncé, ou emplacement qui partage ses lignes " +
-                      "avec un autre (port SATA ou PCIe utilisé, voir le manuel de la carte mère).");
-        }
-        else if (l.PortMaxWidth is { } pw && pw < l.SsdMaxWidth)
-        {
-            parts.Add($"Cet emplacement M.2 n'a que {pw} ligne{(pw > 1 ? "s" : "")} PCIe (souvent relié au chipset) : un autre emplacement M.2 de la carte mère est peut-être plus rapide.");
-        }
+        else if (l.Width < l.SsdMaxWidth)
+            parts.Add($"Le lien n'utilise que {l.Width} ligne{(l.Width > 1 ? "s" : "")} sur {l.SsdMaxWidth} : emplacement M.2 à {l.Width} lignes ou SSD mal enfoncé " +
+                      "(voir le manuel de la carte mère).");
         return (string.Join(" ", parts), abnormal);
     }
 
@@ -500,7 +520,7 @@ public static class AdvancedRules
 
         if (m.Link is { } link)
         {
-            var (text, abnormal) = LinkExplanation(link);
+            var (text, abnormal) = LinkExplanation(link, CpuReference.PcieGen(m.Cpu));
             parts.Add(text);
             if (abnormal) status = Worst(status, DiagStatus.Orange);
         }
@@ -545,6 +565,18 @@ public static class AdvancedRules
 
     private static int MethodOf(ComponentResult r) => r.Method ?? 1;
 
+    /// <summary>
+    /// Écarts de score (%) : en dessous de Same, « pareil » ; en dessous de Noise, écart affiché mais dit « dans la variation normale ».
+    /// Processeur : ±7 % d'un test à l'autre mesurés sur un Ryzen 5 5500 sans programme gênant (16 225, 17 323, 15 111) ; carte graphique : 631 / 629.
+    /// </summary>
+    public static (double Same, double Noise) Tolerance(AdvancedComponent c) => c switch
+    {
+        AdvancedComponent.Processor => (3, 15),
+        AdvancedComponent.Storage => (3, 10),
+        AdvancedComponent.Memory => (2, 5),
+        _ => (2, 2),
+    };
+
     /// <summary>Dernier test TERMINÉ avant <paramref name="current"/> (un test arrêté ne sert pas de référence).</summary>
     public static AdvancedRun? PreviousCompleted(IReadOnlyList<AdvancedRun> history, AdvancedRun current) =>
         history.Where(r => r.Completed && r.StartedUtc < current.StartedUtc).MaxBy(r => r.StartedUtc);
@@ -576,9 +608,11 @@ public static class AdvancedRules
         if (before.Score is > 0 && current.Score is > 0)
         {
             var change = (current.Score.Value / before.Score.Value - 1) * 100;
-            return Math.Abs(change) < 2
-                ? $"{when} : {before.Value} (pareil)"
-                : $"{when} : {before.Value} ({(change > 0 ? "+" : "−")}{Math.Abs(change).ToString("0", CultureInfo.InvariantCulture)} %)";
+            var (same, noise) = Tolerance(current.Component);
+            var pct = $"{(change > 0 ? "+" : "−")}{Math.Abs(change).ToString("0", CultureInfo.InvariantCulture)} %";
+            if (Math.Abs(change) < same) return $"{when} : {before.Value} (pareil)";
+            if (Math.Abs(change) < noise) return $"{when} : {before.Value} ({pct}, dans la variation normale de ce test : refais un test pour confirmer)";
+            return $"{when} : {before.Value} ({pct})";
         }
         return before.Value == current.Value && before.Status == current.Status
             ? $"{when} : pareil"

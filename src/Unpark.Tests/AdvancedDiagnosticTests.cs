@@ -276,7 +276,7 @@ public class AdvancedDiagnosticTests : IDisposable
     public void Comparaison_par_score_en_pourcentage_et_rien_pour_les_tests_pas_encore_faits()
     {
         var before = Run(T0, true, new ComponentResult(AdvancedComponent.Processor, DiagStatus.Green, "1000 points", "", 1000));
-        Assert.EndsWith("(+15 %)", AdvancedRules.Compare(before, new ComponentResult(AdvancedComponent.Processor, DiagStatus.Green, "1150 points", "", 1150)));
+        Assert.EndsWith("(+16 %)", AdvancedRules.Compare(before, new ComponentResult(AdvancedComponent.Processor, DiagStatus.Green, "1160 points", "", 1160))); // au-delà de la variation normale (15 %)
         Assert.EndsWith("(−20 %)", AdvancedRules.Compare(before, new ComponentResult(AdvancedComponent.Processor, DiagStatus.Orange, "800 points", "", 800)));
         Assert.EndsWith("(pareil)", AdvancedRules.Compare(before, new ComponentResult(AdvancedComponent.Processor, DiagStatus.Green, "1010 points", "", 1010)));
         var soon = Run(T0, true, AdvancedRules.NotYetAvailable(AdvancedComponent.Memory));

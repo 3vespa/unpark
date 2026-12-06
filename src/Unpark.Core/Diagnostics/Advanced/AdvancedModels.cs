@@ -59,7 +59,7 @@ public sealed record AdvancedStage(AdvancedComponent Component, string Label,
 /// <param name="FreePercent">Place libre sur le lecteur avant le test, en %.</param>
 /// <param name="Link">Lien PCIe du SSD NVMe (null : SATA, illisible).</param>
 public sealed record StorageMeasures(string Drive, string? Model, string? Media, long FileBytes, double SeqReadMBps, double SeqWriteMBps,
-    double RandomReadIops, double RandomLatencyUs, long Errors, double? FreePercent, PcieLink? Link = null);
+    double RandomReadIops, double RandomLatencyUs, long Errors, double? FreePercent, PcieLink? Link = null, string? Cpu = null);
 
 /// <summary>
 /// Lien PCIe d'un SSD NVMe : génération (1 à 5) et nombre de lignes, actuels et maximum du SSD, et maximum de l'emplacement

@@ -43,12 +43,18 @@ public static unsafe class WindowsPcie
         var ssdGen = Read(controller, MaxSpeed);
         var ssdWidth = Read(controller, MaxWidth);
         int? portGen = null, portWidth = null;
-        if (CM_Get_Parent(out var port, controller, 0) == 0 && DeviceId(port)?.StartsWith(@"PCI\", StringComparison.OrdinalIgnoreCase) == true)
+        string? portId = null;
+        if (CM_Get_Parent(out var port, controller, 0) == 0)
         {
-            portGen = Read(port, MaxSpeed);
-            portWidth = Read(port, MaxWidth);
+            portId = DeviceId(port);
+            if (portId?.StartsWith(@"PCI\", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                portGen = Read(port, MaxSpeed);
+                portWidth = Read(port, MaxWidth);
+            }
         }
-        var raw = $"contrôleur {DeviceId(controller)} : actuel {gen}/x{width}, max SSD {ssdGen}/x{ssdWidth}, max emplacement {portGen}/x{portWidth}";
+        var raw = $"contrôleur {DeviceId(controller)} : actuel {gen}/x{width}, max SSD {ssdGen}/x{ssdWidth}, " +
+                  $"emplacement {portId ?? "?"} : max {portGen?.ToString() ?? "non lu"}/x{portWidth?.ToString() ?? "non lu"}";
         return (Validate(gen, width, ssdGen, ssdWidth, portGen, portWidth), raw);
     }
 

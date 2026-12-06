@@ -120,7 +120,7 @@ public class AdvancedStorageTests
     [Fact]
     public void Repere_selon_le_modele_sinon_selon_le_type()
     {
-        Assert.Equal(7000 * 0.80, AdvancedRules.ExpectedStorageRead("Samsung SSD 980 PRO 1TB", "SSD NVMe")!.Value.Expected);
+        Assert.Equal(7000 * 0.90, AdvancedRules.ExpectedStorageRead("Samsung SSD 980 PRO 1TB", "SSD NVMe")!.Value.Expected, 3);
         Assert.Equal(560 * 0.90, AdvancedRules.ExpectedStorageRead("CT1000MX500SSD1", "SSD")!.Value.Expected, 3);
         Assert.Equal(1500, AdvancedRules.ExpectedStorageRead("Inconnu", "SSD NVMe")!.Value.Expected);
         Assert.Equal(450, AdvancedRules.ExpectedStorageRead("Inconnu", "SSD")!.Value.Expected);
@@ -159,7 +159,7 @@ public class AdvancedStorageTests
     [Fact]
     public void SSD_lent_orange_ou_rouge_avec_les_causes()
     {
-        var orange = AdvancedRules.Storage(Ssd(read: 4600));               // 4 600 / 5 600 = 82 %
+        var orange = AdvancedRules.Storage(Ssd(read: 5200));               // 5 200 / 6 300 = 83 %
         Assert.Equal(DiagStatus.Orange, orange.Status);
         Assert.Contains("chipset", orange.Explanation);
         var red = AdvancedRules.Storage(Ssd(read: 2000, free: 5));         // 36 % et disque presque plein
@@ -187,27 +187,53 @@ public class AdvancedStorageTests
         Assert.Contains("onglet Nettoyage", none.Explanation);
     }
 
-    // ---------- Lien PCIe (cas réel : Crucial P310 Gen4 sur Ryzen 5 5500, PCIe 3.0) ----------
+    // ---------- Lien PCIe (cas réel : Crucial P310 Gen4 sur Ryzen 5 5500, PCIe 3.0 ; maximum de l'emplacement non lu) ----------
 
     private static readonly PcieLink Gen4InGen3Slot = new(3, 4, 4, 4, 3, 4);
+    private static readonly PcieLink PortUnknown = new(3, 4, 4, 4, null, null);
+    private const string Ryzen5500 = "AMD Ryzen 5 5500                               ";
 
     [Fact]
-    public void SSD_Gen4_sur_plateforme_Gen3_repere_plafonne_et_explique_sans_orange()
+    public void Cas_reel_P310_sur_Ryzen_5500_emplacement_non_lu_vert_plafonne_par_le_processeur()
     {
-        var (expected, source) = AdvancedRules.ExpectedStorageRead("CT500P310SSD8", "SSD NVMe", Gen4InGen3Slot)!.Value;
-        Assert.Equal(985 * 4 * 0.90 * 0.80, expected, 3);                         // ≈ 2 837 Mo/s au lieu de 6 600 × 0,8
-        Assert.Contains("plafonné", source);
-        Assert.Contains("Gen3 x4", source);
-        var (text, abnormal) = AdvancedRules.LinkExplanation(Gen4InGen3Slot);
-        Assert.False(abnormal);
-        Assert.Contains("Ton SSD Gen4 tourne en Gen3 à cause du processeur ou de l'emplacement M.2", text);
-        var r = AdvancedRules.Storage(Ssd(read: 3400, write: 3000, model: "CT500P310SSD8") with { Link = Gen4InGen3Slot });
+        var m = Ssd(read: 3654, write: 1492, model: "CT500P310SSD8") with { Link = PortUnknown, Cpu = Ryzen5500 };
+        var r = AdvancedRules.Storage(m);
         Assert.Equal(DiagStatus.Green, r.Status);
-        Assert.DoesNotContain("chipset ou limité", r.Explanation);                  // le lien est connu : pas de cause devinée
+        Assert.Contains("plafonné par le processeur (Ryzen 5 5500 : PCIe 3.0)", r.Explanation);
+        Assert.Contains("emplacement : non lu, processeur : PCIe 3.0", r.Explanation);
+        Assert.DoesNotContain("gèrent le Gen4", r.Explanation);                     // jamais d'affirmation sur un emplacement inconnu
+        var (expected, source) = AdvancedRules.ExpectedStorageRead("CT500P310SSD8", "SSD NVMe", PortUnknown)!.Value;
+        Assert.Equal(985 * 4 * 0.95 * 0.90, expected, 3);                         // ≈ 3 368 Mo/s ; 3 654 mesurés = 108 %
+        Assert.Contains("plafonné", source);
     }
 
     [Fact]
-    public void Lien_plus_lent_que_SSD_et_emplacement_orange()
+    public void Emplacement_inconnu_jamais_orange_meme_sans_processeur_connu()
+    {
+        var (text, abnormal) = AdvancedRules.LinkExplanation(PortUnknown);
+        Assert.False(abnormal);
+        Assert.Contains("n'a pas pu le vérifier", text);
+        var narrow = AdvancedRules.LinkExplanation(new(3, 2, 3, 4, null, null));
+        Assert.False(narrow.Abnormal);
+        Assert.Contains("emplacement M.2 à 2 lignes ou SSD mal enfoncé", narrow.Text);
+        // Processeur plus récent que le lien : emplacement probablement relié au chipset, pas orange.
+        var chipset = AdvancedRules.LinkExplanation(PortUnknown, CpuReference.PcieGen("AMD Ryzen 7 5800X3D 8-Core Processor"));
+        Assert.False(chipset.Abnormal);
+        Assert.Contains("probablement relié au chipset", chipset.Text);
+        Assert.Equal(DiagStatus.Green, AdvancedRules.Storage(Ssd(model: "CT500P310SSD8", read: 3654) with { Link = PortUnknown }).Status);
+    }
+
+    [Fact]
+    public void Emplacement_lu_Gen3_explique_sans_orange()
+    {
+        var (text, abnormal) = AdvancedRules.LinkExplanation(Gen4InGen3Slot);
+        Assert.False(abnormal);
+        Assert.Contains("à cause de l'emplacement M.2, qui ne gère que le PCIe 3.0", text);
+        Assert.Contains("plafonné par le processeur", AdvancedRules.LinkExplanation(Gen4InGen3Slot, CpuReference.PcieGen(Ryzen5500)).Text);
+    }
+
+    [Fact]
+    public void Lien_plus_lent_que_SSD_et_emplacement_lus_orange()
     {
         var slow = AdvancedRules.LinkExplanation(new(3, 4, 4, 4, 4, 4));
         Assert.True(slow.Abnormal);
@@ -215,13 +241,66 @@ public class AdvancedStorageTests
         var narrow = AdvancedRules.LinkExplanation(new(4, 2, 4, 4, 4, 4));
         Assert.True(narrow.Abnormal);
         Assert.Contains("que 2 lignes sur 4", narrow.Text);
-        var x2Slot = AdvancedRules.LinkExplanation(new(3, 2, 3, 4, 3, 2));          // emplacement x2 par conception : expliqué, pas orange
+        var x2Slot = AdvancedRules.LinkExplanation(new(3, 2, 3, 4, 3, 2));
         Assert.False(x2Slot.Abnormal);
         Assert.Contains("n'a que 2 lignes", x2Slot.Text);
-        var full = AdvancedRules.LinkExplanation(new(4, 4, 4, 4, 4, 4));
-        Assert.False(full.Abnormal);
-        Assert.Equal("Lien PCIe : Gen4 x4 (SSD : Gen4 x4, emplacement : Gen4 x4).", full.Text);
+        Assert.Equal("Lien PCIe : Gen4 x4 (SSD : Gen4 x4, emplacement : Gen4 x4).", AdvancedRules.LinkExplanation(new(4, 4, 4, 4, 4, 4)).Text);
         Assert.Equal(DiagStatus.Orange, AdvancedRules.Storage(Ssd() with { Link = new(4, 2, 4, 4, 4, 4) }).Status);
+    }
+
+    [Theory]
+    [InlineData("AMD Ryzen 5 5500                               ", 3, "Ryzen 5 5500")]
+    [InlineData("AMD Ryzen 5 5600G with Radeon Graphics", 3, "Ryzen 5 5600G")]
+    [InlineData("AMD Ryzen 7 5700G with Radeon Graphics", 3, "Ryzen 7 5700G")]
+    [InlineData("AMD Ryzen 7 5700 8-Core Processor", 3, "Ryzen 7 5700")]
+    [InlineData("AMD Ryzen 5 5500GT with Radeon Graphics", 3, "Ryzen 5 5500GT")]
+    [InlineData("AMD Ryzen 5 5600 6-Core Processor", 4, "Ryzen 5 5600")]
+    [InlineData("AMD Ryzen 7 5700X 8-Core Processor", 4, "Ryzen 7 5700X")]
+    [InlineData("AMD Ryzen 7 5800X3D 8-Core Processor", 4, "Ryzen 7 5800X3D")]
+    [InlineData("AMD Ryzen 5 3600 6-Core Processor", 4, "Ryzen 5 3600")]
+    [InlineData("AMD Ryzen 5 3400G with Radeon Vega Graphics", 3, "Ryzen 5 3400G")]
+    [InlineData("AMD Ryzen 5 2600 Six-Core Processor", 3, "Ryzen 5 2600")]
+    [InlineData("AMD Ryzen 5 4600G with Radeon Graphics", 3, "Ryzen 5 4600G")]
+    [InlineData("AMD Ryzen 7 7800X3D 8-Core Processor", 5, "Ryzen 7 7800X3D")]
+    [InlineData("AMD Ryzen 7 8700G w/ Radeon 780M Graphics", 4, "Ryzen 7 8700G")]
+    [InlineData("AMD Ryzen 9 9950X 16-Core Processor", 5, "Ryzen 9 9950X")]
+    [InlineData("Intel(R) Core(TM) i5-10400F CPU @ 2.90GHz", 3, "Core i5-10400F")]
+    [InlineData("Intel(R) Core(TM) i7-4790K CPU @ 4.00GHz", 3, "Core i7-4790K")]
+    [InlineData("11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz", 4, "Core i5-11400F")]
+    [InlineData("13th Gen Intel(R) Core(TM) i5-13600KF", 4, "Core i5-13600KF")]
+    [InlineData("Intel(R) Core(TM) Ultra 7 265K", 5, "Core Ultra 7 265K")]
+    public void Generation_PCIe_du_processeur(string name, int gen, string shortName) =>
+        Assert.Equal(new CpuPcie(gen, shortName), CpuReference.PcieGen(name));
+
+    [Theory]
+    [InlineData("AMD Ryzen 7 5800H with Radeon Graphics")]
+    [InlineData("AMD Ryzen 9 7945HX with Radeon Graphics")]
+    [InlineData("12th Gen Intel(R) Core(TM) i7-12700H")]
+    [InlineData("Intel(R) Core(TM) i5-1135G7 @ 2.40GHz")]
+    [InlineData("Intel(R) Core(TM) Ultra 7 155H")]
+    [InlineData("AMD Ryzen Threadripper 3970X 32-Core Processor")]
+    [InlineData("")]
+    public void Processeurs_portables_ou_inconnus_sans_generation(string name) => Assert.Null(CpuReference.PcieGen(name));
+
+    // ---------- Marge « pareil » (score multi-cœur ±7 % d'un test à l'autre) ----------
+
+    private static ComponentResult CpuScore(double s) => new(AdvancedComponent.Processor, DiagStatus.Green, $"{s:0} pts", "", s);
+
+    [Fact]
+    public void Ecarts_du_processeur_dans_la_variation_normale_pas_presentes_comme_une_baisse()
+    {
+        var a = Run(T0, CpuScore(16225));
+        var b = Run(T0.AddHours(1), CpuScore(17323));
+        var c = Run(T0.AddHours(2), CpuScore(15111));
+        Assert.Contains("(+7 %, dans la variation normale de ce test", AdvancedRules.Compare([a, b], b, b.Results[0]));
+        Assert.Contains("(−13 %, dans la variation normale de ce test : refais un test pour confirmer)", AdvancedRules.Compare([a, b, c], c, c.Results[0]));
+        Assert.Contains("(pareil)", AdvancedRules.Compare([a], Run(T0.AddHours(3), CpuScore(16600)), CpuScore(16600)));
+        // La baisse due à Defender (−23 %) reste signalée comme un vrai écart.
+        Assert.EndsWith("(−23 %)", AdvancedRules.Compare([Run(T0, CpuScore(16133))], c, CpuScore(12490)));
+        // Carte graphique : marge étroite (631 contre 629 = pareil, −3 % = écart).
+        var g = Run(T0, Gpu(629, 2));
+        Assert.Contains("(pareil)", AdvancedRules.Compare([g], c, Gpu(631, 2)));
+        Assert.EndsWith("(−3 %)", AdvancedRules.Compare([g], c, Gpu(610, 2)));
     }
 
     [Fact]

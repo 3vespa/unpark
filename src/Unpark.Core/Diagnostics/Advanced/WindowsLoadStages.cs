@@ -66,11 +66,17 @@ public static class WindowsLoadStages
             log.Warn($"Diagnostic avancé : lien PCIe du disque illisible ({e.Message})");
         }
         var m = new StorageMeasures(letter, disk?.Model, disk?.Media, run.FileBytes, run.SeqReadMBps, run.SeqWriteMBps,
-            run.RandomReadIops, run.RandomLatencyUs, run.Errors, free, link);
+            run.RandomReadIops, run.RandomLatencyUs, run.Errors, free, link, CpuName());
         log.Info($"Diagnostic avancé : disque {letter} « {m.Model} » ({m.Media}), lecture {m.SeqReadMBps:0} Mo/s, écriture {m.SeqWriteMBps:0} Mo/s, " +
                  $"4 Ko {m.RandomReadIops:0}/s ({m.RandomLatencyUs:0} µs), erreurs {m.Errors}, libre {free:0} %, " +
-                 $"modèle reconnu : {SsdReference.Find(m.Model)?.Name ?? "non"}");
+                 $"modèle reconnu : {SsdReference.Find(m.Model)?.Name ?? "non"}, processeur « {m.Cpu} » PCIe {CpuReference.PcieGen(m.Cpu)?.Gen.ToString() ?? "inconnu"}");
         return AdvancedRules.Storage(m);
+    }
+
+    private static string? CpuName()
+    {
+        try { return WindowsDiagnostics.Wmi(@"root\cimv2", "SELECT Name FROM Win32_Processor").Select(o => (o["Name"] as string)?.Trim()).FirstOrDefault(); }
+        catch { return null; }
     }
 
     private static Dictionary<int, (string Name, TimeSpan Cpu)> SafeSnapshot()
