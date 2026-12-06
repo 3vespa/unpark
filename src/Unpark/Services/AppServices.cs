@@ -32,10 +32,14 @@ public sealed class AppServices
     {
         Paths = AppPaths.Default;
         Log = new ActionLog(Paths.LogsDir);
-        Backup = new BackupStore(Paths.BackupFile, Log);
-        Registry = new WindowsRegistry();
-        Context = new SettingContext(Registry, Backup, Log);
+        // Réglages « utilisateur » (HKCU, applis, dossier Démarrage) : profil du compte connecté à la session, celui que lit Paramètres,
+        // même si Unpark tourne élevé sous un autre compte (compte standard + mot de passe administrateur, Protection administrateur).
+        Users = SessionUsers.Detect(Log.Warn);
+        Backup = new BackupStore(Paths.BackupFile, Log) { UserSid = Users.Target.Sid };
+        Registry = new WindowsRegistry(Users.Differs ? Users.Target.Sid : null);
+        Context = new SettingContext(Registry, Backup, Log, Users);
         Commands = new ProcessCommandRunner();
+        var userAppx = Users.Differs ? Users.Target.Sid : null;
         Power = new WindowsPowerApi();
         PowerPlan = new UnparkPowerPlan(Context, Power, Commands);
         // Portables : plan Unpark Portable, ou mode d'alimentation de Windows en veille moderne ; Mode frais en option.
@@ -53,8 +57,8 @@ public sealed class AppServices
         Gaming = [.. GamingSettings.Create(Context, systemUi, WindowsVersionInfo.Read(Registry).Build), .. NetworkSettings.Create(Context, Network), gameFolders, trueShutdown];
         var legacy = GamingSettings.Legacy(Context, systemUi);
         Cleanup = new CleanupService(new WindowsCleanupSystem(), Log, CleanupPaths.Default);
-        Debloat = new DebloatService(new WindowsAppxApi(), Log, Paths.DebloatHistoryFile);
-        Startup = new StartupService(Context, new WindowsLogonTaskApi(), StartupFolders.Default);
+        Debloat = new DebloatService(new WindowsAppxApi(userAppx, Commands), Log, Paths.DebloatHistoryFile);
+        Startup = new StartupService(Context, new WindowsLogonTaskApi(), StartupFolders.For(Users, Registry));
         // Mode dynamique (retiré en v0.9.1) : seulement pour que « Tout annuler » défasse ce qu'une ancienne version avait fait.
         var legacyDynamic = new LegacyDynamicAutostart(Context, new WindowsLegacyDynamicSystem(System.IO.Path.Combine(Paths.Root, "dynamic.json")));
         Disks = new DiskOptimizer(new WindowsDiskSystem(), Log);
@@ -81,7 +85,7 @@ public sealed class AppServices
         _device = new Lazy<Task<DeviceForm>>(() => Task.Run(() =>
         {
             IEnumerable<string> packages;
-            try { packages = new WindowsAppxApi().ListForCurrentUser().Select(p => p.Name).ToList(); }
+            try { packages = new WindowsAppxApi(userAppx, Commands).ListForCurrentUser().Select(p => p.Name).ToList(); }
             catch { packages = []; }
             var form = DeviceDetection.Read(Power, Registry, packages);
             Log.Info($"Forme du PC : {(form.IsLaptop ? "portable" : "PC fixe")}" +
@@ -91,6 +95,8 @@ public sealed class AppServices
     }
 
     public AppPaths Paths { get; }
+    /// <summary>Compte d'Unpark et compte connecté à la session.</summary>
+    public SessionUsers Users { get; }
     public ActionLog Log { get; }
     public BackupStore Backup { get; }
     public IRegistry Registry { get; }
@@ -247,5 +253,6 @@ public sealed class AppServices
         Current = new AppServices();
         var admin = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
         Current.Log.Info($"Démarrage {AppInfo.Name} {AppInfo.DisplayVersion} — Windows {Environment.OSVersion.Version}, administrateur : {(admin ? "oui" : "non")}");
+        Current.Log.Info(Current.Users.Describe());
     }
 }

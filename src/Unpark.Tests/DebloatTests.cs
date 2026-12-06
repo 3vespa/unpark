@@ -7,6 +7,8 @@ public sealed class FakeAppx : IAppxApi
     public List<AppxPackageInfo> Packages { get; } = [];
     public HashSet<string> FailOn { get; } = [];
     public List<string> Removed { get; } = [];
+    /// <summary>Retrait « réussi » sans effet (simule un retrait fait pour un autre compte).</summary>
+    public HashSet<string> IgnoreRemove { get; } = [];
 
     public IReadOnlyList<AppxPackageInfo> ListForCurrentUser() => Packages.ToList();
 
@@ -14,6 +16,7 @@ public sealed class FakeAppx : IAppxApi
     {
         if (FailOn.Contains(fullName)) throw new InvalidOperationException("0x80073CFA : retrait refusé (simulé)");
         Removed.Add(fullName);
+        if (IgnoreRemove.Contains(fullName)) return;
         Packages.RemoveAll(p => p.FullName == fullName);
     }
 

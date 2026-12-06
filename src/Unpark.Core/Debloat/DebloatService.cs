@@ -3,15 +3,16 @@ using Unpark.Core.Logging;
 
 namespace Unpark.Core.Debloat;
 
-/// <summary>Appli installée (paquet Appx/MSIX) pour l'utilisateur courant.</summary>
+/// <summary>Appli installée (paquet Appx/MSIX) pour le compte connecté.</summary>
 public sealed record AppxPackageInfo(
     string Name, string FamilyName, string FullName, string DisplayName, bool IsFramework, bool IsResource, bool IsSystem);
 
 /// <summary>Gestion des applis Windows. Implémenté avec PackageManager dans l'appli, remplacé par une fausse version dans les tests.</summary>
 public interface IAppxApi
 {
+    /// <summary>Applis du compte connecté à la session (pas forcément celui sous lequel tourne Unpark).</summary>
     IReadOnlyList<AppxPackageInfo> ListForCurrentUser();
-    /// <summary>Retire l'appli pour l'utilisateur courant. Lève une erreur (message Windows) en cas d'échec.</summary>
+    /// <summary>Retire l'appli pour le compte connecté. Lève une erreur (message Windows) en cas d'échec.</summary>
     void Remove(string fullName);
 }
 
@@ -59,7 +60,35 @@ public sealed class DebloatService(IAppxApi appx, IActionLog log, string history
             .ToList();
     }
 
+    /// <summary>
+    /// Retire les applis, puis relit la liste des applis du compte connecté : une appli encore présente est un échec
+    /// (jamais un faux succès), et elle n'entre pas dans l'historique.
+    /// </summary>
     public IReadOnlyList<DebloatResult> Remove(IEnumerable<DebloatCandidate> apps)
+    {
+        var results = RemoveAll(apps);
+        if (!results.Any(r => r.Success)) return results;
+        HashSet<string> still;
+        try { still = appx.ListForCurrentUser().Select(p => p.FullName).ToHashSet(StringComparer.OrdinalIgnoreCase); }
+        catch (Exception e)
+        {
+            log.Error("Debloat : relecture des applis impossible après le retrait", e);
+            return results.Select(r => r.Success ? r with { Success = false, Error = $"retrait non vérifié (relecture impossible : {e.Message})" } : r).ToList();
+        }
+        return results.Select(r =>
+        {
+            if (!r.Success) return r;
+            if (still.Contains(r.App.Package.FullName))
+            {
+                log.Error($"Vérification : « {r.App.DisplayName} » ({r.App.Package.FullName}) est toujours installée pour ce compte après le retrait");
+                return r with { Success = false, Error = "Windows indique qu'elle est toujours installée pour ton compte : rien n'a été retiré." };
+            }
+            AddToHistory(new RemovedApp(r.App.Package.Name, r.App.Package.FamilyName, r.App.DisplayName, DateTime.UtcNow));
+            return r;
+        }).ToList();
+    }
+
+    private List<DebloatResult> RemoveAll(IEnumerable<DebloatCandidate> apps)
     {
         var results = new List<DebloatResult>();
         foreach (var app in apps)
@@ -73,8 +102,7 @@ public sealed class DebloatService(IAppxApi appx, IActionLog log, string history
             try
             {
                 appx.Remove(app.Package.FullName);
-                AddToHistory(new RemovedApp(app.Package.Name, app.Package.FamilyName, app.DisplayName, DateTime.UtcNow));
-                log.Info($"Debloat : « {app.DisplayName} » ({app.Package.FullName}) retirée pour l'utilisateur courant");
+                log.Info($"Debloat : « {app.DisplayName} » ({app.Package.FullName}) retirée pour le compte connecté");
                 results.Add(new(app, true, null));
             }
             catch (Exception e)

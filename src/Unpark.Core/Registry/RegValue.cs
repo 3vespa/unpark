@@ -54,13 +54,27 @@ public sealed record RegValue
     };
 }
 
-/// <summary>Emplacement d'une valeur : ruche + chemin de clé + nom de valeur.</summary>
+/// <summary>
+/// Emplacement d'une valeur : ruche + chemin de clé + nom de valeur.
+/// <see cref="RegHive.CurrentUser"/> désigne le profil de l'utilisateur connecté à la session Windows (celui que lit Paramètres),
+/// pas forcément le compte sous lequel tourne Unpark : voir <see cref="WindowsRegistry"/>.
+/// </summary>
 public sealed record RegPath(RegHive Hive, string Key, string Name)
 {
-    public override string ToString() => $"{(Hive == RegHive.CurrentUser ? "HKCU" : "HKLM")}\\{Key}\\{Name}";
+    /// <summary>
+    /// Profil précis (SID) à utiliser à la place de celui de l'utilisateur connecté. Sert seulement à annuler un réglage écrit dans
+    /// un autre profil (sauvegarde d'une ancienne version, ou d'un autre compte). Ne fait pas partie de la clé de sauvegarde.
+    /// </summary>
+    public string? UserSid { get; init; }
 
-    /// <summary>Identifiant utilisé dans la sauvegarde : « reg:HKCU\chemin\nom ».</summary>
-    public string BackupKey => $"reg:{this}";
+    private string HiveText => Hive == RegHive.CurrentUser ? "HKCU" : "HKLM";
+
+    public override string ToString() => Hive == RegHive.CurrentUser && UserSid is { } sid
+        ? $"HKU\\{sid}\\{Key}\\{Name}"
+        : $"{HiveText}\\{Key}\\{Name}";
+
+    /// <summary>Identifiant utilisé dans la sauvegarde : « reg:HKCU\chemin\nom » (sans le SID).</summary>
+    public string BackupKey => $"reg:{HiveText}\\{Key}\\{Name}";
 
     public static RegPath? FromBackupKey(string key)
     {
@@ -86,4 +100,6 @@ public interface IRegistry
     void Delete(RegPath path);
     /// <summary>Noms des valeurs d'une clé (vide si la clé n'existe pas).</summary>
     IReadOnlyList<string> ValueNames(RegHive hive, string key);
+    /// <summary>Le profil de ce compte (SID) est-il chargé dans HKEY_USERS (session ouverte) ?</summary>
+    bool IsUserHiveLoaded(string sid) => true;
 }

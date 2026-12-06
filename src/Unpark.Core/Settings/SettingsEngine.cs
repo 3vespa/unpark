@@ -7,6 +7,8 @@ public sealed record OperationResult(bool Success, string Message, bool RestartR
 /// <summary>
 /// Applique / annule les réglages avec journal, gestion d'erreur et suivi des redémarrages.
 /// Si Apply() échoue en cours de route, ce qui a déjà été modifié est remis à l'état d'origine.
+/// Après chaque application, l'état est relu à la source que lit Windows (IsApplied) : si rien n'a changé, c'est une erreur
+/// (jamais un faux succès), et ce qui a été écrit est annulé.
 /// </summary>
 /// <param name="resolver">Retrouve un réglage créé à la volée (ex. un programme au démarrage) à partir de son identifiant.</param>
 public sealed class SettingsEngine(
@@ -27,20 +29,45 @@ public sealed class SettingsEngine(
         catch (Exception e)
         {
             Log.Error($"Échec de « {setting.Name} », retour à l'état d'origine", e);
-            try
-            {
-                setting.Revert();
-            }
-            catch (Exception e2)
-            {
-                Log.Error($"Le retour à l'état d'origine de « {setting.Name} » a aussi échoué", e2);
-                return new(false, $"« {setting.Name} » a échoué et n'a pas pu être complètement annulé : {e.Message}. Utilise « Tout annuler » ou le point de restauration.");
-            }
-            return new(false, $"« {setting.Name} » n'a pas pu être appliqué ({e.Message}). Rien n'a été modifié.");
+            return RollBack(setting, e.Message,
+                $"« {setting.Name} » n'a pas pu être appliqué ({e.Message}). Rien n'a été modifié.");
+        }
+
+        // Vérification : l'état relu doit être celui voulu.
+        string? problem;
+        try
+        {
+            problem = setting.IsApplied() ? null
+                : (setting as IExplainsState)?.NotAppliedDetail() ?? "l'état relu juste après est toujours l'ancien";
+        }
+        catch (Exception e)
+        {
+            problem = $"relecture impossible ({e.Message})";
+        }
+        if (problem is not null)
+        {
+            Log.Error($"Vérification : « {setting.Name} » n'est pas en place après l'application : {problem}. Retour à l'état d'origine");
+            return RollBack(setting, problem,
+                $"« {setting.Name} » : Windows n'a pas pris en compte la modification ({problem}). Rien n'a été modifié. Détails dans le journal.");
         }
         if (setting.RequiresRestart) ctx.Backup.MarkRestartNeeded(setting.Id);
         Log.Info($"OK : {setting.Name}{(setting.RequiresRestart ? " (redémarrage nécessaire)" : "")}");
         return new(true, $"« {setting.Name} » appliqué.", setting.RequiresRestart);
+    }
+
+    /// <summary>Remet l'état d'origine après un échec ; message <paramref name="failure"/> si ça marche, sinon invitation à « Tout annuler ».</summary>
+    private OperationResult RollBack(ISetting setting, string reason, string failure)
+    {
+        try
+        {
+            setting.Revert();
+        }
+        catch (Exception e2)
+        {
+            Log.Error($"Le retour à l'état d'origine de « {setting.Name} » a aussi échoué", e2);
+            return new(false, $"« {setting.Name} » a échoué et n'a pas pu être complètement annulé : {reason}. Utilise « Tout annuler » ou le point de restauration.");
+        }
+        return new(false, failure);
     }
 
     public OperationResult Revert(ISetting setting)

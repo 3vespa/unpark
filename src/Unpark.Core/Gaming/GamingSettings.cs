@@ -165,21 +165,39 @@ public sealed class MemoryIntegritySetting(SettingContext ctx) : RegistrySetting
 
 /// <summary>
 /// Désactive « Améliorer la précision du pointeur » (accélération de la souris) : visée constante en jeu.
-/// Passe par SystemParametersInfo (effet immédiat) ; la sauvegarde contient les 3 valeurs de HKCU\Control Panel\Mouse.
+/// Passe par SystemParametersInfo (effet immédiat dans la session), et écrit aussi les 3 valeurs de Control Panel\Mouse dans le profil
+/// du compte connecté : SystemParametersInfo les enregistre dans le profil du compte qui l'appelle, qui n'est pas celui de l'utilisateur
+/// quand Unpark est élevé sous un autre compte (sinon le réglage revient à la prochaine ouverture de session).
 /// </summary>
-public sealed class MouseAccelerationSetting(SettingContext ctx, ISystemUiApi ui) : ISetting
+public sealed class MouseAccelerationSetting(SettingContext ctx, ISystemUiApi ui) : ISetting, IExplainsState
 {
     private const string MouseKey = @"Control Panel\Mouse";
     private static readonly RegPath Threshold1 = new(RegHive.CurrentUser, MouseKey, "MouseThreshold1");
     private static readonly RegPath Threshold2 = new(RegHive.CurrentUser, MouseKey, "MouseThreshold2");
     private static readonly RegPath Speed = new(RegHive.CurrentUser, MouseKey, "MouseSpeed");
+    private static readonly RegistryChange[] Saved =
+    [
+        new(Threshold1, RegValue.String("0")),
+        new(Threshold2, RegValue.String("0")),
+        new(Speed, RegValue.String("0")),
+    ];
 
     public string Id => GamingSettings.MouseId;
     public string Name => "Accélération de la souris désactivée";
     public string Description => "Désactive « Améliorer la précision du pointeur » : le curseur bouge toujours de la même distance pour le même geste. Visée plus régulière.";
     public bool RequiresRestart => false;
 
-    public bool IsApplied() => ui.GetMouse().Speed == 0;
+    /// <summary>En place dans la session (SystemParametersInfo) ET dans le profil de l'utilisateur (gardé à la prochaine ouverture de session).</summary>
+    public bool IsApplied() => ui.GetMouse().Speed == 0 && ctx.Registry.Get(Speed)?.Text?.Trim() == "0";
+
+    public string? NotAppliedDetail()
+    {
+        var live = ui.GetMouse();
+        var parts = new List<string>();
+        if (live.Speed != 0) parts.Add($"la session indique toujours l'accélération activée (vitesse {live.Speed})");
+        if (ctx.Registry.Get(Speed)?.Text?.Trim() != "0") parts.Add(RegistrySetting.DescribeMismatches(ctx, [Saved[2]]) ?? "");
+        return parts.Count == 0 ? null : string.Join(" ; ", parts);
+    }
 
     public void Apply()
     {
@@ -187,28 +205,32 @@ public sealed class MouseAccelerationSetting(SettingContext ctx, ISystemUiApi ui
             ctx.Backup.RecordOriginal(Id, Name, path.BackupKey, BackupValue.Of(ctx.Registry.Get(path)));
         var before = ui.GetMouse();
         ui.SetMouse(new MouseParams(0, 0, 0));
-        ctx.Log.Info($"[{Name}] souris : {before} → seuils 0/0, vitesse 0");
+        // Profil du compte connecté (même valeurs que Paramètres → Souris, REG_SZ « 0 »).
+        foreach (var change in Saved)
+            if (!change.Desired.SameAs(ctx.Registry.Get(change.Path))) ctx.Registry.Set(change.Path, change.Desired);
+        ctx.Log.Info($"[{Name}] souris : {before} → seuils 0/0, vitesse 0 (session et {ctx.Describe(Speed).Replace(@"\MouseSpeed", "")})");
     }
 
     public void Revert()
     {
-        if (ctx.Backup.Get(Id) is null)
+        var entry = ctx.Backup.Get(Id);
+        if (entry is null)
         {
             ctx.Log.Info($"[{Name}] rien à annuler (aucune sauvegarde)");
             return;
         }
         int? Read(RegPath p) => int.TryParse(ctx.Backup.GetOriginal(Id, p.BackupKey)?.Registry?.Text, out var v) ? v : null;
-        if (Read(Threshold1) is { } t1 && Read(Threshold2) is { } t2 && Read(Speed) is { } s)
+        // Refus clair AVANT toute modification si la sauvegarde concerne un autre compte dont le profil n'est pas chargé.
+        _ = RegistrySetting.UserSidForRevert(ctx, entry);
+        // Session (effet immédiat) : seulement si le réglage a été appliqué dans la session de ce compte (ou par une ancienne version).
+        var thisSession = entry.UserSid is null || ctx.Users is null || string.Equals(entry.UserSid, ctx.Users.Target.Sid, StringComparison.OrdinalIgnoreCase);
+        if (thisSession && Read(Threshold1) is { } t1 && Read(Threshold2) is { } t2 && Read(Speed) is { } s)
         {
             ui.SetMouse(new MouseParams(t1, t2, s));
-            ctx.Log.Info($"[{Name}] souris remise à l'origine : seuils {t1}/{t2}, vitesse {s}");
-            ctx.Backup.RemoveEntry(Id);
+            ctx.Log.Info($"[{Name}] souris remise à l'origine dans la session : seuils {t1}/{t2}, vitesse {s}");
         }
-        else
-        {
-            // Valeurs d'origine absentes ou inattendues : on remet le registre tel quel (effet à la prochaine ouverture de session).
-            RegistrySetting.RevertFromBackup(ctx, Id, Name);
-        }
+        // Valeurs d'origine exactes dans le profil (ou leur absence), puis fin de la sauvegarde.
+        RegistrySetting.RevertFromBackup(ctx, Id, Name);
     }
 }
 

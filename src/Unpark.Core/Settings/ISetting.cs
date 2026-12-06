@@ -24,4 +24,17 @@ public interface ISetting
 }
 
 /// <summary>Services dont les réglages ont besoin (remplacés par des fausses versions dans les tests).</summary>
-public sealed record SettingContext(IRegistry Registry, BackupStore Backup, IActionLog Log);
+/// <param name="Users">Compte d'Unpark et compte connecté (null dans les tests : même compte).</param>
+public sealed record SettingContext(IRegistry Registry, BackupStore Backup, IActionLog Log, SessionUsers? Users = null)
+{
+    /// <summary>Emplacement lisible d'une valeur : HKCU devient HKEY_USERS\SID quand Unpark écrit dans le profil d'un autre compte.</summary>
+    public string Describe(RegPath path) =>
+        path.Hive == RegHive.CurrentUser && path.UserSid is null && Users is { Differs: true } u ? (path with { UserSid = u.Target.Sid }).ToString() : path.ToString();
+}
+
+/// <summary>Réglage capable de dire pourquoi il n'est pas en place (valeur relue, valeur attendue), pour le journal et le message d'erreur.</summary>
+public interface IExplainsState
+{
+    /// <summary>Ce qui diffère de l'état voulu, ou null si tout est en place.</summary>
+    string? NotAppliedDetail();
+}

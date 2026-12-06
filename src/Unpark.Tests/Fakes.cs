@@ -10,12 +10,18 @@ public sealed class FakeRegistry : IRegistry
     public Dictionary<RegPath, RegValue> Values { get; } = [];
     /// <summary>Si défini, Set() lève une erreur pour ce chemin (simule un accès refusé).</summary>
     public RegPath? FailOn { get; set; }
+    /// <summary>Écritures acceptées sans erreur mais sans effet (simule une écriture partie dans un autre profil).</summary>
+    public HashSet<RegPath> IgnoreWritesOn { get; } = [];
+    /// <summary>Profils (SID) chargés dans HKEY_USERS ; null = tous.</summary>
+    public HashSet<string>? LoadedHives { get; set; }
+    public bool IsUserHiveLoaded(string sid) => LoadedHives is null || LoadedHives.Contains(sid);
 
     public RegValue? Get(RegPath path) => Values.TryGetValue(path, out var v) ? v : null;
 
     public void Set(RegPath path, RegValue value)
     {
         if (path == FailOn) throw new UnauthorizedAccessException("Accès refusé (simulé)");
+        if (IgnoreWritesOn.Contains(path)) return;
         Values[path] = value;
     }
 

@@ -25,6 +25,11 @@ public sealed class BackupEntry
     public required string SettingId { get; init; }
     public required string SettingName { get; init; }
     public DateTime FirstAppliedUtc { get; init; }
+    /// <summary>
+    /// Profil Windows (SID) dont les valeurs HKCU de ce réglage ont été modifiées. Absent dans les sauvegardes d'avant la v1.4.1 :
+    /// elles visaient le profil du compte d'Unpark.
+    /// </summary>
+    public string? UserSid { get; init; }
     public Dictionary<string, BackupValue> Originals { get; init; } = [];
 }
 
@@ -66,6 +71,9 @@ public sealed class BackupStore
         _data = Load();
     }
 
+    /// <summary>Profil (SID) visé par les valeurs HKCU, noté dans chaque nouvelle entrée.</summary>
+    public string? UserSid { get; set; }
+
     /// <summary>Message à montrer si le fichier de sauvegarde était illisible au démarrage.</summary>
     public string? LoadWarning { get; private set; }
 
@@ -92,7 +100,7 @@ public sealed class BackupStore
             var entry = _data.Entries.FirstOrDefault(e => e.SettingId == settingId);
             if (entry is null)
             {
-                entry = new BackupEntry { SettingId = settingId, SettingName = settingName, FirstAppliedUtc = _utcNow() };
+                entry = new BackupEntry { SettingId = settingId, SettingName = settingName, FirstAppliedUtc = _utcNow(), UserSid = UserSid };
                 _data.Entries.Add(entry);
             }
             if (entry.Originals.ContainsKey(key)) return;
