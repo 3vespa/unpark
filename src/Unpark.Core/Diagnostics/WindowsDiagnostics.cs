@@ -160,6 +160,14 @@ public sealed class WindowsDiagnostics(
     /// <summary>Erreurs WHEA du journal Système depuis une heure UTC (diagnostic avancé : erreurs pendant le test).</summary>
     public static int WheaSince(DateTime startedUtc) => Events(Advanced.AdvancedRules.WheaXPathSince(startedUtc)).Count;
 
+    /// <summary>
+    /// Événements « la vitesse du processeur est limitée par le microprogramme » (Kernel-Processor-Power, ID 37) depuis une heure UTC :
+    /// bridage par la chauffe ou la puissance, signalé par Windows sans pilote ni capteur de température.
+    /// </summary>
+    public static int FirmwareThrottlingSince(DateTime startedUtc) =>
+        Events("*[System[Provider[@Name='Microsoft-Windows-Kernel-Processor-Power'] and EventID=37 and TimeCreated[@SystemTime>='" +
+               startedUtc.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", System.Globalization.CultureInfo.InvariantCulture) + "']]]").Count;
+
     private static (int Count, DateTime? Last) Events(string xpath)
     {
         var query = new EventLogQuery("System", PathType.LogName, xpath) { ReverseDirection = true };

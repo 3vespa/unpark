@@ -12,13 +12,15 @@ namespace Unpark.Core.Diagnostics.Advanced;
 /// <param name="quick">Diagnostic rapide (WindowsDiagnostics.RunAsync).</param>
 /// <param name="wheaSince">Nombre d'erreurs WHEA depuis une heure UTC, null si le journal est illisible.</param>
 /// <param name="safetyChecks">Sécurités : chacune renvoie la raison d'arrêter, ou null si tout va bien.</param>
+/// <param name="stages">Tests sous charge, dans l'ordre (processeur, RAM…). Un test qui échoue n'arrête pas les suivants.</param>
 public sealed class AdvancedDiagnosticRunner(
     Func<IProgress<string>, CancellationToken, Task<DiagnosticData>> quick,
     Func<DateTime, int?> wheaSince,
     IReadOnlyList<Func<string?>> safetyChecks,
     IActionLog log,
     Func<DateTime>? utcNow = null,
-    TimeSpan? checkInterval = null)
+    TimeSpan? checkInterval = null,
+    IReadOnlyList<AdvancedStage>? stages = null)
 {
     private readonly Func<DateTime> _utcNow = utcNow ?? (() => DateTime.UtcNow);
     private readonly TimeSpan _interval = checkInterval ?? TimeSpan.FromSeconds(2);
@@ -66,16 +68,42 @@ public sealed class AdvancedDiagnosticRunner(
 
         DiagnosticData? quickData = null;
         string? stopReason = null;
+        var plan = stages ?? [];
+        var measured = new Dictionary<AdvancedComponent, ComponentResult>();
+        var total = plan.Count + 2;
         try
         {
             stop.Token.ThrowIfCancellationRequested();
-            progress.Report("Diagnostic avancé — 1/2 : diagnostic rapide (environ 40 secondes)…");
+            progress.Report($"Diagnostic avancé — 1/{total} : diagnostic rapide (environ 40 secondes)…");
             // WaitAsync : « Arrêter » rend la main tout de suite, même si une lecture de Windows en cours finit en arrière-plan (sans effet).
             quickData = await quick(progress, stop.Token).WaitAsync(stop.Token);
 
-            // Étapes suivantes : tests sous charge (processeur, RAM, carte graphique, SSD), chacun avec stop.Token.
+            for (var i = 0; i < plan.Count; i++)
+            {
+                stop.Token.ThrowIfCancellationRequested();
+                var stage = plan[i];
+                var n = i + 2; // copie : le texte d'avancement est affiché plus tard, quand i a déjà changé
+                var step = new Progress<string>(t => progress.Report($"Diagnostic avancé — {n}/{total} : {t}"));
+                progress.Report($"Diagnostic avancé — {n}/{total} : {stage.Label}…");
+                ComponentResult result;
+                try
+                {
+                    var data = quickData;
+                    result = await Task.Run(() => stage.Run(data, step, stop.Token)).WaitAsync(stop.Token);
+                }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    log.Error($"Diagnostic avancé : test « {stage.Label} » impossible", e);
+                    result = AdvancedRules.Failed(stage.Component, e.Message);
+                }
+                // Une mesure interrompue par « Arrêter » ou une sécurité est incomplète : elle n'est pas gardée.
+                stop.Token.ThrowIfCancellationRequested();
+                measured[stage.Component] = result;
+                log.Info($"Diagnostic avancé : {AdvancedRules.Title(stage.Component)} : {result.Status}, {result.Value}");
+            }
+
             stop.Token.ThrowIfCancellationRequested();
-            progress.Report("Diagnostic avancé — 2/2 : lecture des erreurs matérielles pendant le test…");
+            progress.Report($"Diagnostic avancé — {total}/{total} : lecture des erreurs matérielles pendant le test…");
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
@@ -97,8 +125,9 @@ public sealed class AdvancedDiagnosticRunner(
         }
         var ended = _utcNow();
         var gpu = quickData?.Gpus is { Count: > 0 } gpus ? string.Join(" + ", gpus.Select(g => g.Name)) : "";
-        var run = new AdvancedRun(started, ended, stopReason is null, stopReason, cpu, gpu, AdvancedRules.Results(whea, ended - started));
+        var run = new AdvancedRun(started, ended, stopReason is null, stopReason, cpu, gpu, AdvancedRules.Results(measured, plan.Select(x => x.Component).ToList(), whea, ended - started));
         log.Info($"Diagnostic avancé : {(run.Completed ? "terminé" : "arrêté")}, WHEA pendant le test : {whea?.ToString() ?? "illisible"}");
-        return new AdvancedOutcome(stopReason is null ? quickData : null, run);
+        // Diagnostic rapide terminé (même si un test sous charge a été arrêté ensuite) : il est complet, il est affiché.
+        return new AdvancedOutcome(quickData, run);
     }
 }

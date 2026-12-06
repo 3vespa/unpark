@@ -430,7 +430,8 @@ public sealed partial class DiagnosticViewModel : PageViewModel
                 try { return new Unpark.Core.SystemInfo.WmiHardwareInfoApi().Cpu()?.Name.Trim() ?? ""; }
                 catch { return ""; }
             });
-            var runner = new AdvancedDiagnosticRunner((p, stop) => S.Diagnostics.RunAsync(p, stop), since => WindowsDiagnostics.WheaSince(since), checks, S.Log);
+            var runner = new AdvancedDiagnosticRunner((p, stop) => S.Diagnostics.RunAsync(p, stop), since => WindowsDiagnostics.WheaSince(since), checks, S.Log,
+                stages: WindowsLoadStages.Create(S.Log));
             var outcome = await S.RunStoppableAsync("Diagnostic avancé…", (p, stop) => runner.RunAsync(cpu, p, stop));
 
             if (outcome.Quick is { } data)

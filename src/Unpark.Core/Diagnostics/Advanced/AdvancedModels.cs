@@ -27,5 +27,18 @@ public sealed record AdvancedRun(
     public TimeSpan Duration => EndedUtc - StartedUtc;
 }
 
-/// <summary>Ce que renvoie un lancement : le diagnostic rapide (null s'il a été arrêté avant la fin) et le diagnostic avancé.</summary>
+/// <summary>Ce que renvoie un lancement : le diagnostic rapide (null s'il a été arrêté avant sa fin) et le diagnostic avancé.</summary>
 public sealed record AdvancedOutcome(DiagnosticData? Quick, AdvancedRun Run);
+
+/// <summary>Mesures du test processeur : charges 1 cœur et tous les cœurs, fréquences relevées, bridage signalé par Windows.</summary>
+/// <param name="BaseMhz">Fréquence de base.</param>
+/// <param name="SingleMhz">Fréquence du cœur le plus rapide pendant la charge 1 cœur (moyenne).</param>
+/// <param name="MultiMhz">Fréquence moyenne de tous les cœurs pendant la charge tous les cœurs.</param>
+/// <param name="PerformanceLimit">« % Performance Limit » moyen pendant la charge tous les cœurs (100 = aucun bridage).</param>
+/// <param name="FirmwareThrottling">Événements « vitesse du processeur limitée par le microprogramme » pendant le test.</param>
+public sealed record CpuMeasures(StressResult Single, StressResult Multi, double? BaseMhz, double? SingleMhz, double? MultiMhz,
+    double? PerformanceLimit, int? FirmwareThrottling);
+
+/// <summary>Une étape de test sous charge : son composant, et la mesure (qui renvoie le résultat du composant).</summary>
+public sealed record AdvancedStage(AdvancedComponent Component, string Label,
+    Func<DiagnosticData, IProgress<string>, CancellationToken, ComponentResult> Run);

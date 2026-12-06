@@ -5,6 +5,8 @@
     <IsTestProject>true</IsTestProject>
     <!-- Les tests tournent sous Linux : certains utilisent des API Unix (droits de fichiers). -->
     <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <!-- Test de la RAM : simulation d'un bit défectueux en mémoire. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
