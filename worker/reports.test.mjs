@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import worker from "./index.js";
-import { normalizeReport, publicView, statsRow, scrub, esc, renderReport, purge, Invalid, MAX_BODY, EXPORT_PAGE } from "./reports.js";
+import { normalizeReport, publicView, statsRow, scrub, esc, renderReport, purge, Invalid, MAX_BODY, EXPORT_PAGE, GLOBAL_LIMIT } from "./reports.js";
 
 function fakeD1() {
   const db = new DatabaseSync(":memory:");
@@ -267,10 +267,26 @@ test("sauvegarde : tout exporté avec le jeton de sauvegarde seulement (le jeton
   assert.equal((await call(env({ BACKUP_TOKEN: undefined }), "GET", "/api/admin/export", { headers: { Authorization: "Bearer undefined" } })).status, 401);
 });
 
+test("plafond global : au plus GLOBAL_LIMIT envois par 10 minutes sur tout le site", async () => {
+  const e = env();
+  const now = Date.now();
+  await send(e, { store: false, stats: true, public: false }); // crée les tables
+  const insert = e.DB.sqlite.prepare("INSERT INTO submissions (id, delete_hash, created) VALUES (?, 'x', ?)");
+  for (let i = 1; i < GLOBAL_LIMIT; i++) insert.run(`old${i}`, now);
+  const res = await send(e, { store: true, stats: false, public: false });
+  assert.equal(res.status, 429);
+  assert.equal(e.REPORTS.store.size, 0);
+  e.DB.sqlite.exec(`UPDATE submissions SET created = ${now - 11 * 60_000}`);
+  assert.equal((await send(e, { store: true, stats: false, public: false })).status, 201);
+});
+
 test("sauvegarde des rapports R2 : par pages, avec le jeton de sauvegarde seulement", async () => {
   const e = env();
   const ids = [];
-  for (let i = 0; i < EXPORT_PAGE + 3; i++) ids.push((await (await send(e, { store: true, stats: false, public: false }, report({ app: `1.4.${i}` }))).json()).id);
+  for (let i = 0; i < EXPORT_PAGE + 3; i++) {
+    ids.push((await (await send(e, { store: true, stats: false, public: false }, report({ app: `1.4.${i}` }))).json()).id);
+    e.DB.sqlite.exec("UPDATE submissions SET created = 1"); // hors du plafond global de 10 minutes
+  }
   await send(e, { store: false, stats: true, public: false }); // statistiques seules : pas de rapport R2
   assert.equal((await call(e, "GET", "/api/admin/export/reports", { headers: { Authorization: `Bearer ${e.ADMIN_TOKEN}` } })).status, 401);
   const auth = { Authorization: `Bearer ${e.BACKUP_TOKEN}` };

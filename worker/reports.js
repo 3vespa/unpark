@@ -18,6 +18,8 @@
 export const MAX_BODY = 256 * 1024;
 export const REPORT_DAYS = 365;      // suppression après 1 an sans consultation
 export const STATS_DAYS = 2 * 365;   // statistiques gardées 2 ans
+export const GLOBAL_LIMIT = 100;     // envois au plus sur tout le site par fenêtre de 10 minutes (la limite par IP de Cloudflare est approximative)
+const GLOBAL_WINDOW = 10 * 60_000;
 const DAY = 86_400_000;
 const VIEW_UPDATE = DAY;            // date de consultation mise à jour au plus une fois par jour
 const SITE = "https://unpark.fr";
@@ -215,6 +217,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, public_id TEXT UNIQUE, created INTEGER NOT NULL, last_viewed INTEGER NOT NULL,
      app TEXT, size INTEGER NOT NULL, public_json TEXT, hidden INTEGER NOT NULL DEFAULT 0)`,
   `CREATE INDEX IF NOT EXISTS reports_viewed ON reports(last_viewed)`,
+  `CREATE INDEX IF NOT EXISTS submissions_created ON submissions(created)`,
   `CREATE INDEX IF NOT EXISTS reports_public_created ON reports(created) WHERE public_id IS NOT NULL`,
   `CREATE TABLE IF NOT EXISTS stats (id TEXT PRIMARY KEY, created INTEGER NOT NULL, app TEXT, cpu TEXT, cpu_threads INTEGER, gpu TEXT,
      ram_gb REAL, ram_type TEXT, ram_mts INTEGER, dual INTEGER, xmp TEXT, windows TEXT, cpu_score REAL, cpu_method INTEGER, ram_score REAL,
@@ -445,6 +448,8 @@ async function submit(request, env) {
 
   await ensureSchema(env.DB);
   const now = Date.now();
+  const recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM submissions WHERE created > ?").bind(now - GLOBAL_WINDOW).first();
+  if ((recent?.n ?? 0) >= GLOBAL_LIMIT) return error(429, "trop d'envois en ce moment : réessaie dans quelques minutes");
   const id = randomId();
   const deleteCode = randomId();
   const statements = [env.DB.prepare("INSERT INTO submissions (id, delete_hash, created) VALUES (?, ?, ?)").bind(id, await sha256(deleteCode), now)];
