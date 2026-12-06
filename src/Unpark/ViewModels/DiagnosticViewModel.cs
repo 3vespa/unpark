@@ -442,6 +442,8 @@ public sealed partial class DiagnosticViewModel : PageViewModel
                 try { return new Unpark.Core.SystemInfo.WmiHardwareInfoApi().Cpu()?.Name.Trim() ?? ""; }
                 catch { return ""; }
             });
+            // Processeur au-dessus de sa limite (température exacte de HWiNFO seulement) : tout s'arrête.
+            checks.Add(() => AdvancedRules.CpuTooHot(WindowsCpuTemperature.ReadHwinfo(), cpu));
             var runner = new AdvancedDiagnosticRunner((p, stop) => S.Diagnostics.RunAsync(p, stop), since => WindowsDiagnostics.WheaSince(since), checks, S.Log,
                 stages: WindowsLoadStages.Create(S.Log, Environment.ProcessPath),
                 stageChanged: c => SoftwareRendering(c == AdvancedComponent.Graphics));

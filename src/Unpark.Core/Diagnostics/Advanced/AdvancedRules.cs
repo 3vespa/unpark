@@ -18,7 +18,8 @@ public static class AdvancedRules
         "avec un fichier temporaire de 1 Go écrit, relu puis supprimé) et surveille les erreurs matérielles signalées par Windows (WHEA). " +
         "Ton PC peut ralentir et ses ventilateurs tourner plus fort : c'est normal. " +
         "Pendant le test de la carte graphique, ton écran peut ralentir, c'est normal. " +
-        "Le test s'arrête tout seul si la carte graphique devient trop chaude.\n\n" +
+        "Le test s'arrête tout seul si la carte graphique devient trop chaude. " +
+        "Pour avoir la température exacte du processeur, lance HWiNFO avec « Shared Memory Support » activé avant le test (facultatif).\n\n" +
         "Tu peux tout arrêter à tout moment avec le bouton « Arrêter ». Rien n'est modifié sur ton PC et rien n'est envoyé sur Internet.";
 
     public const string PlugInText =
@@ -191,8 +192,45 @@ public static class AdvancedRules
             parts.Add($"{why} : souvent la chauffe (pâte thermique, ventilateur, poussière) ou une limite de puissance.");
         }
 
-        return new(AdvancedComponent.Processor, status, $"1 cœur : {Points(m.Single.Score)} pts · tous les cœurs : {Points(m.Multi.Score)} pts",
+        var (tempText, tempStatus) = CpuTemperatureText(m.Temperature, m.CpuName);
+        parts.Add(tempText);
+        status = Worst(status, tempStatus);
+        var degrees = m.Temperature is { Exact: true } t ? $" · {Math.Round(t.Celsius)} °C" : "";
+        return new(AdvancedComponent.Processor, status, $"1 cœur : {Points(m.Single.Score)} pts · tous les cœurs : {Points(m.Multi.Score)} pts{degrees}",
             string.Join(" ", parts), m.Multi.Score, CpuMethod);
+    }
+
+    public const string HwinfoHint =
+        "Pour la température exacte du processeur, lance HWiNFO (gratuit, hwinfo.com) en mode « Sensors-only », active « Shared Memory Support » " +
+        "dans ses paramètres, puis relance le test : Unpark lira ses capteurs (rien n'est installé par Unpark).";
+
+    /// <summary>
+    /// Ligne « température » du processeur et sa couleur : orange seulement avec une température EXACTE (HWiNFO) à 5 °C ou moins de la limite,
+    /// sauf pour les processeurs conçus pour l'atteindre (expliqué). Zone ACPI : indicatif, jamais orange.
+    /// </summary>
+    public static (string Text, DiagStatus Status) CpuTemperatureText(CpuTemperature? t, string? cpuName)
+    {
+        if (t is null) return ($"Température du processeur non disponible : Windows ne la donne pas sans outil. {HwinfoHint}", DiagStatus.Green);
+        var c = Math.Round(t.Celsius);
+        if (!t.Exact)
+            return ($"Température approximative : {c} °C au maximum ({t.Source} : souvent la carte mère, pas le processeur lui-même). {HwinfoHint}", DiagStatus.Green);
+        var (limit, reaches) = CpuReference.TemperatureLimit(cpuName);
+        var text = $"Température : {c} °C au maximum pendant la charge ({t.Source} ; limite du processeur : {limit} °C).";
+        if (c < limit - 5) return (text, DiagStatus.Green);
+        if (reaches)
+            return (text + " C'est normal pour ce processeur : il accélère jusqu'à sa limite de température. S'il était bridé, c'est indiqué plus haut.", DiagStatus.Green);
+        return (text + " C'est chaud : dépoussière le ventirad et le boîtier, vérifie qu'il est bien fixé et que ses ventilateurs tournent, " +
+                "et change la pâte thermique si elle a plus de 3 ans.", DiagStatus.Orange);
+    }
+
+    /// <summary>Arrêt de sécurité : processeur à 5 °C ou plus AU-DESSUS de sa limite (ne devrait jamais arriver : il se bride avant). HWiNFO seulement.</summary>
+    public static string? CpuTooHot(CpuTemperature? t, string? cpuName)
+    {
+        if (t is not { Exact: true }) return null;
+        var (limit, _) = CpuReference.TemperatureLimit(cpuName);
+        return t.Celsius >= limit + 5
+            ? $"Arrêté : le processeur a atteint {Math.Round(t.Celsius)} °C (limite : {limit} °C). Vérifie son ventirad avant de relancer le test."
+            : null;
     }
 
     // ---------- Carte graphique ----------

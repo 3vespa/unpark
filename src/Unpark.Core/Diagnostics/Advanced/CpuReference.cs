@@ -63,6 +63,31 @@ public static class CpuReference
         return null;
     }
 
+    /// <summary>
+    /// Température maximale prévue par le fabricant (°C) et si le processeur est CONÇU pour l'atteindre sous charge (il accélère jusqu'à elle) :
+    /// Ryzen 7000 / 9000 (95 °C) et Intel Core 12e à 14e génération et Core Ultra (100 °C). Ryzen 5000 : 90 °C ; Ryzen 1000 à 4000 et 8000G : 95 °C ;
+    /// autres Intel : 100 °C ; inconnu : 90 °C (prudent).
+    /// </summary>
+    public static (int LimitC, bool ReachesLimit) TemperatureLimit(string? cpuName)
+    {
+        if (string.IsNullOrWhiteSpace(cpuName)) return (90, false);
+        if (Ryzen.Match(cpuName) is { Success: true } r)
+            return (r.Groups[1].Value[0] - '0') switch
+            {
+                5 => (90, false),
+                7 or 9 => (95, true),
+                _ => (95, false),
+            };
+        if (Ultra.IsMatch(cpuName)) return (100, true);
+        if (Core.Match(cpuName) is { Success: true } c)
+        {
+            var digits = c.Groups[2].Value;
+            var generation = digits.Length == 5 ? int.Parse(digits[..2]) : digits[0] - '0';
+            return (100, generation >= 12);
+        }
+        return cpuName.Contains("Intel", StringComparison.OrdinalIgnoreCase) ? (100, false) : (90, false);
+    }
+
     /// <summary>Suffixes des processeurs portables (U, H, HS, HX, HK, P, Y, M…).</summary>
     private static bool Laptop(string suffix) =>
         suffix.Length > 0 && (suffix.Contains('U') || suffix.Contains('H') || suffix.Contains('P') || suffix.Contains('Y') || suffix.Contains('M'));

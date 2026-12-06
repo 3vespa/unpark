@@ -77,6 +77,48 @@ public static class WindowsLoadStages
         return AdvancedRules.Storage(m);
     }
 
+    /// <summary>Relève la température du processeur chaque seconde pendant les charges et garde la plus haute (source exacte prioritaire).</summary>
+    private sealed class TemperatureSampler : IDisposable
+    {
+        private readonly CancellationTokenSource _done = new();
+        private Task<CpuTemperature?>? _task;
+
+        public static TemperatureSampler Start(IActionLog log)
+        {
+            var s = new TemperatureSampler();
+            s._task = Task.Run(async () =>
+            {
+                CpuTemperature? max = null;
+                while (!s._done.IsCancellationRequested)
+                {
+                    try
+                    {
+                        if (WindowsCpuTemperature.Read() is { } t && (max is null || (t.Exact && !max.Exact) || (t.Exact == max.Exact && t.Celsius > max.Celsius)))
+                            max = t;
+                    }
+                    catch (Exception e) { log.Warn($"Diagnostic avancé : température du processeur illisible ({e.Message})"); break; }
+                    try { await Task.Delay(1000, s._done.Token); }
+                    catch (OperationCanceledException) { break; }
+                }
+                return max;
+            });
+            return s;
+        }
+
+        public CpuTemperature? Stop()
+        {
+            _done.Cancel();
+            try { return _task?.GetAwaiter().GetResult(); }
+            catch { return null; }
+        }
+
+        public void Dispose()
+        {
+            _done.Cancel();
+            _done.Dispose();
+        }
+    }
+
     private static int? SsdTemperature(IActionLog log, string letter)
     {
         try { return WindowsStorageHealth.TemperatureC(letter); }
@@ -205,6 +247,7 @@ public static class WindowsLoadStages
         catch (Exception e) { log.Warn($"Diagnostic avancé : compteurs du processeur illisibles ({e.Message})"); }
         try
         {
+            using var temperatures = TemperatureSampler.Start(log);
             progress.Report($"processeur, 1 cœur ({SingleCore.TotalSeconds:0} s)…");
             var (single, singleSamples) = WithSamples(counters, () => CpuStress.Run(1, SingleCore, stop));
             var threads = Environment.ProcessorCount;
@@ -219,10 +262,13 @@ public static class WindowsLoadStages
             try { firmware = WindowsDiagnostics.FirmwareThrottlingSince(started); }
             catch { firmware = null; }
             var nominal = Average(multiSamples.Concat(singleSamples).Select(s => s.NominalMhz));
+            var temperature = temperatures.Stop();
+            var cpuName = CpuName();
             var m = new CpuMeasures(single, multi, nominal,
                 nominal * Average(singleSamples.Select(s => s.MaxCorePerformance)) / 100,
                 nominal * Average(multiSamples.Select(s => s.TotalPerformance)) / 100,
-                Average(multiSamples.Select(s => s.PerformanceLimit)), firmware);
+                Average(multiSamples.Select(s => s.PerformanceLimit)), firmware, temperature, cpuName);
+            log.Info($"Diagnostic avancé : température du processeur {(temperature is null ? "non disponible" : $"{temperature.Celsius:0.#} °C max ({temperature.Source})")}");
             log.Info($"Diagnostic avancé : processeur 1 cœur {single.Score:0}/s, {threads} fils {multi.Score:0}/s, erreurs {single.Errors + multi.Errors}, " +
                      $"base {m.BaseMhz:0} MHz, 1 cœur {m.SingleMhz:0} MHz, tous {m.MultiMhz:0} MHz, limite {m.PerformanceLimit:0} %, bridage microprogramme {firmware}");
             var result = AdvancedRules.Processor(m);

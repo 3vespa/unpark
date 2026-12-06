@@ -40,8 +40,10 @@ public sealed record AdvancedOutcome(DiagnosticData? Quick, AdvancedRun Run);
 /// <param name="MultiMhz">Fréquence moyenne de tous les cœurs pendant la charge tous les cœurs.</param>
 /// <param name="PerformanceLimit">« % Performance Limit » moyen pendant la charge tous les cœurs (100 = aucun bridage).</param>
 /// <param name="FirmwareThrottling">Événements « vitesse du processeur limitée par le microprogramme » pendant le test.</param>
+/// <param name="Temperature">Température la plus haute relevée pendant les charges (HWiNFO, sinon zone ACPI), null si non disponible.</param>
+/// <param name="CpuName">Nom Windows du processeur (limite de température, CpuReference).</param>
 public sealed record CpuMeasures(StressResult Single, StressResult Multi, double? BaseMhz, double? SingleMhz, double? MultiMhz,
-    double? PerformanceLimit, int? FirmwareThrottling);
+    double? PerformanceLimit, int? FirmwareThrottling, CpuTemperature? Temperature = null, string? CpuName = null);
 
 /// <summary>Une étape de test sous charge : son composant, et la mesure (qui renvoie le résultat du composant).</summary>
 public sealed record AdvancedStage(AdvancedComponent Component, string Label,
