@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import worker from "./index.js";
-import { normalizeReport, publicView, statsRow, scrub, esc, renderReport, purge, Invalid, MAX_BODY } from "./reports.js";
+import { normalizeReport, publicView, statsRow, scrub, esc, renderReport, purge, Invalid, MAX_BODY, EXPORT_PAGE } from "./reports.js";
 
 function fakeD1() {
   const db = new DatabaseSync(":memory:");
@@ -262,4 +262,26 @@ test("sauvegarde : tout exporté avec le jeton de sauvegarde seulement (le jeton
   assert.ok(lines.slice(1).every((l) => l.row.id === out.id));
   assert.ok(!JSON.stringify(lines).includes(out.deleteCode));
   assert.equal((await call(env({ BACKUP_TOKEN: undefined }), "GET", "/api/admin/export", { headers: { Authorization: "Bearer undefined" } })).status, 401);
+});
+
+test("sauvegarde des rapports R2 : par pages, avec le jeton de sauvegarde seulement", async () => {
+  const e = env();
+  const ids = [];
+  for (let i = 0; i < EXPORT_PAGE + 3; i++) ids.push((await (await send(e, { store: true, stats: false, public: false }, report({ app: `1.4.${i}` }))).json()).id);
+  await send(e, { store: false, stats: true, public: false }); // statistiques seules : pas de rapport R2
+  assert.equal((await call(e, "GET", "/api/admin/export/reports", { headers: { Authorization: `Bearer ${e.ADMIN_TOKEN}` } })).status, 401);
+  const auth = { Authorization: `Bearer ${e.BACKUP_TOKEN}` };
+  const got = [];
+  let after = "";
+  for (let pages = 0; pages < 5; pages++) {
+    const res = await call(e, "GET", `/api/admin/export/reports${after ? `?after=${after}` : ""}`, { headers: auth });
+    assert.equal(res.status, 200);
+    const [head, ...lines] = (await res.text()).trim().split("\n").map((l) => JSON.parse(l));
+    assert.ok(lines.length <= EXPORT_PAGE);
+    for (const l of lines) { assert.equal(l.report.schema, 1); got.push(l.id); }
+    if (!head.next) break;
+    after = head.next;
+  }
+  assert.deepEqual(got, [...ids].sort());
+  assert.equal((await call(e, "GET", "/api/admin/export/reports?after=../x", { headers: auth })).status, 400);
 });

@@ -8,6 +8,7 @@
 // - GET    /rapports               : derniers rapports publics
 // - DELETE /api/admin/reports/{id ou publicId} : suppression par l'administrateur (en-tête Authorization: Bearer ADMIN_TOKEN)
 // - GET    /api/admin/export       : sauvegarde de la base D1 (lecture seule, en-tête Authorization: Bearer BACKUP_TOKEN), tirée chaque nuit par le serveur maison
+// - GET    /api/admin/export/reports?after=… : sauvegarde des rapports complets (R2), par pages de 100, même jeton
 // - tâche planifiée quotidienne : rapports non consultés depuis 1 an et statistiques de plus de 2 ans effacés
 //
 // Sécurité : seuls les champs connus sont gardés (tout le reste est refusé), longueurs bornées, textes affichés comme du texte
@@ -406,6 +407,7 @@ export async function handleReports(request, env, ctx) {
   }
   if ((match = m(/^\/api\/admin\/reports\/([^/]+)$/)) && method === "DELETE") return adminRemove(request, env, match[1]);
   if (path === "/api/admin/export" && method === "GET") return exportDb(request, env);
+  if (path === "/api/admin/export/reports" && method === "GET") return exportReports(request, env, url);
   if (path.startsWith("/api/reports") || path.startsWith("/api/admin")) return error(404, "adresse inconnue");
   if ((match = m(/^\/r\/([^/]+)$/)) && (method === "GET" || method === "HEAD")) return privatePage(env, ctx, match[1]);
   if ((match = m(/^\/p\/([^/]+)$/)) && (method === "GET" || method === "HEAD")) return publicPage(env, match[1]);
@@ -525,9 +527,10 @@ async function remove(request, env, id) {
 }
 
 /** Sauvegarde : une ligne JSON par enregistrement ({"table": …, "row": {…}}), lecture seule, jeton distinct de celui de l'administrateur. */
+const backupAllowed = (request, env) => !!env.BACKUP_TOKEN && timingSafeEqual(request.headers.get("Authorization") || "", `Bearer ${env.BACKUP_TOKEN}`);
+
 async function exportDb(request, env) {
-  const auth = request.headers.get("Authorization") || "";
-  if (!env.BACKUP_TOKEN || !timingSafeEqual(auth, `Bearer ${env.BACKUP_TOKEN}`)) return error(401, "non autorisé");
+  if (!backupAllowed(request, env)) return error(401, "non autorisé");
   await ensureSchema(env.DB);
   const lines = [JSON.stringify({ format: 1, exportedAt: new Date().toISOString() })];
   for (const table of ["submissions", "reports", "stats"]) {
@@ -538,6 +541,27 @@ async function exportDb(request, env) {
       if (rows.length < 1000) break;
       after = rows[rows.length - 1].id;
     }
+  }
+  return new Response(lines.join("\n") + "\n", { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+}
+
+export const EXPORT_PAGE = 100;
+/**
+ * Sauvegarde des rapports R2 : première ligne {"format":1,"next":id|null}, puis {"id","created","report"} par rapport (ordre des identifiants).
+ * 100 rapports au plus par page (256 Ko chacun au plus) ; la page suivante se demande avec ?after=<next>.
+ */
+async function exportReports(request, env, url) {
+  if (!backupAllowed(request, env)) return error(401, "non autorisé");
+  const after = url.searchParams.get("after") || "";
+  if (after && !ID.test(after)) return error(400, "curseur invalide");
+  await ensureSchema(env.DB);
+  const rows = (await env.DB.prepare("SELECT id, created FROM reports WHERE id > ? ORDER BY id LIMIT ?").bind(after, EXPORT_PAGE + 1).all()).results ?? [];
+  const page = rows.slice(0, EXPORT_PAGE);
+  const next = rows.length > EXPORT_PAGE ? page[page.length - 1].id : null;
+  const lines = [JSON.stringify({ format: 1, next })];
+  for (const { id, created } of page) {
+    const object = await env.REPORTS.get(r2Key(id));
+    if (object) lines.push(`{"id":${JSON.stringify(id)},"created":${created},"report":${await object.text()}}`);
   }
   return new Response(lines.join("\n") + "\n", { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
 }

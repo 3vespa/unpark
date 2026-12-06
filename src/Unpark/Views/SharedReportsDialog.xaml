@@ -37,7 +37,7 @@
                 </ItemsControl>
             </ScrollViewer>
             <TextBlock Style="{StaticResource DimText}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
-                       Text="Codes de suppression perdus (Windows réinstallé…) ? Demande la suppression sur le Discord d'Unpark avec le lien du rapport." />
+                       Text="Code de suppression perdu (Windows réinstallé…) ? Écris à contact@unpark.fr avec le lien du rapport pour le faire supprimer." />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
                 <Button Content="Fermer" MinWidth="104" Style="{StaticResource AccentButton}" IsCancel="True" IsDefault="True" />
             </StackPanel>

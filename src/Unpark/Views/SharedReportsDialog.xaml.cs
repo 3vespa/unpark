@@ -72,7 +72,7 @@ public partial class SharedReportsDialog : Window
             catch (Exception ex)
             {
                 s.Log.Warn($"Code de suppression illisible : {ex.Message}");
-                Dialogs.Warn("Le code de suppression ne peut pas être relu sur ce compte Windows. Demande la suppression sur le Discord d'Unpark avec le lien du rapport.");
+                Dialogs.Warn("Le code de suppression ne peut pas être relu sur ce compte Windows. Pour le supprimer, écris à contact@unpark.fr avec le lien du rapport.");
                 return;
             }
             await s.Share.DeleteAsync(item.Report.Id, code);

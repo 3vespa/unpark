@@ -68,7 +68,10 @@
           <a href="/rapports">unpark.fr/rapports</a>, avec la config et les couleurs des résultats seulement : ni noms de programmes, ni carte réseau, ni pilotes, ni jeux, ni dossiers, ni explications.
           Elle a sa propre adresse, qui ne permet pas de retrouver le lien privé.</li>
         <li><strong>Responsable</strong> : l'auteur d'Unpark (voir les <a href="/mentions-legales">mentions légales</a>), joignable à <a href="mailto:contact@unpark.fr">contact@unpark.fr</a>.</li>
-        <li><strong>Où</strong> : sur l'infrastructure de Cloudflare (Workers, D1, R2), qui héberge le site ; les rapports complets sont stockés dans l'Union européenne.</li>
+        <li><strong>Où</strong> : sur l'infrastructure de Cloudflare (Workers, D1, R2), qui héberge le site ; les rapports complets sont stockés dans l'Union européenne,
+          l'index et les statistiques dans une base située en Europe.</li>
+        <li><strong>Sauvegardes</strong> : une copie de la base et des rapports est faite chaque nuit sur un serveur de l'auteur d'Unpark, et gardée 60 jours.
+          Un envoi supprimé disparaît donc tout de suite du site, et des sauvegardes au plus tard 60 jours après.</li>
         <li><strong>Combien de temps</strong> : un rapport reste en ligne jusqu'à ce que tu le supprimes, et il est effacé automatiquement après 1 an sans être ouvert.
           Les statistiques sont gardées 2 ans.</li>
         <li><strong>Suppression</strong> : Diagnostic → « Mes rapports en ligne » → Supprimer. Le rapport, sa version publique et les statistiques de cet envoi sont effacés tout de suite.
@@ -99,7 +102,7 @@
         <p>From v1.4.0, the user may choose to share a diagnostic report with the “Share the report” button, which shows a preview and three separate, opt-in choices:
           store the report online behind an unguessable, non-indexed private link; add the configuration and scores to Unpark statistics; list a reduced version
           (configuration and result colours only) on the public “latest reports” page. Nothing is sent before the user clicks “Send”. The PC name, user name, IP and MAC addresses,
-          file paths, network connection name and game folders are removed before sending. Data is hosted by Cloudflare (Workers, D1, R2), full reports being stored in the EU.
+          file paths, network connection name and game folders are removed before sending. Data is hosted by Cloudflare (Workers, D1, R2), full reports being stored in the EU and the index and statistics in Europe; a nightly backup is kept for 60 days on a server run by the author, so deleted submissions leave the backups within 60 days.
           A report is kept until the user deletes it from the app (“My online reports”), and automatically deleted after one year without being viewed; statistics are kept for two years.
           The IP address is used only for rate limiting and is never stored with the report. Legal basis: consent (GDPR art. 6(1)(a)), withdrawn at any time by deleting the submission;
           deletion and other requests: <a href="mailto:contact@unpark.fr">contact@unpark.fr</a>. This website uses no cookies, scripts or visitor analytics.</p>
