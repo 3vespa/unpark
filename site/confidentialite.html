@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Confidentialité — Unpark</title>
-  <meta name="description" content="Unpark ne collecte aucune donnée. Il se connecte seulement pour vérifier les mises à jour sur GitHub (désactivable) et pour les mesures réseau du Diagnostic, quand tu le lances.">
+  <meta name="description" content="Unpark n'envoie aucune donnée sans ton accord. Il se connecte pour vérifier les mises à jour sur GitHub (désactivable), pour les mesures réseau du Diagnostic quand tu le lances, et pour partager un rapport seulement si tu le demandes.">
   <meta name="theme-color" content="#0F1115">
   <link rel="canonical" href="https://unpark.fr/confidentialite">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -31,7 +31,8 @@
       <p class="lead">Privacy policy</p>
 
       <div class="card policy-status">
-        <p><strong>Unpark ne collecte aucune donnée.</strong> Pas de compte, pas de statistiques d'utilisation, pas de publicité, rien n'est envoyé à l'auteur d'Unpark.</p>
+        <p><strong>Aucune donnée envoyée sans ton accord.</strong> Pas de compte, pas de statistiques d'utilisation en arrière-plan, pas de publicité.
+          La seule chose qui peut arriver chez l'auteur d'Unpark, c'est un rapport de diagnostic que <strong>tu</strong> choisis de partager (voir plus bas).</p>
       </div>
 
       <h2>Connexion automatique : les mises à jour</h2>
@@ -52,23 +53,55 @@
       </ul>
       <p>Ces services voient ton adresse IP, comme pour toute connexion. Le résultat reste sur ton PC.</p>
 
+      <h2>Partage d'un rapport : seulement si tu le demandes</h2>
+      <p>À partir de la v1.4.0, le bouton <strong>« Partager le rapport »</strong> du Diagnostic ouvre une fenêtre qui montre exactement ce qui sera envoyé,
+        avec trois cases séparées. <strong>Rien ne part tant que tu n'as pas cliqué sur « Envoyer ».</strong></p>
+      <ul>
+        <li><strong>Ce qui est envoyé</strong> : ta config (processeur, carte graphique et pilote, RAM, disques, écrans, Windows, carte mère, modèle de la carte réseau et type de connexion)
+          et les résultats du diagnostic rapide et avancé, avec leurs explications. <strong>Retirés avant l'envoi</strong> : nom du PC, nom d'utilisateur, adresses IP et MAC,
+          chemins de fichiers, nom de ta connexion réseau, liste des dossiers de jeux. Le diagnostic peut citer des noms de programmes (au démarrage, en arrière-plan) : ils restent dans le lien privé.</li>
+        <li><strong>Case 1, « Enregistrer mon rapport en ligne et créer un lien »</strong> : le rapport est enregistré et un lien privé <code>unpark.fr/r/…</code> est créé, impossible à deviner
+          et jamais indexé par les moteurs de recherche. Toute personne qui a le lien peut lire le rapport : ne le donne qu'à qui doit t'aider.</li>
+        <li><strong>Case 2, « Ajouter ma config et mes scores aux statistiques Unpark »</strong> (décochée par défaut) : processeur, nombre de fils, carte graphique, quantité, type et vitesse de RAM,
+          double canal, XMP, Windows et scores du diagnostic avancé. Aucun texte du rapport. Sert à comparer les PC entre eux.</li>
+        <li><strong>Case 3, « Afficher mon rapport dans les derniers rapports publics »</strong> (décochée par défaut, demande la case 1) : une version réduite apparaît sur
+          <a href="/rapports">unpark.fr/rapports</a>, avec la config et les couleurs des résultats seulement : ni noms de programmes, ni carte réseau, ni pilotes, ni jeux, ni dossiers, ni explications.
+          Elle a sa propre adresse, qui ne permet pas de retrouver le lien privé.</li>
+        <li><strong>Où</strong> : sur l'infrastructure de Cloudflare (Workers, D1, R2), qui héberge le site ; les rapports complets sont stockés dans l'Union européenne.</li>
+        <li><strong>Combien de temps</strong> : un rapport reste en ligne jusqu'à ce que tu le supprimes, et il est effacé automatiquement après 1 an sans être ouvert.
+          Les statistiques sont gardées 2 ans.</li>
+        <li><strong>Suppression</strong> : Diagnostic → « Mes rapports en ligne » → Supprimer. Le rapport, sa version publique et les statistiques de cet envoi sont effacés tout de suite.
+          Il n'y a pas de compte : c'est un code de suppression, gardé chiffré sur ton PC (<code>%AppData%\Unpark\rapports-en-ligne.json</code>), qui le permet.
+          Code perdu (Windows réinstallé…) : demande la suppression sur le <a href="https://discord.unpark.fr">Discord d'Unpark</a> avec le lien du rapport.</li>
+        <li><strong>Adresse IP</strong> : utilisée sur le moment pour limiter le nombre d'envois (anti-abus), jamais enregistrée avec le rapport. Cloudflare la traite comme pour toute visite du site.</li>
+        <li><strong>Base légale</strong> : ton consentement (article 6.1.a du RGPD), donné case par case. Tu peux le retirer à tout moment en supprimant l'envoi.
+          Tu peux aussi demander l'accès à tes données ou leur suppression sur le Discord, et saisir la <a href="https://www.cnil.fr/fr/plaintes">CNIL</a> en cas de désaccord.</li>
+      </ul>
+
       <h2>Sur ton PC</h2>
       <ul>
-        <li>Les journaux, le diagnostic, les préférences et la sauvegarde « Tout annuler » restent dans <code>%AppData%\Unpark</code>. Ils ne sont jamais envoyés : c'est toi qui choisis de les partager, par exemple sur le Discord.</li>
+        <li>Les journaux, le diagnostic, les préférences et la sauvegarde « Tout annuler » restent dans <code>%AppData%\Unpark</code>. Ils ne sont jamais envoyés automatiquement : c'est toi qui choisis de les partager, par exemple sur le Discord ou avec « Partager le rapport ».</li>
         <li>Les liens (site, Discord, pilotes NVIDIA, AMD, Intel) s'ouvrent dans ton navigateur seulement quand tu cliques dessus.</li>
       </ul>
 
       <h2>Ce site</h2>
-      <p>unpark.fr n'a ni cookie, ni script, ni outil de statistiques. Il est hébergé par Cloudflare, qui traite les requêtes (adresse IP comprise) pour servir les pages.
+      <p>unpark.fr n'a ni cookie, ni script, ni outil de statistiques de visite. Il est hébergé par Cloudflare, qui traite les requêtes (adresse IP comprise) pour servir les pages.
         Le nombre de téléchargements affiché vient de GitHub, lu par le serveur du site, jamais par ton navigateur. Les fichiers se téléchargent depuis GitHub.</p>
 
       <hr>
       <div lang="en">
         <h2>Privacy policy (English summary)</h2>
-        <p>Unpark collects no data: no accounts, no telemetry, no ads. It connects automatically only for the update check (enabled by default, can be turned off on the Home page),
+        <p>Unpark sends no data without the user's consent: no accounts, no background usage statistics, no ads. It connects automatically only for the update check (enabled by default, can be turned off on the Home page),
           which queries <code>api.github.com</code> for the latest release and downloads it from <code>github.com</code>. When the user runs the Diagnostic, it also measures the connection:
           ping to <code>1.1.1.1</code> and the router, connection time to Amazon Web Services data centres in Europe, and, only on request, a load test against <code>speed.cloudflare.com</code>.
-          Nothing about the user or the PC is sent. Logs and diagnostics stay on the PC. This website uses no cookies, scripts or analytics.</p>
+          Nothing about the user or the PC is sent by these measurements. Logs and diagnostics stay on the PC.</p>
+        <p>From v1.4.0, the user may choose to share a diagnostic report with the “Share the report” button, which shows a preview and three separate, opt-in choices:
+          store the report online behind an unguessable, non-indexed private link; add the configuration and scores to Unpark statistics; list a reduced version
+          (configuration and result colours only) on the public “latest reports” page. Nothing is sent before the user clicks “Send”. The PC name, user name, IP and MAC addresses,
+          file paths, network connection name and game folders are removed before sending. Data is hosted by Cloudflare (Workers, D1, R2), full reports being stored in the EU.
+          A report is kept until the user deletes it from the app (“My online reports”), and automatically deleted after one year without being viewed; statistics are kept for two years.
+          The IP address is used only for rate limiting and is never stored with the report. Legal basis: consent (GDPR art. 6(1)(a)), withdrawn at any time by deleting the submission;
+          other requests via the Unpark Discord. This website uses no cookies, scripts or visitor analytics.</p>
       </div>
 
       <p><a class="btn" href="/">Retour à l'accueil</a></p>
@@ -77,7 +110,7 @@
 
   <footer class="footer">
     <div class="wrap footer-inner">
-      <span>Unpark · logiciel libre (GPL-3.0), gratuit, sans pub ni collecte de données.</span>
+      <span>Unpark · logiciel libre (GPL-3.0), gratuit, sans pub, aucune donnée envoyée sans ton accord.</span>
       <span class="muted"><a href="/signature">Politique de signature du code</a> · <a href="https://discord.unpark.fr" target="_blank" rel="noopener">Discord</a> · Non affilié à Microsoft, NVIDIA, AMD, Intel ou Discord.</span>
     </div>
   </footer>

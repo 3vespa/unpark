@@ -66,6 +66,8 @@ public sealed class AppServices
         Preferences = new PreferencesStore(Paths.PreferencesFile, Log);
         LastDiagnostic = new DiagnosticStore(Paths.DiagnosticFile, Log);
         AdvancedHistory = new Unpark.Core.Diagnostics.Advanced.AdvancedHistoryStore(Paths.AdvancedHistoryFile, Log);
+        Share = new Unpark.Core.Sharing.ShareClient(AppInfo.Version);
+        SharedReports = new Unpark.Core.Sharing.SharedReportsStore(Paths.SharedReportsFile, new Interop.Dpapi(), Log);
         Updates = new UpdateService(new HttpUpdateClient(AppInfo.Version), Log, Paths.UpdatesDir, AppInfo.Version);
         UpdateInstaller = new UpdateInstaller(Log);
         SystemInfo = new SystemInfoService(new WmiHardwareInfoApi(), Registry, Power, Startup);
@@ -121,6 +123,9 @@ public sealed class AppServices
     public Unpark.Core.Diagnostics.Advanced.AdvancedHistoryStore AdvancedHistory { get; }
     public UpdateService Updates { get; }
     public UpdateInstaller UpdateInstaller { get; }
+    /// <summary>Rapports en ligne : envoi / suppression (seulement sur clic) et liste locale des envois.</summary>
+    public Unpark.Core.Sharing.ShareClient Share { get; }
+    public Unpark.Core.Sharing.SharedReportsStore SharedReports { get; }
 
     private readonly Lazy<Task<DeviceForm>> _device;
     /// <summary>Portable ou PC fixe, veille moderne, logiciels du constructeur (lu une seule fois, hors du fil de l'interface).</summary>

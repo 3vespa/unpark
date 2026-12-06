@@ -28,13 +28,17 @@
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Content="Copier le rapport" Command="{Binding CopyReportCommand}" Margin="0,0,12,0"
                         IsEnabled="{Binding CanCopyReport}" />
+                <Button Content="Partager le rapport" Command="{Binding ShareReportCommand}" Margin="0,0,12,0"
+                        IsEnabled="{Binding CanCopyReport}" ToolTip="Créer un lien unpark.fr/r/… (aperçu et choix avant tout envoi)" />
                 <Button Content="Diagnostic rapide (30-45 s)" Style="{StaticResource AccentButton}" Command="{Binding RunCommand}" Margin="0,0,12,0" />
                 <Button Content="Diagnostic avancé (5 min)" Command="{Binding RunAdvancedCommand}" />
             </StackPanel>
             <TextBlock Text="Diagnostic" Style="{StaticResource TitleText}" />
         </DockPanel>
         <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0" TextWrapping="Wrap"
-                   Text="Rapide : vérifie en environ 40 secondes ce qui peut freiner ton PC en jeu (mémoire, écran, carte graphique, erreurs, disques, Windows et réseau). Avancé : fait tout le rapide, puis teste le matériel et surveille les erreurs matérielles, avec un historique pour comparer avant / après. Lecture seule : rien n'est modifié." />
+                   Text="Rapide : vérifie en environ 40 secondes ce qui peut freiner ton PC en jeu (mémoire, écran, carte graphique, erreurs, disques, Windows et réseau). Avancé : fait tout le rapide, puis teste le matériel et surveille les erreurs matérielles, avec un historique pour comparer avant / après. Lecture seule : rien n'est modifié, et rien n'est envoyé sans ton accord." />
+        <Button Content="Mes rapports en ligne" Command="{Binding ShowSharedReportsCommand}" HorizontalAlignment="Left" Margin="0,12,0,0"
+                ToolTip="Liens créés depuis ce PC, avec le bouton Supprimer" />
 
         <!-- Diagnostic avancé : dernier test, comparé au test terminé précédent, et historique -->
         <StackPanel Visibility="{Binding HasAdvanced, Converter={StaticResource BoolToVis}}" s:Motion.Appear="True">

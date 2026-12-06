@@ -20,7 +20,7 @@ public static class AdvancedRules
         "Pendant le test de la carte graphique, ton écran peut ralentir, c'est normal. " +
         "Le test s'arrête tout seul si la carte graphique devient trop chaude. " +
         "Pour avoir la température exacte du processeur, lance HWiNFO avec « Shared Memory Support » activé avant le test (facultatif).\n\n" +
-        "Tu peux tout arrêter à tout moment avec le bouton « Arrêter ». Rien n'est modifié sur ton PC et rien n'est envoyé sur Internet.";
+        "Tu peux tout arrêter à tout moment avec le bouton « Arrêter ». Rien n'est modifié sur ton PC et aucune donnée n'est envoyée sans ton accord.";
 
     public const string PlugInText =
         "Branche ton portable sur secteur avant de lancer le diagnostic avancé.\n\n" +

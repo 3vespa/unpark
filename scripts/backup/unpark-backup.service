@@ -1,0 +1,21 @@
+[Unit]
+Description=Sauvegarde de la base des rapports en ligne d'Unpark
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/unpark-backup.sh
+# Utilisateur temporaire sans droits ; sauvegardes dans /var/lib/unpark-backup (lisibles par root seulement).
+DynamicUser=yes
+StateDirectory=unpark-backup
+StateDirectoryMode=0700
+# En-tête « Authorization: Bearer <jeton> », lisible seulement par ce service.
+LoadCredential=header:/etc/unpark-backup/header
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6

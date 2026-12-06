@@ -34,7 +34,7 @@ public class InterfaceGuardTests
         [
             "Rapport copié", "Résumé copié", "{plan.Profile.PlanName} est installé et actif", "Plan « {name} » réactivé",
             "Plan {plan.Profile.PlanName} supprimé", "{results.Count} réglage(s) appliqué(s).", "Tout est annulé",
-            "{results.Count} appli(s) retirée(s).", "Espace gagné", "ResultText", "result.Message",
+            "{results.Count} appli(s) retirée(s).", "Espace gagné", "ResultText", "result.Message", "Envoi supprimé d'unpark.fr",
         ];
         var calls = Files("*.cs")
             .Where(f => !f.EndsWith("Dialogs.cs"))

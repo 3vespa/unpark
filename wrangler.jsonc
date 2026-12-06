@@ -34,5 +34,6 @@
   ],
   // Suppression automatique chaque nuit (3 h 17 UTC).
   "triggers": { "crons": ["17 3 * * *"] }
-  // Secret ADMIN_TOKEN : à créer dans le tableau de bord (Workers → unpark → Paramètres → Variables et secrets), jamais dans ce fichier.
+  // Secrets ADMIN_TOKEN (suppression) et BACKUP_TOKEN (sauvegarde, lecture seule) : à créer dans le tableau de bord
+  // (Workers → unpark → Paramètres → Variables et secrets), jamais dans ce fichier.
 }

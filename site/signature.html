@@ -73,6 +73,7 @@
           GitHub reçoit l'adresse IP et l'identifiant <code>Unpark-Updater/&lt;version&gt;</code>, comme pour tout téléchargement (<a href="https://docs.github.com/fr/site-policy/privacy-policies/github-general-privacy-statement">déclaration de confidentialité de GitHub</a>). Rien d'autre n'est envoyé.
           Option décochée : Unpark ne se connecte à rien.</li>
         <li><strong>Diagnostic</strong> (seulement quand tu le lances) : ping de 1.1.1.1 et de ta box ; à partir de la v1.1.0, temps de connexion vers des centres de données européens d'Amazon Web Services et, seulement si tu cliques sur « Tester », un test de débit vers <code>speed.cloudflare.com</code>. Rien n'est envoyé sur toi ni sur ton PC.</li>
+        <li><strong>Partage d'un rapport</strong> (à partir de la v1.4.0, seulement si tu cliques sur « Partager le rapport » puis « Envoyer ») : rapport anonymisé envoyé à <code>unpark.fr</code>, selon les cases que tu coches. Voir la <a href="/confidentialite">page Confidentialité</a>.</li>
         <li>Les liens (site, Discord, pilotes NVIDIA / AMD / Intel) s'ouvrent dans ton navigateur seulement quand tu cliques dessus.</li>
         <li>Les journaux, le diagnostic, les préférences et la sauvegarde « Tout annuler » restent sur ton PC (<code>%AppData%\Unpark</code>). Ils ne sont jamais envoyés ; c'est toi qui choisis de les partager, par exemple sur le Discord.</li>
         <li>Les composants tiers inclus dans l'appli n'envoient aucune donnée.</li>
@@ -91,7 +92,7 @@
         <ul>
           <li><strong>Signed files:</strong> the installer <code>Unpark-Setup-vX.Y.Z.exe</code>, the application <code>Unpark-vX.Y.Z.exe</code> and the uninstaller <code>uninstall.exe</code>, all built from <a href="https://github.com/3vespa/unpark">the public repository</a> (GPL-3.0) by GitHub Actions on GitHub-hosted runners. Every signing request is approved manually.</li>
           <li><strong>Committers and reviewers:</strong> <a href="https://github.com/3vespa">3vespa</a>. <strong>Approvers:</strong> <a href="https://github.com/3vespa">3vespa</a>. All team members use multi-factor authentication.</li>
-          <li><strong>Privacy</strong> (<a href="/confidentialite">privacy policy</a>)<strong>:</strong> this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it (such as the network measurements of the Diagnostic, run only when the user starts it), with one exception: the automatic update check (enabled by default, can be turned off on the Home page), which queries <code>api.github.com</code> for the latest release and downloads it from <code>github.com</code>. No telemetry, no accounts, no ads; logs and diagnostics stay on the PC.</li>
+          <li><strong>Privacy</strong> (<a href="/confidentialite">privacy policy</a>)<strong>:</strong> this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it (such as the network measurements of the Diagnostic, run only when the user starts it, or sharing a diagnostic report to <code>unpark.fr</code>, only after the user reviews it and clicks “Send”), with one exception: the automatic update check (enabled by default, can be turned off on the Home page), which queries <code>api.github.com</code> for the latest release and downloads it from <code>github.com</code>. No data sent without the user's consent, no accounts, no ads; logs and diagnostics stay on the PC unless the user chooses to share a report.</li>
         </ul>
       </div>
 
@@ -101,7 +102,7 @@
 
   <footer class="footer">
     <div class="wrap footer-inner">
-      <span>Unpark · logiciel libre (GPL-3.0), gratuit, sans pub ni collecte de données.</span>
+      <span>Unpark · logiciel libre (GPL-3.0), gratuit, sans pub, aucune donnée envoyée sans ton accord.</span>
       <span class="muted"><a href="/confidentialite">Confidentialité</a> · <a href="https://discord.unpark.fr" target="_blank" rel="noopener">Discord</a> · Non affilié à Microsoft, NVIDIA, AMD, Intel ou Discord.</span>
     </div>
   </footer>

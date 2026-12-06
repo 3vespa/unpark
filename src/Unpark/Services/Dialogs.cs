@@ -55,6 +55,18 @@ public static class Dialogs
         return ShowWindow(new UnparkDialog(message, kind, buttons, danger));
     }
 
+    /// <summary>Fenêtre propre à une fonction (partage du rapport…), centrée sur Unpark comme les autres.</summary>
+    public static void ShowOwned(Window window)
+    {
+        if (Application.Current?.MainWindow is { IsLoaded: true, IsVisible: true } owner && !ReferenceEquals(owner, window))
+        {
+            window.Owner = owner;
+            window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        }
+        else window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        window.ShowDialog();
+    }
+
     private static DialogChoice ShowWindow(UnparkDialog dialog)
     {
         var app = Application.Current;

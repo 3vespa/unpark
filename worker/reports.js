@@ -7,6 +7,7 @@
 // - GET    /p/{publicId}           : version publique (config et résultats seulement), identifiant DIFFÉRENT du lien privé
 // - GET    /rapports               : derniers rapports publics
 // - DELETE /api/admin/reports/{id ou publicId} : suppression par l'administrateur (en-tête Authorization: Bearer ADMIN_TOKEN)
+// - GET    /api/admin/export       : sauvegarde de la base D1 (lecture seule, en-tête Authorization: Bearer BACKUP_TOKEN), tirée chaque nuit par le serveur maison
 // - tâche planifiée quotidienne : rapports non consultés depuis 1 an et statistiques de plus de 2 ans effacés
 //
 // Sécurité : seuls les champs connus sont gardés (tout le reste est refusé), longueurs bornées, textes affichés comme du texte
@@ -404,6 +405,7 @@ export async function handleReports(request, env, ctx) {
     return error(405, "méthode non autorisée");
   }
   if ((match = m(/^\/api\/admin\/reports\/([^/]+)$/)) && method === "DELETE") return adminRemove(request, env, match[1]);
+  if (path === "/api/admin/export" && method === "GET") return exportDb(request, env);
   if (path.startsWith("/api/reports") || path.startsWith("/api/admin")) return error(404, "adresse inconnue");
   if ((match = m(/^\/r\/([^/]+)$/)) && (method === "GET" || method === "HEAD")) return privatePage(env, ctx, match[1]);
   if ((match = m(/^\/p\/([^/]+)$/)) && (method === "GET" || method === "HEAD")) return publicPage(env, match[1]);
@@ -520,6 +522,24 @@ async function remove(request, env, id) {
   if (!ID.test(code) || !timingSafeEqual(await sha256(code), row.delete_hash)) return error(403, "code de suppression incorrect");
   await deleteSubmission(env, id);
   return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+}
+
+/** Sauvegarde : une ligne JSON par enregistrement ({"table": …, "row": {…}}), lecture seule, jeton distinct de celui de l'administrateur. */
+async function exportDb(request, env) {
+  const auth = request.headers.get("Authorization") || "";
+  if (!env.BACKUP_TOKEN || !timingSafeEqual(auth, `Bearer ${env.BACKUP_TOKEN}`)) return error(401, "non autorisé");
+  await ensureSchema(env.DB);
+  const lines = [JSON.stringify({ format: 1, exportedAt: new Date().toISOString() })];
+  for (const table of ["submissions", "reports", "stats"]) {
+    let after = "";
+    for (;;) {
+      const rows = (await env.DB.prepare(`SELECT * FROM ${table} WHERE id > ? ORDER BY id LIMIT 1000`).bind(after).all()).results ?? [];
+      for (const row of rows) lines.push(JSON.stringify({ table, row }));
+      if (rows.length < 1000) break;
+      after = rows[rows.length - 1].id;
+    }
+  }
+  return new Response(lines.join("\n") + "\n", { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
 }
 
 async function adminRemove(request, env, idOrPublic) {

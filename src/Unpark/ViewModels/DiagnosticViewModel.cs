@@ -515,6 +515,28 @@ public sealed partial class DiagnosticViewModel : PageViewModel
             : "Tout est bon !";
     }
 
+    /// <summary>
+    /// « Partager le rapport » : même contenu que « Copier le rapport » (lignes affichées), anonymisé, avec aperçu et trois cases.
+    /// Rien n'est envoyé avant le clic sur « Envoyer » dans la fenêtre.
+    /// </summary>
+    [RelayCommand]
+    private async Task ShareReportAsync()
+    {
+        if (_data is null && _advanced is null) return;
+        var sections = _data is null ? null : Sections.Select(x => new DiagSection(x.Title, x.Checks.Select(c => c.Current).ToList())).ToList();
+        var cpu = await Task.Run(() =>
+        {
+            try { return new Unpark.Core.SystemInfo.WmiHardwareInfoApi().Cpu(); }
+            catch (Exception e) { S.Log.Warn($"Processeur non lu pour le partage : {e.Message}"); return null; }
+        });
+        var report = Unpark.Core.Sharing.ShareReportBuilder.Build(_data, sections, _advanced, cpu, Unpark.Core.Sharing.ShareScrubber.ForThisPc(), Unpark.Core.AppInfo.Version);
+        var summary = string.Join(" · ", new[] { report.Config.Cpu, report.Config.Gpus.FirstOrDefault()?.Name }.Where(x => !string.IsNullOrEmpty(x)));
+        Dialogs.ShowOwned(new Views.ShareDialog(report, summary.Length > 0 ? summary : "Rapport Unpark"));
+    }
+
+    [RelayCommand]
+    private static void ShowSharedReports() => Dialogs.ShowOwned(new Views.SharedReportsDialog());
+
     [RelayCommand]
     private void CopyReport()
     {

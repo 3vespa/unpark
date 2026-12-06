@@ -43,6 +43,7 @@ function env(extra = {}) {
     REPORTS: fakeR2(),
     SHARE_LIMIT: { limit: async () => ({ success: allowed-- > 0 }) },
     ADMIN_TOKEN: "admin-secret-pour-les-tests",
+    BACKUP_TOKEN: "sauvegarde-secret-pour-les-tests",
     ASSETS: { fetch: async () => new Response("asset") },
     setAllowed(n) { allowed = n; },
     ...extra,
@@ -246,4 +247,19 @@ test("liste publique : 24 par page, du plus récent au plus ancien, rapports mas
   const next = /avant=(\d+)/.exec(first)[1];
   const second = await (await call(e, "GET", `/rapports?avant=${next}`)).text();
   assert.equal((second.match(/<li class="card">/g) ?? []).length, 1);
+});
+
+test("sauvegarde : tout exporté avec le jeton de sauvegarde seulement (le jeton administrateur ne suffit pas)", async () => {
+  const e = env();
+  const out = await (await send(e, { store: true, stats: true, public: true })).json();
+  assert.equal((await call(e, "GET", "/api/admin/export")).status, 401);
+  assert.equal((await call(e, "GET", "/api/admin/export", { headers: { Authorization: `Bearer ${e.ADMIN_TOKEN}` } })).status, 401);
+  const res = await call(e, "GET", "/api/admin/export", { headers: { Authorization: `Bearer ${e.BACKUP_TOKEN}` } });
+  assert.equal(res.status, 200);
+  const lines = (await res.text()).trim().split("\n").map((l) => JSON.parse(l));
+  assert.equal(lines[0].format, 1);
+  assert.deepEqual(lines.slice(1).map((l) => l.table), ["submissions", "reports", "stats"]);
+  assert.ok(lines.slice(1).every((l) => l.row.id === out.id));
+  assert.ok(!JSON.stringify(lines).includes(out.deleteCode));
+  assert.equal((await call(env({ BACKUP_TOKEN: undefined }), "GET", "/api/admin/export", { headers: { Authorization: "Bearer undefined" } })).status, 401);
 });

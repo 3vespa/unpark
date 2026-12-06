@@ -13,6 +13,8 @@ public sealed class AppPaths(string root)
     public string DiagnosticFile => Path.Combine(Root, "diagnostic.json");
     /// <summary>Historique local des diagnostics avancés (20 derniers), pour comparer avant / après.</summary>
     public string AdvancedHistoryFile => Path.Combine(Root, "diagnostic-avance.json");
+    /// <summary>Rapports envoyés en ligne depuis ce PC, avec leurs codes de suppression chiffrés (DPAPI).</summary>
+    public string SharedReportsFile => Path.Combine(Root, "rapports-en-ligne.json");
     public string PreferencesFile => Path.Combine(Root, "preferences.json");
     /// <summary>Mises à jour téléchargées et vérifiées, en attente d'installation.</summary>
     public string UpdatesDir => Path.Combine(Root, "updates");

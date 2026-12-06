@@ -38,7 +38,7 @@ public class AdvancedDiagnosticTests : IDisposable
     {
         Assert.StartsWith("N'utilisez pas votre PC pendant le test et fermez vos jeux.", AdvancedRules.BeforeStartText);
         Assert.Contains("Arrêter", AdvancedRules.BeforeStartText);
-        Assert.Contains("rien n'est envoyé", AdvancedRules.BeforeStartText);
+        Assert.Contains("aucune donnée n'est envoyée sans ton accord", AdvancedRules.BeforeStartText);
     }
 
     // ---------- Jeux ouverts (noms seulement) ----------
