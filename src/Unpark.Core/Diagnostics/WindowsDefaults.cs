@@ -24,7 +24,7 @@ public sealed record DefaultDefinition(
 /// gestion radio), maintenance automatique coupée, priorités « Games » du MMCSS, délais d'arrêt et fermeture forcée des applis.
 /// Unpark n'écrit aucune de ces valeurs dans ses réglages : il ne fait que les détecter, et les remettre à la valeur de Windows sur demande
 /// (sauvegarde avant, relecture après, « Tout annuler » remet la valeur d'avant). Jamais de service désactivé : la seule valeur écrite
-/// pour un service est son type de démarrage d'origine dans Windows.
+/// pour un service est son type de démarrage d'origine dans Windows, par le gestionnaire de services (ChangeServiceConfig, comme « sc config »).
 /// </summary>
 public static class WindowsDefaults
 {
@@ -59,7 +59,10 @@ public static class WindowsDefaults
         ShutdownTimeouts(),
     ];
 
-    /// <summary>Modifications présentes sur ce PC (identifiants), dans l'ordre de <see cref="Definitions"/>.</summary>
+    /// <summary>
+    /// Modifications présentes sur ce PC (identifiants), dans l'ordre de <see cref="Definitions"/>. <paramref name="registry"/> doit être
+    /// un <see cref="ServiceStartRegistry"/> pour lire les services auprès du gestionnaire de services.
+    /// </summary>
     public static IReadOnlyList<string> Changed(IRegistry registry) =>
         Definitions.Where(d => d.Exists(registry) && !IsDefault(registry, d)).Select(d => d.Id).ToList();
 
@@ -67,8 +70,15 @@ public static class WindowsDefaults
 
     public static DefaultDefinition? Find(string id) => Definitions.FirstOrDefault(d => d.Id == id);
 
-    /// <summary>Un réglage réversible par modification détectable (bouton « Remettre par défaut » et « Tout annuler »).</summary>
-    public static IReadOnlyList<ISetting> Create(SettingContext ctx) => Definitions.Select(d => (ISetting)new WindowsDefaultSetting(ctx, d)).ToList();
+    /// <summary>
+    /// Un réglage réversible par modification détectable (bouton « Remettre par défaut » et « Tout annuler »). Les types de démarrage des
+    /// services passent par le gestionnaire de services (<paramref name="services"/>), le reste par le registre.
+    /// </summary>
+    public static IReadOnlyList<ISetting> Create(SettingContext ctx, IServiceConfigApi services)
+    {
+        var withServices = ctx with { Registry = new ServiceStartRegistry(ctx.Registry, services) };
+        return Definitions.Select(d => (ISetting)new WindowsDefaultSetting(withServices, d)).ToList();
+    }
 
     // ---------- Définitions ----------
 

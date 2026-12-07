@@ -67,7 +67,9 @@ public sealed class AppServices
         RefreshRate = new RefreshRateChanger(Context, new WindowsDisplayModeApi());
         Privacy = PrivacySettings.Create(Context);
         // Valeurs de Windows changées par d'autres optimiseurs : remises seulement à la demande depuis le Diagnostic.
-        Defaults = WindowsDefaults.Create(Context);
+        // Types de démarrage des services : lus et remis par le gestionnaire de services de Windows (voir ServiceConfig.cs).
+        var services = new WindowsServiceConfigApi();
+        Defaults = WindowsDefaults.Create(Context, services);
         Engine = new SettingsEngine(Context, [PowerPlan, PortablePlan, PowerMode, CoolMode, .. Gaming, .. Privacy, .. legacy, ScheduledOptimization, .. Defaults], SettingsEngine.SystemLastBootUtc,
             id => id == LegacyDynamicAutostart.SettingId ? legacyDynamic : RefreshRate.Resolve(id) ?? Startup.Resolve(id));
         Preferences = new PreferencesStore(Paths.PreferencesFile, Log);
@@ -78,7 +80,7 @@ public sealed class AppServices
         Updates = new UpdateService(new HttpUpdateClient(AppInfo.Version), Log, Paths.UpdatesDir, AppInfo.Version);
         UpdateInstaller = new UpdateInstaller(Log);
         SystemInfo = new SystemInfoService(new WmiHardwareInfoApi(), Registry, Power, Startup);
-        Diagnostics = new WindowsDiagnostics(Registry, Power, Startup, Commands, Log, Network, SearchIndex);
+        Diagnostics = new WindowsDiagnostics(Registry, Power, Startup, Commands, Log, Network, SearchIndex, services);
         _hags = new Lazy<Task<HagsAdvice>>(() => Task.Run(() =>
         {
             try { return HagsAdvice.For(new WmiHardwareInfoApi().Gpus().Select(g => g.Name)); }

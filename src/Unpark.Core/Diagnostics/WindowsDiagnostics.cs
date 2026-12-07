@@ -24,7 +24,7 @@ namespace Unpark.Core.Diagnostics;
 [SupportedOSPlatform("windows")]
 public sealed class WindowsDiagnostics(
     IRegistry registry, IPowerApi power, StartupService startup, ICommandRunner commands, IActionLog log, INetworkApi network,
-    Unpark.Core.Gaming.ISearchIndexApi searchIndex)
+    Unpark.Core.Gaming.ISearchIndexApi searchIndex, IServiceConfigApi services)
 {
     private const string PingTarget = NetworkLatency.PingTarget;
     private static readonly TimeSpan CpuSample = TimeSpan.FromSeconds(30);
@@ -276,8 +276,12 @@ public sealed class WindowsDiagnostics(
             FastStartup: registry.Get(TrueShutdownSetting.HibernateEnabled) is not { Number: 0 } && registry.Get(TrueShutdownSetting.FastStartup) is not { Number: 0 },
             HiberfilBytes: HiberfilSize(),
             // Modifications déconseillées d'autres optimiseurs (services, maintenance, MMCSS, délais d'arrêt) : lecture seule.
-            ChangedDefaults: Safe("valeurs de Windows", () => (IReadOnlyList<ChangedDefault>)WindowsDefaults.Changed(registry)
-                .Select(id => new ChangedDefault(id, WindowsDefaults.Find(id)!.Describe(registry))).ToList()));
+            ChangedDefaults: Safe("valeurs de Windows", () =>
+            {
+                var withServices = new ServiceStartRegistry(registry, services); // services lus par QueryServiceConfig
+                return (IReadOnlyList<ChangedDefault>)WindowsDefaults.Changed(withServices)
+                    .Select(id => new ChangedDefault(id, WindowsDefaults.Find(id)!.Describe(withServices))).ToList();
+            }));
     }
 
     /// <summary>Taille de hiberfil.sys à la racine du disque système (lue dans la liste du dossier, sans ouvrir le fichier).</summary>

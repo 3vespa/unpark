@@ -218,7 +218,9 @@ public class AntiCheatTests : IDisposable
     {
         Assert.Equal(["wuauserv", "bits"], CleanupService.UpdateServices);
         Assert.Empty(Offenders(@"ServiceController", "*.cs", "WindowsCleanupSystem.cs"));
-        Assert.Empty(Offenders(@"StartType|ChangeServiceConfig|ServiceStartMode", "*.cs"));
+        // Type de démarrage : seulement ServiceConfig.cs (« Remettre par défaut » du Diagnostic, valeur de Windows de services
+        // désactivés par un autre optimiseur, voir WindowsDefaultsTests : jamais « désactivé » écrit par Unpark).
+        Assert.Empty(Offenders(@"StartType|ChangeServiceConfig|ServiceStartMode", "*.cs", "ServiceConfig.cs", "WindowsDefaults.cs"));
     }
 
     [Fact]

@@ -20,6 +20,8 @@ public sealed class WindowsDefaultsTests : IDisposable
     private readonly FakeRegistry _reg = new();
     private readonly MemoryLog _log = new();
     private readonly SettingContext _ctx;
+    private readonly FakeServiceConfig _svc = new();
+    private readonly ServiceStartRegistry _view; // registre + services, comme Unpark les lit
 
     private const string Games = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games";
     private const string Desktop = @"Control Panel\Desktop";
@@ -27,16 +29,22 @@ public sealed class WindowsDefaultsTests : IDisposable
     private static readonly RegPath Maintenance = new(RegHive.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\Maintenance", "MaintenanceDisabled");
     private static readonly RegPath ServiceTimeout = new(RegHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control", "WaitToKillServiceTimeout");
 
-    public WindowsDefaultsTests() => _ctx = new SettingContext(_reg, new BackupStore(Path.Combine(_dir.Path, "backup.json"), _log), _log);
+    public WindowsDefaultsTests()
+    {
+        _ctx = new SettingContext(_reg, new BackupStore(Path.Combine(_dir.Path, "backup.json"), _log), _log);
+        _view = new ServiceStartRegistry(_reg, _svc);
+        // Clé du service DPS protégée dans le registre (constaté en v1.4.2) : toute écriture directe échoue.
+        _reg.FailOn = Start("DPS");
+    }
     public void Dispose() => _dir.Dispose();
 
     /// <summary>Windows neuf : services présents avec leur démarrage d'origine, rien d'autre d'écrit.</summary>
     private void FreshWindows()
     {
-        _reg.Values[Start("DPS")] = RegValue.DWord(2);
-        _reg.Values[Start("Spooler")] = RegValue.DWord(2);
-        _reg.Values[Start("SysMain")] = RegValue.DWord(2);
-        _reg.Values[Start("RmSvc")] = RegValue.DWord(3);
+        _svc.Start["DPS"] = 2;
+        _svc.Start["Spooler"] = 2;
+        _svc.Start["SysMain"] = 2;
+        _svc.Start["RmSvc"] = 3;
         _reg.Values[new(RegHive.LocalMachine, Games, "GPU Priority")] = RegValue.DWord(8);
         _reg.Values[new(RegHive.LocalMachine, Games, "Priority")] = RegValue.DWord(2);
         _reg.Values[new(RegHive.LocalMachine, Games, "Scheduling Category")] = RegValue.String("Medium");
@@ -62,7 +70,7 @@ public sealed class WindowsDefaultsTests : IDisposable
             [new(RegHive.CurrentUser, Desktop, "HungAppTimeout")] = RegValue.String("1000"),
             [new(RegHive.CurrentUser, Desktop, "AutoEndTasks")] = RegValue.String("1"),
         };
-        foreach (var (k, v) in changes) _reg.Values[k] = v;
+        foreach (var (k, v) in changes) if (ServiceStartRegistry.ServiceOf(k) is { } svc) _svc.Start[svc] = (int)v.Number; else _reg.Values[k] = v;
         return changes;
     }
 
@@ -70,7 +78,7 @@ public sealed class WindowsDefaultsTests : IDisposable
     public void Windows_neuf_aucune_modification_et_ligne_verte()
     {
         FreshWindows();
-        Assert.Empty(WindowsDefaults.Changed(_reg));
+        Assert.Empty(WindowsDefaults.Changed(_view));
         var check = Assert.Single(DiagnosticAnalyzer.ForeignChanges(Data([])));
         Assert.Equal(DiagStatus.Green, check.Status);
         Assert.Null(check.Action);
@@ -79,7 +87,7 @@ public sealed class WindowsDefaultsTests : IDisposable
     [Fact]
     public void Service_absent_d_un_Windows_modifie_n_est_pas_signale()
     {
-        Assert.Empty(WindowsDefaults.Changed(_reg)); // aucun service installé, aucune valeur : rien à remettre
+        Assert.Empty(WindowsDefaults.Changed(_view)); // aucun service installé, aucune valeur : rien à remettre
     }
 
     [Fact]
@@ -87,9 +95,9 @@ public sealed class WindowsDefaultsTests : IDisposable
     {
         FreshWindows();
         OtherOptimizer();
-        var changed = WindowsDefaults.Changed(_reg);
+        var changed = WindowsDefaults.Changed(_view);
         Assert.Equal(7, changed.Count);
-        var checks = DiagnosticAnalyzer.ForeignChanges(Data(changed.Select(id => new ChangedDefault(id, WindowsDefaults.Find(id)!.Describe(_reg))).ToList()));
+        var checks = DiagnosticAnalyzer.ForeignChanges(Data(changed.Select(id => new ChangedDefault(id, WindowsDefaults.Find(id)!.Describe(_view))).ToList()));
         Assert.Equal(7, checks.Count);
         Assert.All(checks, c =>
         {
@@ -106,13 +114,13 @@ public sealed class WindowsDefaultsTests : IDisposable
     {
         FreshWindows();
         var before = OtherOptimizer();
-        var settings = WindowsDefaults.Create(_ctx);
+        var settings = WindowsDefaults.Create(_ctx, _svc);
         var engine = new SettingsEngine(_ctx, settings, () => DateTime.MinValue);
 
         foreach (var s in settings) Assert.True(engine.Apply(s).Success, s.Name);
-        Assert.Empty(WindowsDefaults.Changed(_reg));
-        Assert.Equal(2, _reg.Get(Start("DPS"))!.Number);
-        Assert.Equal(3, _reg.Get(Start("RmSvc"))!.Number);
+        Assert.Empty(WindowsDefaults.Changed(_view));
+        Assert.Equal(2, _svc.Start["DPS"]);
+        Assert.Equal(3, _svc.Start["RmSvc"]);
         Assert.Equal(0, _reg.Get(Maintenance)!.Number);
         Assert.Equal("Medium", _reg.Get(new(RegHive.LocalMachine, Games, "Scheduling Category"))!.Text);
         // Valeurs que Windows ne définit pas : supprimées, pas réécrites.
@@ -125,7 +133,7 @@ public sealed class WindowsDefaultsTests : IDisposable
         Assert.DoesNotContain(_ctx.Backup.Get(WindowsDefaults.IdPrefix + "mmcss-jeux")!.Originals.Keys, k => k.Contains("GPU Priority"));
 
         Assert.All(engine.RevertAll(), r => Assert.True(r.Success, r.Message));
-        foreach (var (path, value) in before) Assert.True(value.SameAs(_reg.Get(path)), $"{path} pas remis");
+        foreach (var (path, value) in before) Assert.True(value.SameAs(_view.Get(path)), $"{path} pas remis");
         Assert.Equal(8, _reg.Get(new(RegHive.LocalMachine, Games, "GPU Priority"))!.Number);
         Assert.False(_ctx.Backup.HasAnyEntry);
     }
@@ -135,7 +143,7 @@ public sealed class WindowsDefaultsTests : IDisposable
     {
         _reg.Values[Maintenance] = RegValue.DWord(1);
         _reg.Values.Remove(new(RegHive.CurrentUser, Desktop, "AutoEndTasks"));
-        var maintenance = WindowsDefaults.Create(_ctx).Single(s => s.Id == WindowsDefaults.IdPrefix + "maintenance");
+        var maintenance = WindowsDefaults.Create(_ctx, _svc).Single(s => s.Id == WindowsDefaults.IdPrefix + "maintenance");
         var engine = new SettingsEngine(_ctx, [maintenance], () => DateTime.MinValue);
         Assert.True(engine.Apply(maintenance).Success);
         Assert.True(maintenance.IsApplied());
@@ -147,12 +155,50 @@ public sealed class WindowsDefaultsTests : IDisposable
     public void Ecriture_refusee_par_Windows_erreur_claire_et_rien_de_garde()
     {
         FreshWindows();
-        _reg.Values[Start("Spooler")] = RegValue.DWord(4);
-        _reg.IgnoreWritesOn.Add(Start("Spooler"));
-        var spooler = WindowsDefaults.Create(_ctx).Single(s => s.Id == WindowsDefaults.IdPrefix + "service-spooler");
+        _svc.Start["Spooler"] = 4;
+        _svc.IgnoreChanges.Add("Spooler"); // le gestionnaire de services accepte l'appel mais rien ne change
+        var spooler = WindowsDefaults.Create(_ctx, _svc).Single(s => s.Id == WindowsDefaults.IdPrefix + "service-spooler");
         var result = new SettingsEngine(_ctx, [spooler], () => DateTime.MinValue).Apply(spooler);
         Assert.False(result.Success);
         Assert.Contains("Rien n'a été modifié", result.Message);
+    }
+
+    [Fact]
+    public void Service_a_cle_protegee_DPS_change_par_le_gestionnaire_de_services_jamais_par_le_registre()
+    {
+        FreshWindows();
+        _svc.Start["DPS"] = 4;
+        var dps = WindowsDefaults.Create(_ctx, _svc).Single(s => s.Id == WindowsDefaults.IdPrefix + "service-dps");
+        var engine = new SettingsEngine(_ctx, [dps], () => DateTime.MinValue);
+        var result = engine.Apply(dps);
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(2, _svc.Start["DPS"]);
+        Assert.Equal([("DPS", 2)], _svc.Changes);
+        Assert.Null(_reg.Get(Start("DPS"))); // rien d'écrit dans le registre
+        // Même clé de sauvegarde qu'en v1.4.2 : « Tout annuler » remet « désactivé » par le gestionnaire de services.
+        Assert.Contains(@"reg:HKLM\SYSTEM\CurrentControlSet\Services\DPS\Start", _ctx.Backup.Get(dps.Id)!.Originals.Keys);
+        Assert.All(engine.RevertAll(), r => Assert.True(r.Success, r.Message));
+        Assert.Equal(4, _svc.Start["DPS"]);
+        Assert.Null(_reg.Get(Start("DPS")));
+    }
+
+    [Fact]
+    public void Sauvegarde_de_la_v1_4_2_annulee_par_le_gestionnaire_de_services()
+    {
+        _svc.Start["SysMain"] = 2;
+        _ctx.Backup.RecordOriginal(WindowsDefaults.IdPrefix + "service-sysmain", "Valeur de Windows : SysMain", Start("SysMain").BackupKey, BackupValue.Of(RegValue.DWord(4)));
+        var engine = new SettingsEngine(_ctx, WindowsDefaults.Create(_ctx, _svc), () => DateTime.MinValue);
+        Assert.All(engine.RevertAll(), r => Assert.True(r.Success, r.Message));
+        Assert.Equal(4, _svc.Start["SysMain"]);
+    }
+
+    [Fact]
+    public void Type_de_demarrage_inattendu_refuse_avant_tout_appel()
+    {
+        _svc.Start["DPS"] = 2;
+        Assert.Throws<InvalidOperationException>(() => _view.Set(Start("DPS"), RegValue.DWord(0)));
+        Assert.Throws<InvalidOperationException>(() => _view.Delete(Start("DPS")));
+        Assert.Empty(_svc.Changes);
     }
 
     [Fact]
@@ -185,4 +231,19 @@ public sealed class WindowsDefaultsTests : IDisposable
         new("Unpark", true, null, null, 0, null, [], false, 0, ChangedDefaults: changed);
 
     private static string Src([CallerFilePath] string file = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, ".."));
+}
+
+/// <summary>Faux gestionnaire de services : types de démarrage par nom (absent = service inexistant).</summary>
+public sealed class FakeServiceConfig : IServiceConfigApi
+{
+    public Dictionary<string, int> Start { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public HashSet<string> IgnoreChanges { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<(string, int)> Changes { get; } = [];
+    public int? GetStartType(string service) => Start.TryGetValue(service, out var v) ? v : null;
+    public void SetStartType(string service, int startType)
+    {
+        if (!Start.ContainsKey(service)) throw new InvalidOperationException($"Le service {service} n'existe pas sur ce PC.");
+        Changes.Add((service, startType));
+        if (!IgnoreChanges.Contains(service)) Start[service] = startType;
+    }
 }
