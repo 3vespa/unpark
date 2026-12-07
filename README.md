@@ -377,7 +377,7 @@ python3 scripts/make-icons.py      # régénère les icônes (exe, favicon) à p
   - Adresses : `POST /api/reports`, `GET|DELETE /api/reports/{id}` (en-tête `X-Delete-Code`), `/r/{id}` (lien privé), `/p/{idPublic}` (version publique réduite, autre identifiant), `/rapports` (derniers rapports publics), `DELETE /api/admin/reports/{id ou idPublic}` (en-tête `Authorization: Bearer <ADMIN_TOKEN>`). Pages sans aucun script (CSP), `noindex`, textes échappés.
   - Stockage : rapports complets dans le bucket R2 `unpark-rapports` (juridiction UE), index et statistiques dans la base D1 `unpark-rapports` (tables créées par le Worker au premier appel). Identifiants et codes de suppression de 128 bits ; seule l'empreinte SHA-256 du code est gardée. Tâche quotidienne : rapports non ouverts depuis 1 an et statistiques de plus de 2 ans effacés.
   - Dans l'appli : « Mes rapports en ligne » liste les envois de ce PC (`%AppData%\Unpark\rapports-en-ligne.json`, codes chiffrés par DPAPI) avec un bouton Supprimer.
-  - Secrets à créer dans Cloudflare (jamais dans le dépôt) : `ADMIN_TOKEN` (suppression par l'administrateur) et `BACKUP_TOKEN` (sauvegarde, lecture seule).
+  - Secrets à créer dans Cloudflare (jamais dans le dépôt) : `ADMIN_TOKEN` (modération : suppression, masquage, liste) et `BACKUP_TOKEN` (sauvegarde, lecture seule).
   - Sauvegarde : `GET /api/admin/export` (une ligne JSON par enregistrement), et `GET /api/admin/export/reports?after=…` (rapports complets R2, par pages de 100), tirés chaque nuit par le serveur maison avec `scripts/backup/` (script, service et minuterie systemd ; utilisateur temporaire sans droits, jeton passé par `LoadCredential`, sauvegardes gzip dans `/var/lib/unpark-backup` : `rapports-AAAA-MM-JJ.ndjson.gz` pour la base, `rapports-r2-AAAA-MM-JJ.ndjson.gz` pour les rapports, 60 jours gardés). Installation sur le serveur (une fois ; la 4e commande demande le jeton sans l'afficher, `read -s` exige bash) :
     ```bash
     sudo install -m 755 scripts/backup/unpark-backup.sh /usr/local/bin/
@@ -388,6 +388,19 @@ python3 scripts/make-icons.py      # régénère les icônes (exe, favicon) à p
     sudo systemctl start unpark-backup.service && journalctl -u unpark-backup -n 3
     ```
     Après une mise à jour du script : refaire seulement la 1re commande.
+  - Modération : `scripts/admin-rapport.sh`, à lancer sur le serveur maison (bash, curl ; python3 pour « lister »). Adresses utilisées, toutes avec `Authorization: Bearer <ADMIN_TOKEN>` : `DELETE /api/admin/reports/{id ou idPublic}`, `POST /api/admin/reports/{id ou idPublic}/hide` (ou `/unhide`), `GET /api/admin/reports?limit=N`.
+    ```bash
+    sudo admin-rapport.sh lister [nombre]              # derniers rapports publics (30 par défaut), avec date et « [MASQUÉ] »
+    sudo admin-rapport.sh masquer <lien ou identifiant>  # retiré de /rapports et de son lien /p/… ; rien n'est supprimé
+    sudo admin-rapport.sh afficher <lien ou identifiant> # annule « masquer »
+    sudo admin-rapport.sh supprimer <lien ou identifiant> # supprime tout : lien privé, version publique, statistiques
+    ```
+    Liens acceptés : `unpark.fr/r/…`, `unpark.fr/p/…` (avec ou sans `https://`) ou l'identifiant seul. Le jeton est lu dans `/etc/unpark-admin/token` (propriétaire root, droits 600, sinon refus), ou demandé sans être affiché si ce fichier n'existe pas. Il n'est jamais affiché, ni passé sur la ligne de commande de curl (curl lit l'en-tête dans un descripteur de fichier). Résultat clair (supprimé, masqué, introuvable, jeton refusé) et codes de sortie : 0 fait, 1 introuvable, 2 mauvaise utilisation, 3 jeton refusé ou absent, 4 autre erreur. Installation (une fois) :
+    ```bash
+    sudo install -m 755 scripts/admin-rapport.sh /usr/local/bin/admin-rapport.sh
+    sudo install -d -m 700 /etc/unpark-admin
+    sudo bash -c 'umask 077; read -rs -p "Jeton administrateur : " t; echo; printf "%s\n" "$t" > /etc/unpark-admin/token'
+    ```
 - L'exe (~70 Mo) va sur **GitHub Releases** : Cloudflare refuse les fichiers statiques de plus de 25 Mo.
 - `scripts/release.conf` : le dépôt GitHub des releases (`pseudo/depot`).
 - `prepare-release.sh` ne publie rien : il signe l'exe et l'installateur, met à jour le site, puis affiche la commande `gh release create` (installateur, exe portable et leurs `.sig`).

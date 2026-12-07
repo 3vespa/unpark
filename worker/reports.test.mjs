@@ -398,3 +398,42 @@ test("aperçu : la visite d'un robot (Discord…) ou un HEAD ne compte pas comme
   for (const ua of [DISCORD_UA, "Twitterbot/1.0", "facebookexternalhit/1.1", "Slackbot-LinkExpanding 1.0", "TelegramBot (like TwitterBot)", "WhatsApp/2.23"]) assert.ok(isPreviewBot(ua), ua);
   assert.ok(!isPreviewBot("Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0"));
 });
+
+// ---------- Modération (scripts/admin-rapport.sh) ----------
+
+test("modération : masquer / réafficher par lien privé ou public, lister avec les masqués, jamais sans le bon jeton", async () => {
+  const e = env();
+  const auth = { Authorization: `Bearer ${e.ADMIN_TOKEN}` };
+  const out = await (await send(e, { store: true, stats: true, public: true })).json();
+  const publicId = out.publicUrl.split("/p/")[1];
+  const privateOnly = await (await send(e, { store: true, stats: false, public: false })).json();
+
+  for (const headers of [{}, { Authorization: "Bearer faux" }]) {
+    assert.equal((await call(e, "POST", `/api/admin/reports/${publicId}/hide`, { headers })).status, 401);
+    assert.equal((await call(e, "GET", "/api/admin/reports", { headers })).status, 401);
+  }
+  assert.equal((await call(env({ ADMIN_TOKEN: undefined }), "GET", "/api/admin/reports", { headers: { Authorization: "Bearer undefined" } })).status, 401);
+
+  const hide = await call(e, "POST", `/api/admin/reports/${out.id}/hide`, { headers: auth }); // lien privé accepté
+  assert.equal(hide.status, 200);
+  assert.deepEqual(await hide.json(), { publicId, publicUrl: out.publicUrl, hidden: true });
+  assert.ok(!(await (await call(e, "GET", "/rapports")).text()).includes(publicId));
+  assert.equal((await call(e, "GET", `/p/${publicId}`)).status, 404);
+  assert.equal((await call(e, "GET", `/r/${out.id}`)).status, 200); // rien de supprimé
+  assert.equal(e.DB.sqlite.prepare("SELECT COUNT(*) AS n FROM stats").get().n, 1);
+
+  const list = await (await call(e, "GET", "/api/admin/reports?limit=5", { headers: auth })).json();
+  assert.equal(list.reports.length, 1); // le rapport sans version publique n'est pas listé
+  assert.equal(list.reports[0].publicId, publicId);
+  assert.equal(list.reports[0].hidden, true);
+  assert.equal(list.reports[0].board, "MSI B550-A PRO");
+  assert.equal(list.reports[0].toCheck, 2);
+  assert.match(list.reports[0].created, /^\d{4}-\d{2}-\d{2}T/);
+  assert.ok(!JSON.stringify(list).includes(out.id)); // jamais le lien privé dans la liste
+
+  assert.equal((await call(e, "POST", `/api/admin/reports/${publicId}/unhide`, { headers: auth })).status, 200);
+  assert.equal((await call(e, "GET", `/p/${publicId}`)).status, 200);
+  assert.equal((await call(e, "POST", `/api/admin/reports/${privateOnly.id}/hide`, { headers: auth })).status, 409);
+  assert.equal((await call(e, "POST", `/api/admin/reports/${"x".repeat(22)}/hide`, { headers: auth })).status, 404);
+  assert.equal((await call(e, "POST", "/api/admin/reports/../hide", { headers: auth })).status, 404);
+});

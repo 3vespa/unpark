@@ -7,6 +7,8 @@
 // - GET    /p/{publicId}           : version publique (config et résultats seulement), identifiant DIFFÉRENT du lien privé
 // - GET    /rapports               : derniers rapports publics
 // - DELETE /api/admin/reports/{id ou publicId} : suppression par l'administrateur (en-tête Authorization: Bearer ADMIN_TOKEN)
+// - POST   /api/admin/reports/{id ou publicId}/hide | /unhide : retire de /rapports (et de /p/…) ou y remet, même jeton
+// - GET    /api/admin/reports?limit=N : derniers rapports publics, masqués compris (modération), même jeton
 // - GET    /api/admin/export       : sauvegarde de la base D1 (lecture seule, en-tête Authorization: Bearer BACKUP_TOKEN), tirée chaque nuit par le serveur maison
 // - GET    /api/admin/export/reports?after=… : sauvegarde des rapports complets (R2), par pages de 100, même jeton
 // - tâche planifiée quotidienne : rapports non consultés depuis 1 an et statistiques de plus de 2 ans effacés
@@ -504,6 +506,8 @@ export async function handleReports(request, env, ctx) {
     return error(405, "méthode non autorisée");
   }
   if ((match = m(/^\/api\/admin\/reports\/([^/]+)$/)) && method === "DELETE") return adminRemove(request, env, match[1]);
+  if ((match = m(/^\/api\/admin\/reports\/([^/]+)\/(hide|unhide)$/)) && method === "POST") return adminHide(request, env, match[1], match[2] === "hide");
+  if (path === "/api/admin/reports" && method === "GET") return adminList(request, env, url);
   if (path === "/api/admin/export" && method === "GET") return exportDb(request, env);
   if (path === "/api/admin/export/reports" && method === "GET") return exportReports(request, env, url);
   if (path.startsWith("/api/reports") || path.startsWith("/api/admin")) return error(404, "adresse inconnue");
@@ -676,13 +680,50 @@ async function exportReports(request, env, url) {
   return new Response(lines.join("\n") + "\n", { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
 }
 
+const adminAllowed = (request, env) => !!env.ADMIN_TOKEN && timingSafeEqual(request.headers.get("Authorization") || "", `Bearer ${env.ADMIN_TOKEN}`);
+
 async function adminRemove(request, env, idOrPublic) {
-  const auth = request.headers.get("Authorization") || "";
-  if (!env.ADMIN_TOKEN || !timingSafeEqual(auth, `Bearer ${env.ADMIN_TOKEN}`)) return error(401, "non autorisé");
+  if (!adminAllowed(request, env)) return error(401, "non autorisé");
   if (!ID.test(idOrPublic)) return error(404, "envoi introuvable");
   await ensureSchema(env.DB);
   const row = await env.DB.prepare("SELECT id FROM submissions WHERE id = ? UNION SELECT id FROM reports WHERE public_id = ?").bind(idOrPublic, idOrPublic).first();
   if (!row) return error(404, "envoi introuvable");
   await deleteSubmission(env, row.id);
   return new Response(null, { status: 204 });
+}
+
+/**
+ * Masque (ou réaffiche) la version publique d'un rapport : absente de /rapports et de /p/…, sans rien supprimer
+ * (lien privé /r/…, statistiques et code de suppression de l'auteur inchangés). Lien privé ou public accepté.
+ */
+async function adminHide(request, env, idOrPublic, hide) {
+  if (!adminAllowed(request, env)) return error(401, "non autorisé");
+  if (!ID.test(idOrPublic)) return error(404, "rapport introuvable");
+  await ensureSchema(env.DB);
+  const row = await env.DB.prepare("SELECT id, public_id FROM reports WHERE id = ? OR public_id = ?").bind(idOrPublic, idOrPublic).first();
+  if (!row) return error(404, "rapport introuvable");
+  if (!row.public_id) return error(409, "ce rapport n'a pas de version publique");
+  await env.DB.prepare("UPDATE reports SET hidden = ? WHERE id = ?").bind(hide ? 1 : 0, row.id).run();
+  return json({ publicId: row.public_id, publicUrl: `${SITE}/p/${row.public_id}`, hidden: hide });
+}
+
+/** Derniers rapports publics (masqués compris), du plus récent au plus ancien : identifiant public, date, config résumée, résultat. */
+async function adminList(request, env, url) {
+  if (!adminAllowed(request, env)) return error(401, "non autorisé");
+  const asked = Number(url.searchParams.get("limit") || 30);
+  const limit = Number.isSafeInteger(asked) && asked > 0 ? Math.min(asked, 200) : 30;
+  await ensureSchema(env.DB);
+  const rows = (await env.DB.prepare("SELECT public_id, created, hidden, app, public_json FROM reports WHERE public_id IS NOT NULL ORDER BY created DESC LIMIT ?")
+    .bind(limit).all()).results ?? [];
+  return json({
+    reports: rows.map((r) => {
+      const view = JSON.parse(r.public_json);
+      const all = view.quick.flatMap((s) => s.checks).concat(view.advanced?.results ?? []);
+      return {
+        publicId: r.public_id, publicUrl: `${SITE}/p/${r.public_id}`, created: new Date(r.created).toISOString(), hidden: r.hidden === 1, app: r.app,
+        board: view.config.board ?? null, cpu: view.config.cpu ?? null, gpu: view.config.gpus[0]?.name ?? null,
+        toCheck: all.filter((x) => x.status === "red" || x.status === "orange").length, advanced: !!view.advanced,
+      };
+    }),
+  });
 }
