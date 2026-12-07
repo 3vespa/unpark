@@ -298,7 +298,60 @@ const STATUS_LABEL = { green: "OK", orange: "À vérifier", red: "Problème", in
 const dateFr = (iso) => new Date(iso).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const fr = (n, digits = 0) => Number(n).toLocaleString("fr-FR", { maximumFractionDigits: digits });
 
-function layout(title, body, { current = null } = {}) {
+// ---------- Aperçu des liens (Discord, etc.) ----------
+
+const SITE_IMAGE = `${SITE}/logo-512.png`; // PNG : Discord n'affiche pas les SVG
+const THEME = { green: "#3ddc97", orange: "#f0b44a", red: "#f06a6a" };
+// Robots qui fabriquent l'aperçu d'un lien collé (Discord, réseaux sociaux, messageries) ou qui indexent : leur visite n'est pas une consultation.
+const PREVIEW_BOTS = /discordbot|twitterbot|facebookexternalhit|facebot|slackbot|telegrambot|whatsapp|linkedinbot|skypeuripreview|redditbot|embedly|iframely|mastodon|pinterest|vkshare|googlebot|bingbot|applebot|duckduckbot|yandex|baiduspider|bot\b|crawler|spider/i;
+
+/** Visite d'un robot d'aperçu ou d'indexation (en-tête User-Agent). */
+export function isPreviewBot(userAgent) {
+  return PREVIEW_BOTS.test(userAgent || "");
+}
+
+/**
+ * Balises de l'aperçu, fabriquées UNIQUEMENT à partir de la version publique du rapport (publicView) : carte mère, processeur,
+ * cartes graphiques, RAM et couleurs des résultats. Jamais de valeur ni d'explication du diagnostic, ni carte réseau, ni pilote.
+ */
+export function previewMeta(view, url) {
+  const all = view.quick.flatMap((s) => s.checks).concat(view.advanced?.results ?? []);
+  const red = all.filter((x) => x.status === "red").length;
+  const orange = all.filter((x) => x.status === "orange").length;
+  const toCheck = red + orange;
+  const c = view.config;
+  const ram = c.ram && c.ram.totalGb ? `${fr(c.ram.totalGb, 1)} Go de RAM${c.ram.type ? ` ${c.ram.type}` : ""}${c.ram.configuredMts ? ` à ${c.ram.configuredMts} MT/s` : ""}` : null;
+  const gpus = c.gpus.map((g) => g.name).filter(Boolean).join(" + ") || null;
+  const result = toCheck === 0 ? "Aucun problème" : `${toCheck} point${toCheck > 1 ? "s" : ""} à vérifier`;
+  return {
+    siteName: `Unpark · Diagnostic ${view.advanced ? "avancé" : "rapide"}`,
+    title: c.board || c.cpu || "Rapport Unpark",
+    description: [c.cpu, gpus, ram, result].filter(Boolean).join(" · "),
+    url,
+    theme: THEME[red ? "red" : orange ? "orange" : "green"],
+  };
+}
+
+function metaTags(m) {
+  if (!m) return `  <meta name="theme-color" content="#0F1115">`;
+  return [
+    `  <meta name="theme-color" content="${esc(m.theme)}">`,
+    `  <meta property="og:type" content="website">`,
+    `  <meta property="og:locale" content="fr_FR">`,
+    `  <meta property="og:site_name" content="${esc(m.siteName)}">`,
+    `  <meta property="og:title" content="${esc(m.title)}">`,
+    `  <meta property="og:description" content="${esc(m.description)}">`,
+    `  <meta property="og:url" content="${esc(m.url)}">`,
+    `  <meta property="og:image" content="${esc(SITE_IMAGE)}">`,
+    `  <meta property="og:image:type" content="image/png">`,
+    `  <meta property="og:image:width" content="512">`,
+    `  <meta property="og:image:height" content="512">`,
+    `  <meta property="og:image:alt" content="Logo Unpark">`,
+    `  <meta name="twitter:card" content="summary">`,
+  ].join("\n");
+}
+
+function layout(title, body, { current = null, meta = null } = {}) {
   return `<!doctype html>
 <html lang="fr">
 <head>
@@ -306,7 +359,7 @@ function layout(title, body, { current = null } = {}) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>${esc(title)} — Unpark</title>
-  <meta name="theme-color" content="#0F1115">
+${metaTags(meta)}
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
 </head>
@@ -360,7 +413,8 @@ function counts(report) {
   return `<p class="report-counts">${dot("red")} ${n("red")} problème${n("red") > 1 ? "s" : ""} · ${dot("orange")} ${n("orange")} à vérifier · ${dot("green")} ${n("green")} OK</p>`;
 }
 
-export function renderReport(report, { isPublic = false } = {}) {
+/** url : adresse de la page, pour l'aperçu des liens (null : pas d'aperçu). */
+export function renderReport(report, { isPublic = false, url = null } = {}) {
   const parts = [];
   parts.push(`<h1>Rapport Unpark</h1>`);
   parts.push(`<p class="lead">Diagnostic du ${esc(dateFr(report.diagnosedAt))} · Unpark ${esc(report.app)}</p>`);
@@ -378,7 +432,8 @@ export function renderReport(report, { isPublic = false } = {}) {
     parts.push(`<h3>${esc(s.title)}</h3><ul class="checks">${s.checks.map((k) => `<li>${dot(k.status)}<div><strong>${esc(k.title)}</strong>` +
       `${isPublic ? "" : ` : ${esc(k.value)}${k.explanation ? `<p>${esc(k.explanation)}</p>` : ""}`}</div></li>`).join("")}</ul>`);
   }
-  return layout("Rapport", parts.join("\n"));
+  const meta = url ? previewMeta(isPublic ? report : publicView(report), url) : null;
+  return layout("Rapport", parts.join("\n"), { meta });
 }
 
 /** Identifiant d'un lien collé : « https://unpark.fr/r/… », « unpark.fr/p/… » ou l'identifiant seul. Jamais une adresse d'un autre site. */
@@ -452,7 +507,7 @@ export async function handleReports(request, env, ctx) {
   if (path === "/api/admin/export" && method === "GET") return exportDb(request, env);
   if (path === "/api/admin/export/reports" && method === "GET") return exportReports(request, env, url);
   if (path.startsWith("/api/reports") || path.startsWith("/api/admin")) return error(404, "adresse inconnue");
-  if ((match = m(/^\/r\/([^/]+)$/)) && (method === "GET" || method === "HEAD")) return privatePage(env, ctx, match[1]);
+  if ((match = m(/^\/r\/([^/]+)$/)) && (method === "GET" || method === "HEAD")) return privatePage(request, env, ctx, match[1]);
   if ((match = m(/^\/p\/([^/]+)$/)) && (method === "GET" || method === "HEAD")) return publicPage(env, match[1]);
   if ((path === "/rapports" || path === "/rapports/") && (method === "GET" || method === "HEAD")) return listPage(env, url);
   if (path === "/rapports/ouvrir" && (method === "GET" || method === "HEAD")) {
@@ -523,7 +578,8 @@ async function submit(request, env) {
   }, 201);
 }
 
-async function loadReport(env, ctx, id) {
+/** countView false : visite qui ne repousse pas la suppression automatique (robot d'aperçu, requête HEAD). */
+async function loadReport(env, ctx, id, { countView = true } = {}) {
   if (!ID.test(id)) return null;
   await ensureSchema(env.DB);
   const row = await env.DB.prepare("SELECT last_viewed FROM reports WHERE id = ?").bind(id).first();
@@ -531,7 +587,7 @@ async function loadReport(env, ctx, id) {
   const object = await env.REPORTS.get(r2Key(id));
   if (!object) return null;
   const now = Date.now();
-  if (now - row.last_viewed > VIEW_UPDATE) {
+  if (countView && now - row.last_viewed > VIEW_UPDATE) {
     const update = env.DB.prepare("UPDATE reports SET last_viewed = ? WHERE id = ?").bind(now, id).run();
     if (ctx?.waitUntil) ctx.waitUntil(update); else await update;
   }
@@ -543,16 +599,18 @@ async function getJson(env, ctx, id) {
   return report ? json(report) : error(404, "rapport introuvable");
 }
 
-async function privatePage(env, ctx, id) {
-  const report = await loadReport(env, ctx, id);
-  return report ? page(renderReport(report)) : notFound();
+async function privatePage(request, env, ctx, id) {
+  // Robot d'aperçu (Discord…) ou HEAD : page servie normalement, mais ce n'est pas une consultation par une personne.
+  const countView = request.method === "GET" && !isPreviewBot(request.headers.get("User-Agent"));
+  const report = await loadReport(env, ctx, id, { countView });
+  return report ? page(renderReport(report, { url: `${SITE}/r/${id}` })) : notFound();
 }
 
 async function publicPage(env, publicId) {
   if (!ID.test(publicId)) return notFound();
   await ensureSchema(env.DB);
   const row = await env.DB.prepare("SELECT public_json FROM reports WHERE public_id = ? AND hidden = 0").bind(publicId).first();
-  return row?.public_json ? page(renderReport(JSON.parse(row.public_json), { isPublic: true })) : notFound();
+  return row?.public_json ? page(renderReport(JSON.parse(row.public_json), { isPublic: true, url: `${SITE}/p/${publicId}` })) : notFound();
 }
 
 async function listPage(env, url, open = {}, status = 200) {

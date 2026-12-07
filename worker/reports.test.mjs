@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import worker from "./index.js";
-import { normalizeReport, publicView, statsRow, scrub, esc, renderReport, purge, Invalid, MAX_BODY, EXPORT_PAGE, GLOBAL_LIMIT, parseReportLink } from "./reports.js";
+import { normalizeReport, publicView, statsRow, scrub, esc, renderReport, purge, Invalid, MAX_BODY, EXPORT_PAGE, GLOBAL_LIMIT, parseReportLink, previewMeta, isPreviewBot } from "./reports.js";
 
 function fakeD1() {
   const db = new DatabaseSync(":memory:");
@@ -328,4 +328,73 @@ test("/rapports : encadré « Tes rapports », champ « Ouvrir un rapport » et 
     assert.ok(!body.includes("<script>"));
   }
   assert.equal(parseReportLink("javascript:alert(1)"), null);
+});
+
+// ---------- Aperçu des liens (Open Graph, pour Discord) ----------
+
+const DISCORD_UA = "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)";
+const meta = (html, prop) => {
+  const m = new RegExp(`<meta (?:property|name)="${prop}" content="([^"]*)">`).exec(html);
+  return m ? m[1] : null;
+};
+
+test("aperçu Discord : balises Open Graph sur /r/ et /p/, tirées de la version publique seulement", async () => {
+  const e = env();
+  const out = await (await send(e, { store: true, stats: false, public: true })).json();
+  const publicId = out.publicUrl.split("/p/")[1];
+  for (const [path, url] of [[`/r/${out.id}`, out.url], [`/p/${publicId}`, out.publicUrl]]) {
+    const res = await call(e, "GET", path, { headers: { "User-Agent": DISCORD_UA } });
+    assert.equal(res.status, 200, path);
+    assert.match(res.headers.get("X-Robots-Tag"), /noindex/);
+    const html = await res.text();
+    assert.match(html, /<meta name="robots" content="noindex, nofollow">/);
+    assert.equal(meta(html, "og:site_name"), "Unpark · Diagnostic avancé");
+    assert.equal(meta(html, "og:title"), "MSI B550-A PRO");
+    assert.equal(meta(html, "og:description"),
+      "AMD Ryzen 5 5500 · NVIDIA GeForce GTX 1660 SUPER · 16 Go de RAM DDR4 à 3600 MT/s · 2 points à vérifier");
+    assert.equal(meta(html, "og:url"), url);
+    assert.equal(meta(html, "og:image"), "https://unpark.fr/logo-512.png");
+    assert.equal(meta(html, "og:image:width"), "512");
+    assert.equal(meta(html, "theme-color"), "#f0b44a"); // orange : points à vérifier, aucun rouge
+    // Rien qui ne soit dans la version publique : ni valeurs, ni explications, ni pilote, ni carte réseau, ni disque, ni Windows.
+    const head = html.slice(0, html.indexOf("</head>"));
+    for (const secret of ["Discord, Steam", "Désactive", "32.0.15", "Realtek", "CT500P310", "Windows 11", "MsMpEng", "LG 27GL850"]) assert.ok(!head.includes(secret), `${path} : ${secret}`);
+  }
+});
+
+test("aperçu : diagnostic rapide, carte mère absente, résultat vert ou rouge, texte échappé", () => {
+  const r = normalizeReport(report({ advanced: null, quick: [{ title: "Écran", checks: [{ title: "Fréquence", status: "green", value: "144 Hz" }] }] }));
+  r.config.board = null;
+  r.config.cpu = `Ryzen "5" <script>alert(1)</script> & co`;
+  const m = previewMeta(publicView(r), "https://unpark.fr/p/x");
+  assert.equal(m.siteName, "Unpark · Diagnostic rapide");
+  assert.equal(m.title, r.config.cpu); // processeur si la carte mère manque
+  assert.ok(m.description.endsWith("Aucun problème"));
+  assert.equal(m.theme, "#3ddc97");
+  const html = renderReport(publicView(r), { isPublic: true, url: "https://unpark.fr/p/x" });
+  assert.ok(!html.includes("<script>"));
+  assert.match(html, /<meta property="og:title" content="Ryzen &quot;5&quot; &lt;script&gt;alert\(1\)&lt;\/script&gt; &amp; co">/);
+  r.quick[0].checks.push({ title: "Erreurs WHEA", status: "red", value: "3" });
+  const red = previewMeta(publicView(r), "u");
+  assert.equal(red.theme, "#f06a6a");
+  assert.ok(red.description.endsWith("1 point à vérifier"));
+  // Pages sans adresse (liste, introuvable) : pas d'aperçu, couleur du site.
+  assert.ok(!renderReport(publicView(r), { isPublic: true }).includes("og:title"));
+});
+
+test("aperçu : la visite d'un robot (Discord…) ou un HEAD ne compte pas comme une consultation, et la limite d'envois ne bloque pas la lecture", async () => {
+  const e = env();
+  const out = await (await send(e, { store: true, stats: false, public: false })).json();
+  const old = Date.now() - 2 * 86_400_000;
+  const viewed = () => e.DB.sqlite.prepare("SELECT last_viewed FROM reports WHERE id = ?").get(out.id).last_viewed;
+  e.DB.sqlite.prepare("UPDATE reports SET last_viewed = ? WHERE id = ?").run(old, out.id);
+  e.setAllowed(0); // limite d'envois épuisée : seuls les envois sont refusés
+  for (let i = 0; i < 20; i++) assert.equal((await call(e, "GET", `/r/${out.id}`, { headers: { "User-Agent": DISCORD_UA } })).status, 200);
+  assert.equal((await call(e, "HEAD", `/r/${out.id}`)).status, 200);
+  assert.equal(viewed(), old);
+  assert.equal((await send(e, { store: true, stats: false, public: false })).status, 429);
+  await call(e, "GET", `/r/${out.id}`, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" } });
+  assert.ok(Date.now() - viewed() < 60_000); // une vraie personne : consultation comptée
+  for (const ua of [DISCORD_UA, "Twitterbot/1.0", "facebookexternalhit/1.1", "Slackbot-LinkExpanding 1.0", "TelegramBot (like TwitterBot)", "WhatsApp/2.23"]) assert.ok(isPreviewBot(ua), ua);
+  assert.ok(!isPreviewBot("Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0"));
 });
