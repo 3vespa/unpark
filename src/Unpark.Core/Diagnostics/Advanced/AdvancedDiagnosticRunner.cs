@@ -140,7 +140,7 @@ public sealed class AdvancedDiagnosticRunner(
         var ended = _utcNow();
         var gpu = quickData?.Gpus is { Count: > 0 } gpus ? string.Join(" + ", gpus.Select(g => g.Name)) : "";
         var run = new AdvancedRun(started, ended, stopReason is null, stopReason, cpu, gpu, AdvancedRules.Results(measured, plan.Select(x => x.Component).ToList(), whea, ended - started,
-            DiagnosticAnalyzer.Xmp(quickData?.Ram?.Modules)));
+            DiagnosticAnalyzer.Xmp(quickData?.Ram?.Modules, quickData?.Board)));
         log.Info($"Diagnostic avancé : {(run.Completed ? "terminé" : "arrêté")}, WHEA pendant le test : {whea?.ToString() ?? "illisible"}");
         // Diagnostic rapide terminé (même si un test sous charge a été arrêté ensuite) : il est complet, il est affiché.
         return new AdvancedOutcome(quickData, run);

@@ -95,13 +95,14 @@ public static class DiagnosticAnalyzer
     /// <summary>
     /// État du profil XMP / EXPO, avec les mêmes règles que la ligne « Vitesse (XMP / EXPO) » : inactif si la RAM tourne sous sa vitesse prévue
     /// ou à la vitesse de base du DDR4 / DDR5, actif au-dessus ; inconnu si Windows ne donne pas la vitesse ou le type de RAM.
-    /// Sert au diagnostic avancé : ne jamais conseiller d'activer un XMP déjà actif.
+    /// Sert au diagnostic avancé : ne jamais conseiller d'activer un XMP déjà actif, ni un XMP que la plateforme ne permet pas.
     /// </summary>
-    public static XmpState Xmp(IReadOnlyList<RamModule>? modules)
+    public static XmpState Xmp(IReadOnlyList<RamModule>? modules, BoardData? board = null)
     {
         if (modules is null || modules.Count == 0) return XmpState.Unknown;
         var configured = modules.Where(m => m.ConfiguredMts > 0).Select(m => m.ConfiguredMts).DefaultIfEmpty(0).Min();
         if (configured == 0) return XmpState.Unknown;
+        if (AtPlatformLimit(configured, board) is not null) return XmpState.PlatformLimited;
         var reported = modules.Select(m => m.RatedMts).DefaultIfEmpty(0).Max();
         var fromPart = modules.Select(m => DiagnosticParsers.RatedSpeedFromPartNumber(m.PartNumber) ?? 0).DefaultIfEmpty(0).Max();
         if (Math.Max(reported, fromPart) > configured + 100) return XmpState.Inactive;
@@ -109,6 +110,12 @@ public static class DiagnosticAnalyzer
         if (jedecMax == 0) return XmpState.Unknown;
         return configured <= jedecMax ? XmpState.Inactive : XmpState.Active;
     }
+
+    /// <summary>
+    /// Limite de la plateforme (Intel 6e à 10e génération sur carte mère non Z) si la RAM tourne à ce maximum (2666 lu « 2667 » compris), sinon null.
+    /// </summary>
+    private static PlatformMemoryLimit? AtPlatformLimit(int configured, BoardData? board) =>
+        MemoryPlatform.Detect(board?.CpuName, board?.BoardProduct) is { } limit && configured >= limit.Mts - 50 && configured <= limit.Mts + 100 ? limit : null;
 
     private static DiagCheck RamSpeed(IReadOnlyList<RamModule> modules, BoardData? board, bool isLaptop)
     {
@@ -121,6 +128,11 @@ public static class DiagnosticAnalyzer
 
         if (configured == 0)
             return new("Vitesse (XMP / EXPO)", DiagStatus.Info, value, "Windows n'indique pas la vitesse actuelle de la mémoire.");
+        if (AtPlatformLimit(configured, board) is { } limit)
+            return new("Vitesse (XMP / EXPO)", DiagStatus.Green, value,
+                $"Limité par le processeur et la carte mère, c'est le maximum possible : le {limit.Cpu} accepte au plus {limit.Mts} MT/s, et une carte mère " +
+                $"en chipset {limit.Chipset} (pas un chipset Z) ne permet pas de monter plus haut, même avec XMP." +
+                (rated > configured + 100 ? $" Tes barrettes prévues pour {rated} MT/s tournent donc à {configured} : c'est normal, rien à changer." : ""));
         var guide = new BiosGuideAction(BiosGuides.For(board, ddr, isLaptop));
         if (rated > configured + 100)
             return new DiagCheck("Vitesse (XMP / EXPO)", DiagStatus.Orange, value,

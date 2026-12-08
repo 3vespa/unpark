@@ -10,7 +10,8 @@ public sealed record RamData(IReadOnlyList<RamModule> Modules, long TotalBytes, 
 public sealed record DisplayData(string Name, int Width, int Height, int CurrentHz, int MaxHz, string DeviceName = "");
 
 /// <summary>Fabricant de la carte mère et du PC (Win32_BaseBoard, Win32_ComputerSystem) et du processeur, pour le guide XMP / EXPO.</summary>
-public sealed record BoardData(string BoardManufacturer, string BoardProduct, string SystemManufacturer, string SystemModel, string CpuManufacturer);
+/// <param name="CpuName">Nom complet du processeur (Win32_Processor.Name), pour la limite de vitesse de RAM de la plateforme.</param>
+public sealed record BoardData(string BoardManufacturer, string BoardProduct, string SystemManufacturer, string SystemModel, string CpuManufacturer, string CpuName = "");
 
 /// <param name="PcieGenMax">Génération maximale possible avec ce système (carte ET carte mère/processeur), selon nvidia-smi.</param>
 /// <param name="PcieWidthMax">Largeur annoncée par nvidia-smi : pas fiable comme maximum de la carte (voir GpuPcie).</param>
@@ -103,7 +104,8 @@ public sealed record DiagnosticData(
 public enum DiagStatus { Green, Orange, Red, Info }
 
 /// <summary>Profil XMP / EXPO de la RAM, vu par le diagnostic rapide.</summary>
-public enum XmpState { Unknown, Active, Inactive }
+/// <summary><see cref="PlatformLimited"/> : la RAM tourne au maximum permis par le processeur et une carte mère non Z (XMP n'y changerait rien).</summary>
+public enum XmpState { Unknown, Active, Inactive, PlatformLimited }
 
 /// <summary>Page d'Unpark (ou de Windows) qui corrige le problème.</summary>
 public enum DiagFix { None, PowerPlan, Gaming, Startup, Cleanup, DisplaySettings, GraphicsSettings, WindowsUpdate, NotificationSettings, Privacy }

@@ -40,7 +40,7 @@ public static class ShareReportBuilder
             cpu?.Cores > 0 ? cpu.Cores : null,
             cpu?.Threads > 0 ? cpu.Threads : null,
             (data?.Gpus ?? []).Take(MaxGpus).Select(g => new ShareGpu(S(g.Name, MaxName), N(g.DriverVersion, 40))).ToList(),
-            Ram(data?.Ram),
+            Ram(data?.Ram, data?.Board),
             (data?.Disks ?? []).Take(MaxDisks).Select(d => new ShareDisk(S(d.Model, MaxName), S(d.Media, 40), DiskSize(d, data!.Volumes),
                 S(d.Health, 20))).ToList(),
             (data?.Displays ?? []).Take(MaxDisplays).Select(d => new ShareDisplay(S(d.Name, MaxName), d.Width, d.Height, d.CurrentHz, d.MaxHz)).ToList(),
@@ -117,7 +117,7 @@ public static class ShareReportBuilder
         AdvancedComponent.Storage => "storage", _ => "hardwareErrors",
     };
 
-    private static ShareRam? Ram(RamData? ram)
+    private static ShareRam? Ram(RamData? ram, BoardData? board)
     {
         if (ram is null) return null;
         var modules = ram.Modules.Where(m => m.CapacityBytes > 0).ToList();
@@ -129,7 +129,8 @@ public static class ShareReportBuilder
             1 => false,
             _ => channels.All(ch => ch is not null) ? channels.Distinct().Count() > 1 : null,
         };
-        var xmp = DiagnosticAnalyzer.Xmp(modules) switch { XmpState.Active => "Active", XmpState.Inactive => "Inactive", _ => null };
+        // Limité par la plateforme : ni « actif » ni « inactif » (le site n'accepte que ces deux valeurs) → non renseigné.
+        var xmp = DiagnosticAnalyzer.Xmp(modules, board) switch { XmpState.Active => "Active", XmpState.Inactive => "Inactive", _ => null };
         return new(Math.Round(ram.TotalBytes / 1073741824.0, 1), modules.Count, type,
             modules.Select(m => m.RatedMts).Where(v => v > 0).DefaultIfEmpty().Max() is var rated and > 0 ? rated : null,
             modules.Select(m => m.ConfiguredMts).Where(v => v > 0).DefaultIfEmpty().Min() is var conf and > 0 ? conf : null,

@@ -97,7 +97,7 @@ public static class AdvancedRules
     /// <param name="count">Erreurs trouvées ; null si le journal n'a pas pu être lu.</param>
     public static ComponentResult HardwareErrors(int? count, TimeSpan duration, XmpState xmp = XmpState.Unknown)
     {
-        var settings = xmp == XmpState.Inactive ? "(overclock ou undervolt trop poussé)" : "(overclock, undervolt ou profil XMP / EXPO trop poussé)";
+        var settings = xmp is XmpState.Inactive or XmpState.PlatformLimited ? "(overclock ou undervolt trop poussé)" : "(overclock, undervolt ou profil XMP / EXPO trop poussé)";
         var during = $"pendant les {DurationText(duration)} du test";
         return count switch
         {
@@ -350,18 +350,18 @@ public static class AdvancedRules
         return (expected, $"repère pour un {platform}, maximum théorique {theory.ToString("0.0", Fr)} Go/s : {channels} {(channels > 1 ? "canaux" : "canal")} à {mts} MT/s");
     }
 
-    public static ComponentResult Memory(MemoryMeasures m, RamData? ram, string? cpuManufacturer)
+    public static ComponentResult Memory(MemoryMeasures m, RamData? ram, string? cpuManufacturer, BoardData? board = null)
     {
         var status = DiagStatus.Green;
         var parts = new List<string>();
         var modules = ram?.Modules.Count(x => x.CapacityBytes > 0) ?? 0;
         // Ne jamais conseiller d'activer un XMP que le diagnostic voit déjà actif (ni de désactiver un XMP inactif).
-        var xmp = DiagnosticAnalyzer.Xmp(ram?.Modules);
+        var xmp = DiagnosticAnalyzer.Xmp(ram?.Modules, board);
 
         if (m.Errors > 0)
         {
             status = DiagStatus.Red;
-            var first = xmp == XmpState.Inactive
+            var first = xmp is XmpState.Inactive or XmpState.PlatformLimited
                 ? "barrette défectueuse ou mal enfoncée. Éteins le PC, renfonce les barrettes et relance le test"
                 : "barrette défectueuse ou profil XMP / EXPO instable. Désactive XMP / EXPO dans le BIOS et relance le test";
             parts.Add($"{m.Errors} erreur{(m.Errors > 1 ? "s" : "")} dans la mémoire testée : {first} ; si les erreurs restent, lance le Diagnostic de mémoire Windows " +

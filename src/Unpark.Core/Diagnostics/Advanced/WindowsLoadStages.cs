@@ -331,7 +331,7 @@ public static class WindowsLoadStages
             : (0L, 0L, 0);
         var m = new MemoryMeasures(read, latency, tested, errors, passes);
         log.Info($"Diagnostic avancé : RAM lecture {read:0.0} Go/s, latence {latency:0} ns, {tested / Gb} Go testés, {passes} passes, {errors} erreurs");
-        return AdvancedRules.Memory(m, quick.Ram, quick.Board?.CpuManufacturer);
+        return AdvancedRules.Memory(m, quick.Ram, quick.Board?.CpuManufacturer, quick.Board);
     }
 
     private static long AvailablePhysicalBytes()
