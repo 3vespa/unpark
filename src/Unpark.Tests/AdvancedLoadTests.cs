@@ -309,7 +309,7 @@ public class AdvancedLoadTests
         ]).RunAsync("", new Progress<string>(), CancellationToken.None);
         Assert.Equal([AdvancedComponent.Processor, AdvancedComponent.Memory], order);
         Assert.True(outcome.Run.Completed);
-        Assert.Equal(["mesuré", "mesuré", "Bientôt", "Bientôt", "Aucune"], outcome.Run.Results.Select(r => r.Value)); // carte graphique : pas d'étape ici
+        Assert.Equal(["mesuré", "mesuré", "Bientôt", "Bientôt", "Bientôt", "Aucune"], outcome.Run.Results.Select(r => r.Value)); // carte graphique : pas d'étape ici
     }
 
     [Fact]

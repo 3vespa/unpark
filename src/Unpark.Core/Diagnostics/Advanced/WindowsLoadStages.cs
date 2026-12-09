@@ -31,7 +31,22 @@ public static class WindowsLoadStages
         new(AdvancedComponent.Memory, "RAM", (quick, progress, stop) => Memory(log, quick, progress, stop)),
         new(AdvancedComponent.Graphics, "carte graphique", (quick, progress, stop) => Graphics(log, exePath, quick, progress, stop)),
         new(AdvancedComponent.Storage, "SSD", (quick, progress, stop) => Storage(log, quick, progress, stop)),
+        new(AdvancedComponent.Latency, "latence des pilotes (30 s, ne touche à rien)", (_, progress, stop) => DriverLatency(log, progress, stop)),
     ];
+
+    // ---------- Latence DPC/ISR ----------
+
+    /// <summary>Session ETW du noyau pendant 30 s, PC au repos (aucun jeu ouvert : le diagnostic avancé le refuse).</summary>
+    private static ComponentResult DriverLatency(IActionLog log, IProgress<string> progress, CancellationToken stop)
+    {
+        progress.Report("latence des pilotes : mesure de 30 secondes, ne touche à rien…");
+        var m = EtwDpcTrace.Measure(DpcLatency.Duration, stop);
+        log.Info(m.Busy
+            ? "Diagnostic avancé : latence non mesurée (session du noyau déjà utilisée par une autre application)"
+            : $"Diagnostic avancé : latence {m.Events} mesures, {m.Lost} perdues, DPC max {m.MaxDpcUs:0} µs, ISR max {m.MaxIsrUs:0} µs, " +
+              $"pires : {string.Join(", ", m.Drivers.Take(5).Select(d => $"{d.Driver} {d.MaxUs:0} µs"))}");
+        return AdvancedRules.Latency(m);
+    }
 
     // ---------- SSD ----------
 

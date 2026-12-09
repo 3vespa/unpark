@@ -1,7 +1,8 @@
 namespace Unpark.Core.Diagnostics.Advanced;
 
 /// <summary>Composants jugés par le diagnostic avancé (une carte verte / orange / rouge chacun).</summary>
-public enum AdvancedComponent { Processor, Memory, Graphics, Storage, HardwareErrors }
+/// <remarks>Latency (v1.4.6) : ajoutée à la fin, l'historique enregistre les noms.</remarks>
+public enum AdvancedComponent { Processor, Memory, Graphics, Storage, HardwareErrors, Latency }
 
 /// <summary>
 /// Résultat d'un composant. <paramref name="Score"/> : mesure chiffrée comparable d'un test à l'autre (plus haut = mieux),

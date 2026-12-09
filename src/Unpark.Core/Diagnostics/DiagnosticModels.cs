@@ -62,7 +62,8 @@ public sealed record WindowsData(
     bool? Hibernation = null,
     bool? FastStartup = null,
     long? HiberfilBytes = null,
-    IReadOnlyList<ChangedDefault>? ChangedDefaults = null);
+    IReadOnlyList<ChangedDefault>? ChangedDefaults = null,
+    bool WindowedOptimizationsForcedOff = false);
 
 /// <summary>Valeur de Windows changée par un autre optimiseur ou un Windows modifié (voir WindowsDefaults) : identifiant et valeur lue.</summary>
 public sealed record ChangedDefault(string Id, string Value);
@@ -101,7 +102,8 @@ public sealed record DiagnosticData(
     WindowsData? Windows,
     NetworkData? Network,
     BoardData? Board = null,
-    ShaderCacheData? ShaderCache = null);
+    ShaderCacheData? ShaderCache = null,
+    Unpark.Core.Hardware.AmdChipsetData? AmdChipset = null);
 
 // Résultat de l'analyse.
 
@@ -143,6 +145,8 @@ public sealed record MemoryIntegrityReenableAction : DiagAction;
 /// le résultat remplace la ligne.
 /// </summary>
 public sealed record BufferbloatTestAction : DiagAction;
+/// <summary>Test du taux d'interrogation de la souris (3 s de mouvements, Raw Input), seulement à la demande.</summary>
+public sealed record MousePollingTestAction : DiagAction;
 
 /// <summary>
 /// Bouton « Remettre par défaut » : remet la valeur de Windows changée par un autre optimiseur (réglage WindowsDefaultSetting :

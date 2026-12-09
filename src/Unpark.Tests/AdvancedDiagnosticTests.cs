@@ -127,9 +127,9 @@ public class AdvancedDiagnosticTests : IDisposable
     public void Un_resultat_par_composant_tests_sous_charge_annonces_bientot()
     {
         var results = AdvancedRules.Results(0, TimeSpan.FromMinutes(1));
-        Assert.Equal([AdvancedComponent.Processor, AdvancedComponent.Memory, AdvancedComponent.Graphics, AdvancedComponent.Storage, AdvancedComponent.HardwareErrors],
+        Assert.Equal([AdvancedComponent.Processor, AdvancedComponent.Memory, AdvancedComponent.Graphics, AdvancedComponent.Storage, AdvancedComponent.Latency, AdvancedComponent.HardwareErrors],
             results.Select(r => r.Component));
-        Assert.All(results.Take(4), r => Assert.Equal(DiagStatus.Info, r.Status));
+        Assert.All(results.Take(5), r => Assert.Equal(DiagStatus.Info, r.Status));
     }
 
     // ---------- Déroulement : fin normale, Arrêter, sécurités ----------

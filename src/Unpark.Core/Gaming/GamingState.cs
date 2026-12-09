@@ -21,6 +21,10 @@ public static class GamingState
     public static bool? WindowedOptimizations(IRegistry r, int windowsBuild) =>
         windowsBuild >= WindowedGamesSetting.MinBuild ? Global(r).TryGetValue("SwapEffectUpgradeEnable", out var v) && v == "1" : null;
 
+    /// <summary>Optimisations pour les jeux en fenêtré coupées explicitement (SwapEffectUpgradeEnable=0, par Paramètres ou un autre outil).</summary>
+    public static bool WindowedOptimizationsForcedOff(IRegistry r, int windowsBuild) =>
+        windowsBuild >= WindowedGamesSetting.MinBuild && Global(r).TryGetValue("SwapEffectUpgradeEnable", out var v) && v == "0";
+
     /// <summary>« Fréquence d'actualisation variable » de Paramètres → Graphiques (désactivée par défaut). Le réglage n'apparaît qu'avec un écran compatible.</summary>
     public static bool VariableRefreshRate(IRegistry r) => Global(r).TryGetValue("VRROptimizeEnable", out var v) && v == "1";
 

@@ -167,7 +167,7 @@ public class SmoothnessTests : IDisposable
         {
             GameBarCaptures = false, GameBarBackgroundRecording = false, MouseAcceleration = false, BackgroundApps = [], IndexedGameFolders = [],
         });
-        Assert.All(clean, c => Assert.Equal(DiagStatus.Green, c.Status));
+        Assert.All(clean.Where(c => c.Title != DiagnosticAnalyzer.MousePollingTitle), c => Assert.Equal(DiagStatus.Green, c.Status)); // souris : test à la demande
         Assert.DoesNotContain(clean, c => c.Title.StartsWith("Ne pas déranger") || c.Title.StartsWith("Optimisations")); // Windows 10
         Assert.Empty(DiagnosticAnalyzer.GamingWindows(null));
     }

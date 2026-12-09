@@ -54,7 +54,7 @@ public static class ShareReportBuilder
 
         ShareAdvanced? adv = advanced is null ? null : new(
             advanced.StartedUtc, (int)Math.Round(advanced.Duration.TotalSeconds), advanced.Completed, N(advanced.StopReason, MaxValue),
-            advanced.Results.Take(MaxResults).Select(r => new ShareResult(Component(r.Component), S(AdvancedRules.Title(r.Component), MaxName),
+            advanced.Results.Where(r => r.Component != AdvancedComponent.Latency).Take(MaxResults).Select(r => new ShareResult(Component(r.Component), S(AdvancedRules.Title(r.Component), MaxName),
                 Status(r.Status), S(r.Value, MaxValue), N(r.Explanation, MaxExplanation),
                 r.Score is { } sc && double.IsFinite(sc) ? Math.Round(sc, 1) : null, r.Method, r.Disturbance is null ? null : true)).ToList());
 

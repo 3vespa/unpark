@@ -145,6 +145,8 @@ public static class WindowsDefaults
     public const string GameBarId = IdPrefix + "gamebar-arriere-plan";
     /// <summary>Optimisation de la distribution sur « PC sur Internet » (bouton de la ligne « Envoi des mises à jour à d'autres PC »).</summary>
     public const string DeliveryInternetId = IdPrefix + "distribution-internet";
+    /// <summary>Optimisations pour les jeux en fenêtré coupées explicitement (bouton de la ligne « Optimisations pour les jeux en fenêtré »).</summary>
+    public const string WindowedGamesId = IdPrefix + "jeux-fenetre";
 
     public static bool IsDefault(IRegistry registry, DefaultDefinition d) => d.ValuesIn(registry).All(v => v.IsFine(registry.Get(v.Path)));
 
@@ -157,7 +159,7 @@ public static class WindowsDefaults
     public static IReadOnlyList<ISetting> Create(SettingContext ctx, IServiceConfigApi services)
     {
         var withServices = ctx with { Registry = new ServiceStartRegistry(ctx.Registry, services) };
-        return [.. Definitions.Select(d => (ISetting)new WindowsDefaultSetting(withServices, d)), new DeliveryOptimizationLanSetting(ctx)];
+        return [.. Definitions.Select(d => (ISetting)new WindowsDefaultSetting(withServices, d)), new DeliveryOptimizationLanSetting(ctx), new WindowedGamesDefaultSetting(ctx)];
     }
 
     // ---------- Définitions ----------
@@ -317,4 +319,35 @@ public sealed class DeliveryOptimizationLanSetting(SettingContext ctx) : ISettin
         ctx.Log.Info($"[{Name}] {SettingsPath} remis à {original}, comme avant");
         ctx.Backup.RemoveEntry(Id);
     }
+}
+
+/// <summary>
+/// Optimisations pour les jeux en fenêtré coupées explicitement (« SwapEffectUpgradeEnable=0; » dans DirectXUserGlobalSettings) :
+/// le choix est retiré, Windows reprend sa valeur par défaut. Les autres choix de la même valeur (VRR, Auto HDR…) sont gardés.
+/// « Tout annuler » remet la valeur d'origine exacte.
+/// </summary>
+public sealed class WindowedGamesDefaultSetting(SettingContext ctx) : ISetting
+{
+    private const string Key = "SwapEffectUpgradeEnable";
+    private static readonly RegPath ValuePath = Unpark.Core.Gaming.WindowedGamesSetting.ValuePath;
+
+    public string Id => WindowsDefaults.WindowedGamesId;
+    public string Name => "Optimisations pour les jeux en fenêtré : valeur de Windows";
+    public string Description => "Retire le choix « désactivées » fait dans Paramètres ou par un autre outil : Windows reprend sa valeur par défaut.";
+    public bool RequiresRestart => false;
+
+    public bool IsApplied() => !(Unpark.Core.Gaming.WindowedGamesSetting.Parse(ctx.Registry.Get(ValuePath)?.Text).TryGetValue(Key, out var v) && v == "0");
+
+    public void Apply()
+    {
+        var current = ctx.Registry.Get(ValuePath);
+        ctx.Backup.RecordOriginal(Id, Name, ValuePath.BackupKey, BackupValue.Of(current));
+        var pairs = Unpark.Core.Gaming.WindowedGamesSetting.Parse(current?.Text);
+        if (!pairs.Remove(Key)) return;
+        if (pairs.Count == 0) ctx.Registry.Delete(ValuePath);
+        else ctx.Registry.Set(ValuePath, RegValue.String(Unpark.Core.Gaming.WindowedGamesSetting.Join(pairs)));
+        ctx.Log.Info($"[{Name}] {Key}=0 retiré de {ValuePath}");
+    }
+
+    public void Revert() => RegistrySetting.RevertFromBackup(ctx, Id, Name);
 }

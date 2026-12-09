@@ -36,7 +36,8 @@ public static class DiagnosticAnalyzer
             new("Stockage", Storage(d.Disks, d.Volumes, d.GameFolders)),
             new("Windows", [.. Windows(d.Windows, d.Gpus), .. GamingWindows(d.Windows), .. Shutdown(d.Windows), .. Privacy(d.Windows), .. ForeignChanges(d.Windows)]),
             new("Réseau", Network(d.Network, d.Now)),
-            new("Processeur", [new DiagCheck("Température du processeur", DiagStatus.Info, "Non disponible", CpuTemperatureText)]),
+            new("Processeur", [new DiagCheck("Température du processeur", DiagStatus.Info, "Non disponible", CpuTemperatureText),
+                .. AmdChipsetCheck(d.Board, d.AmdChipset, d.Windows?.IsLaptop == true)]),
         };
         return sections.Where(s => s.Checks.Count > 0).ToList();
     }
@@ -510,7 +511,12 @@ public static class DiagnosticAnalyzer
     {
         if (w is null) return [];
         var checks = new List<DiagCheck>();
-        if (w.WindowedOptimizations is { } windowed)
+        if (w.WindowedOptimizationsForcedOff)
+            checks.Add(new DiagCheck("Optimisations pour les jeux en fenêtré", DiagStatus.Orange, "Désactivées (choix enregistré)",
+                "Elles ont été coupées dans Paramètres ou par un autre outil : les jeux DirectX 10/11 en fenêtré sans bordure gardent l'ancienne " +
+                "présentation, avec une latence plus haute. « Remettre par défaut » retire ce choix (Windows reprend sa valeur) ; « Tout annuler » le remet.")
+                { Action = new RestoreDefaultAction(WindowsDefaults.WindowedGamesId) });
+        else if (w.WindowedOptimizations is { } windowed)
             checks.Add(windowed
                 ? new("Optimisations pour les jeux en fenêtré", DiagStatus.Green, "Activées",
                     "Jeux DirectX 10/11 en fenêtré sans bordure : présentation moderne (« flip »), latence plus basse, Auto HDR et VRR en fenêtré.")
@@ -536,6 +542,7 @@ public static class DiagnosticAnalyzer
                     "« Améliorer la précision du pointeur » fait varier la distance parcourue selon la vitesse du geste : visée moins régulière. " +
                     "Optionnel, aucun effet sur les FPS.", DiagFix.Gaming)
                 : new("Accélération de la souris", DiagStatus.Green, "Désactivée", "Le curseur parcourt toujours la même distance pour le même geste."));
+        checks.Add(MousePollingPending());
 
         if (w.WindowsBuild >= 22000)
             checks.Add(new("Ne pas déranger pendant les jeux", DiagStatus.Info, "À vérifier dans Paramètres",
@@ -795,6 +802,65 @@ public static class DiagnosticAnalyzer
                 Action = intel ? new DriverPageAction("Intel", DriverPages.Intel) : null,
             }
             : new DiagCheck("Pilote réseau", DiagStatus.Green, value, "Pilote de moins de 2 ans.");
+    }
+
+    // ---------- Pilote chipset AMD ----------
+
+    /// <summary>
+    /// Ryzen de bureau : pilote chipset d'AMD absent (orange), ou pilote 3D V-Cache absent sur un X3D à deux CCD (rouge). Rien sur Intel,
+    /// rien sur un portable (pilotes fournis par le fabricant du PC).
+    /// </summary>
+    public static IReadOnlyList<DiagCheck> AmdChipsetCheck(BoardData? board, Unpark.Core.Hardware.AmdChipsetData? amd, bool isLaptop)
+    {
+        if (board is null || amd is null || isLaptop || !Unpark.Core.Hardware.AmdChipset.IsDesktopRyzen(board.CpuName)) return [];
+        const string title = "Pilote chipset AMD";
+        const string how = "Télécharge « AMD Chipset Software » sur amd.com (Pilotes et assistance → Chipsets → ton chipset), installe-le puis redémarre.";
+        var dual = Unpark.Core.Hardware.AmdChipset.IsDualCcdX3D(board.CpuName);
+        var version = amd.Version is { Length: > 0 } v ? $" ({v})" : "";
+        if (dual && !amd.VCacheDriver)
+            return [new DiagCheck(title, DiagStatus.Red, amd.Installed ? "Pilote 3D V-Cache absent" + version : "Non installé",
+                $"Ton {board.CpuName.Trim()} a deux groupes de cœurs, dont un seul a le cache 3D. Sans le pilote « AMD 3D V-Cache Performance Optimizer » " +
+                "(installé avec le pilote chipset), Windows ne sait pas qu'il faut envoyer les jeux sur ce groupe : certains jeux perdent nettement des FPS. " +
+                how + " Garde aussi le Mode Jeu activé et la Xbox Game Bar à jour : le pilote s'en sert pour reconnaître les jeux.")
+            { Action = new DriverPageAction("AMD", AmdChipsetPage) }];
+        if (!amd.Installed && !amd.VCacheDriver)
+            return [new DiagCheck(title, DiagStatus.Orange, "Non installé",
+                "Windows Update installe des pilotes de base, mais le paquet d'AMD apporte la gestion d'énergie prévue pour les Ryzen " +
+                "(réveil des cœurs, réglages des Ryzen récents) et des correctifs. " + how)
+            { Action = new DriverPageAction("AMD", AmdChipsetPage) }];
+        return [new DiagCheck(title, DiagStatus.Green, "Installé" + version,
+            dual ? "Pilote chipset et pilote 3D V-Cache présents : les jeux sont envoyés sur le groupe de cœurs qui a le cache 3D (Mode Jeu activé)."
+                 : "Pilote chipset d'AMD présent.")];
+    }
+
+    /// <summary>Page officielle des pilotes chipset d'AMD.</summary>
+    public const string AmdChipsetPage = "https://www.amd.com/fr/support/download/drivers.html";
+
+    // ---------- Taux d'interrogation de la souris ----------
+
+    public const string MousePollingTitle = "Taux d'interrogation de la souris";
+
+    /// <summary>Ligne « pas encore testé », avec le bouton qui lance le test (3 s de mouvements).</summary>
+    public static DiagCheck MousePollingPending() =>
+        new(MousePollingTitle, DiagStatus.Info, "Pas encore testé",
+            "Combien de fois par seconde la souris envoie sa position. Test de 3 secondes : bouge la souris vite, en cercles.")
+        { Action = new MousePollingTestAction() };
+
+    /// <summary>Résultat du test : vert à partir de 500 Hz, simple information en dessous.</summary>
+    public static DiagCheck MousePolling(MousePollingResult r)
+    {
+        if (r.Hz is not { } hz)
+            return new(MousePollingTitle, DiagStatus.Info, "Pas assez de mouvements",
+                "Pas assez de positions reçues pour mesurer. Refais le test en bougeant la souris vite et sans t'arrêter pendant 3 secondes.")
+            { Action = new MousePollingTestAction() };
+        var value = $"{hz} Hz";
+        return hz >= 500
+            ? new DiagCheck(MousePollingTitle, DiagStatus.Green, value, $"La souris envoie sa position {hz} fois par seconde : assez pour jouer.")
+                { Action = new MousePollingTestAction() }
+            : new DiagCheck(MousePollingTitle, DiagStatus.Info, value,
+                $"La souris envoie sa position {hz} fois par seconde, soit toutes les {1000.0 / hz:0.#} ms. Si elle le permet, choisis 1000 Hz dans son " +
+                "logiciel (ou avec le bouton sous la souris) : le curseur suit le geste de plus près. Certaines souris ne montent pas plus haut.")
+                { Action = new MousePollingTestAction() };
     }
 
     // ---------- Ping sous charge (bufferbloat) ----------

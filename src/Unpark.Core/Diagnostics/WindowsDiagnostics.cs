@@ -51,6 +51,8 @@ public sealed class WindowsDiagnostics(
         var volumes = await Task.Run(() => Safe("lecteurs", ReadVolumes) ?? [], cancel);
         var games = await Task.Run(() => Safe("bibliothèques de jeux", () => Unpark.Core.Gaming.GameLibraries.Find(registry)) ?? [], cancel);
         var shaderCache = await Task.Run(() => Safe("cache de shaders", () => ReadShaderCache(gpus)), cancel);
+        var amdChipset = board?.CpuName.Contains("Ryzen", StringComparison.OrdinalIgnoreCase) == true
+            ? Safe("pilote chipset AMD", () => Unpark.Core.Hardware.AmdChipset.Read(registry)) : null;
         var indexed = await Task.Run(() => Safe("indexation des jeux", () => games.Where(g => searchIndex.IsIndexed(g.Path) == true).Select(g => g.Path).ToList()), cancel);
         var version = Safe("version de Windows", () => WindowsVersionInfo.Read(registry).ToString()) ?? Environment.OSVersion.VersionString;
 
@@ -60,7 +62,7 @@ public sealed class WindowsDiagnostics(
         var windows = Safe("Windows", () => ReadWindows(cpu, top, games, indexed));
 
         log.Info("Diagnostic : terminé");
-        return new DiagnosticData(DateTime.Now, version, ram, displays, gpus, stability, disks, volumes, games, windows, network, board, shaderCache);
+        return new DiagnosticData(DateTime.Now, version, ram, displays, gpus, stability, disks, volumes, games, windows, network, board, shaderCache, amdChipset);
     }
 
     private T? Safe<T>(string what, Func<T> read) where T : class
@@ -260,6 +262,7 @@ public sealed class WindowsDiagnostics(
         return new WindowsData(plan, gameMode, hags, hvci, startupEnabled, cpu, top, power.HasBattery(), highPerf, vanguard, modernStandby,
             WindowsBuild: build,
             WindowedOptimizations: Unpark.Core.Gaming.GamingState.WindowedOptimizations(registry, build),
+            WindowedOptimizationsForcedOff: Unpark.Core.Gaming.GamingState.WindowedOptimizationsForcedOff(registry, build),
             GameBarCaptures: Unpark.Core.Gaming.GamingState.GameBarCaptures(registry),
             GameBarBackgroundRecording: Unpark.Core.Gaming.GamingState.GameBarBackgroundRecording(registry),
             MouseAcceleration: Unpark.Core.Gaming.GamingState.MouseAcceleration(registry),

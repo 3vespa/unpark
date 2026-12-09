@@ -70,12 +70,13 @@ public static class AdvancedRules
         AdvancedComponent.Graphics => "Carte graphique sous charge",
         AdvancedComponent.Storage => "Vitesse du SSD",
         AdvancedComponent.HardwareErrors => "Erreurs matérielles pendant le test",
+        AdvancedComponent.Latency => "Latence des pilotes (DPC/ISR)",
         _ => c.ToString(),
     };
 
     /// <summary>Composants testés sous charge, dans l'ordre d'affichage (avant les erreurs WHEA).</summary>
     public static IReadOnlyList<AdvancedComponent> LoadComponents { get; } =
-        [AdvancedComponent.Processor, AdvancedComponent.Memory, AdvancedComponent.Graphics, AdvancedComponent.Storage];
+        [AdvancedComponent.Processor, AdvancedComponent.Memory, AdvancedComponent.Graphics, AdvancedComponent.Storage, AdvancedComponent.Latency];
 
     public static ComponentResult NotYetAvailable(AdvancedComponent c) =>
         new(c, DiagStatus.Info, "Bientôt", "Ce test sous charge arrive dans une prochaine pré-version d'Unpark.");
@@ -133,6 +134,67 @@ public static class AdvancedRules
 
     public static IReadOnlyList<ComponentResult> Results(int? wheaCount, TimeSpan duration) =>
         Results(new Dictionary<AdvancedComponent, ComponentResult>(), [], wheaCount, duration);
+
+    // ---------- Latence DPC/ISR ----------
+
+    /// <summary>Pire durée d'une routine de pilote : orange à partir de ce seuil (µs), rouge à partir de <see cref="LatencyRedUs"/>.</summary>
+    public const double LatencyOrangeUs = 1000;
+    public const double LatencyRedUs = 4000;
+
+    /// <summary>
+    /// Verdict de la latence des pilotes : pire durée d'une routine DPC ou ISR pendant 30 s au repos, et le pilote qui la cause.
+    /// Une routine longue bloque un cœur en priorité haute : son qui grésille, micro-saccades, entrées en retard.
+    /// </summary>
+    public static ComponentResult Latency(LatencyMeasures m)
+    {
+        const AdvancedComponent c = AdvancedComponent.Latency;
+        if (m.Busy)
+            return new(c, DiagStatus.Info, "Non mesurée",
+                "Une autre application (LatencyMon, WPR, xperf…) utilise déjà la mesure du noyau de Windows. Ferme-la, puis relance le diagnostic avancé.");
+        if (m.Events == 0 || m.Worst is not { } worst)
+            return new(c, DiagStatus.Info, "Non mesurée", "Windows n'a envoyé aucune mesure. Relance le diagnostic avancé.");
+        var max = Math.Max(m.MaxDpcUs, m.MaxIsrUs);
+        var value = $"{Us(max)} au pire ({worst.Driver})";
+        var top = string.Join(", ", m.Drivers.Take(3).Select(d => $"{d.Driver} {Us(d.MaxUs)}{(d.Isr ? " (ISR)" : "")}"));
+        var lost = m.Lost > 0 ? $" {m.Lost} mesure(s) perdue(s) : le résultat peut être un peu sous-estimé." : "";
+        if (max < LatencyOrangeUs)
+            return new(c, DiagStatus.Green, value,
+                $"Les pilotes rendent la main vite : aucune routine n'a dépassé {Us(LatencyOrangeUs)} en {m.Seconds:0} s. Les plus longues : {top}.{lost}");
+        var status = max >= LatencyRedUs ? DiagStatus.Red : DiagStatus.Orange;
+        return new(c, status, value,
+            $"Le pilote {worst.Driver} a bloqué un cœur pendant {Us(worst.MaxUs)} d'un coup. Au-delà de {Us(LatencyOrangeUs)}, le son peut grésiller " +
+            $"et le jeu avoir des micro-saccades. {DriverAdvice(worst.Driver)} Les plus longues : {top}.{lost}");
+    }
+
+    private static string Us(double us) => us >= 1000 ? (us / 1000).ToString("0.0#", Fr) + " ms" : Math.Round(us).ToString("0", Fr) + " µs";
+
+    /// <summary>Conseil selon le pilote le plus lent.</summary>
+    public static string DriverAdvice(string driver)
+    {
+        var d = driver.ToLowerInvariant();
+        bool Any(params string[] names) => names.Any(n => d.StartsWith(n, StringComparison.Ordinal));
+        if (Any("nvlddmkm")) return "C'est le pilote de la carte graphique NVIDIA : installe la dernière version (installation propre).";
+        if (Any("amdkmdag", "atikmdag", "amdkmpfd")) return "C'est le pilote de la carte graphique AMD : installe la dernière version d'AMD Software.";
+        if (Any("igdkmd", "igdkmdn", "igdkmdnd")) return "C'est le pilote graphique Intel : installe la dernière version depuis le site d'Intel.";
+        if (Any("dxgkrnl")) return "C'est la couche graphique de Windows : mets à jour le pilote de la carte graphique.";
+        if (Any("ndis", "tcpip", "netwtw", "netwaw", "rt640", "rtwlan", "rtux", "e1d", "e2f", "killer", "athw", "mrvl", "bcmwl", "rtkvhd"))
+            return "C'est le réseau (Wi-Fi ou Ethernet) : mets à jour le pilote de la carte réseau depuis le site de la carte mère ou du fabricant, et joue en câble si possible.";
+        if (Any("storport", "stornvme", "storahci", "iastor", "nvme", "amdsata", "amdxata", "rcraid"))
+            return "C'est le stockage : mets à jour le pilote du contrôleur (chipset) et le firmware du SSD.";
+        if (Any("acpi", "intelppm", "amdppm", "processr"))
+            return "C'est la gestion d'énergie (ACPI) : mets à jour le BIOS et le pilote chipset ; si ça continue, désactive les économies d'énergie de la carte mère dans le BIOS.";
+        if (Any("usbxhci", "usbport", "usbhub", "ucx01000", "hidusb", "hidclass"))
+            return "C'est l'USB : débranche un à un les périphériques USB (casque, hub, manette…) pour trouver le coupable, et mets à jour le pilote chipset.";
+        if (Any("hdaudbus", "portcls", "ksthunk", "rtkvhd", "nvhda", "atihdw"))
+            return "C'est l'audio : mets à jour le pilote audio (Realtek sur le site de la carte mère), ou essaie un autre périphérique audio.";
+        if (Any("wdf01000"))
+            return "C'est la base commune des pilotes de Windows (Wdf01000.sys) : le vrai coupable est un pilote qui s'en sert. Mets à jour le pilote chipset et ceux des périphériques USB.";
+        if (Any("ntoskrnl", "hal.dll"))
+            return "C'est le noyau de Windows lui-même : souvent une conséquence de la gestion d'énergie. Mets à jour le BIOS et le pilote chipset.";
+        if (d == "pilote non identifié")
+            return "Windows n'a pas donné le nom du pilote : mets à jour en priorité les pilotes de la carte graphique, du réseau et du chipset.";
+        return "Mets à jour le pilote de ce périphérique depuis le site de son fabricant (ou de la carte mère).";
+    }
 
     // ---------- Processeur ----------
 

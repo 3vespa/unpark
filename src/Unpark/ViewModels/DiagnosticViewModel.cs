@@ -49,7 +49,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
     private DiagAction? _action;
 
     /// <summary>Bouton sur la ligne : correction directe (fréquence, pilote) ou page qui corrige.</summary>
-    public bool HasFix => Action is RefreshRateAction or DriverPageAction or MemoryIntegrityReenableAction or BufferbloatTestAction or RestoreDefaultAction || (Action is null && _check.Fix != DiagFix.None);
+    public bool HasFix => Action is RefreshRateAction or DriverPageAction or MemoryIntegrityReenableAction or BufferbloatTestAction or MousePollingTestAction or RestoreDefaultAction || (Action is null && _check.Fix != DiagFix.None);
     public bool IsAccentFix => Action is RefreshRateAction or MemoryIntegrityReenableAction or RestoreDefaultAction;
     public string FixText => Action switch
     {
@@ -58,6 +58,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
         MemoryIntegrityReenableAction => "Réactiver",
         RestoreDefaultAction d => d.Label ?? "Remettre par défaut",
         BufferbloatTestAction => _tested ? "Refaire le test" : "Tester",
+        MousePollingTestAction => _tested ? "Refaire le test" : "Tester (3 s)",
         _ => _check.Fix switch
         {
             DiagFix.DisplaySettings or DiagFix.GraphicsSettings or DiagFix.WindowsUpdate or DiagFix.NotificationSettings => "Ouvrir les paramètres",
@@ -87,6 +88,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
             case DriverPageAction d: OpenWebPage(d.Url); return;
             case MemoryIntegrityReenableAction: _ = ReenableMemoryIntegrityAsync(); return;
             case BufferbloatTestAction: _ = RunBufferbloatAsync(); return;
+            case MousePollingTestAction: _ = RunMousePollingAsync(); return;
             case RestoreDefaultAction d: _ = RestoreDefaultAsync(d); return;
         }
         var s = AppServices.Current;
@@ -241,6 +243,34 @@ public sealed partial class DiagCheckViewModel : ObservableObject
         {
             s.Log.Error("Test du ping sous charge impossible", e);
             Dialogs.Error($"Le test du ping sous charge n'a pas pu se faire : {e.Message}");
+        }
+    }
+
+    /// <summary>Test de la souris : 3 s de mouvements, lus par Raw Input sur la fenêtre d'Unpark. Le résultat remplace la ligne.</summary>
+    private async Task RunMousePollingAsync()
+    {
+        var s = AppServices.Current;
+        if (!Dialogs.Confirm("Tester la souris ?\n\nAprès « Oui », bouge la souris vite, en cercles, sans t'arrêter pendant 3 secondes " +
+                             "(sans cliquer). Unpark compte seulement combien de positions elle envoie par seconde."))
+            return;
+        try
+        {
+            var window = System.Windows.Application.Current.MainWindow!;
+            var result = await s.RunBusyAsync("Bouge la souris vite, en cercles… (3 secondes)",
+                _ => Unpark.Services.RawMouseMeter.MeasureAsync(window, TimeSpan.FromSeconds(3)));
+            var check = DiagnosticAnalyzer.MousePolling(result);
+            s.Log.Info($"Diagnostic : souris {result.Reports} rapports, {result.MeasuredHz:0} Hz mesurés → {check.Value}");
+            _tested = true;
+            Status = check.Status;
+            Value = check.Value;
+            Explanation = check.Explanation;
+            OnPropertyChanged(nameof(FixText));
+            _changed();
+        }
+        catch (Exception e)
+        {
+            s.Log.Error("Test de la souris impossible", e);
+            Dialogs.Error($"Le test de la souris n'a pas pu se faire : {e.Message}");
         }
     }
 
