@@ -29,6 +29,10 @@ public sealed class FakeRegistry : IRegistry
 
     public IReadOnlyList<string> ValueNames(RegHive hive, string key) =>
         Values.Keys.Where(p => p.Hive == hive && string.Equals(p.Key, key, StringComparison.OrdinalIgnoreCase)).Select(p => p.Name).ToList();
+
+    public IReadOnlyList<string> SubKeyNames(RegHive hive, string key) =>
+        Values.Keys.Where(p => p.Hive == hive && p.Key.StartsWith(key + "\\", StringComparison.OrdinalIgnoreCase))
+            .Select(p => p.Key[(key.Length + 1)..].Split('\\')[0]).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 }
 
 public sealed class MemoryLog : IActionLog

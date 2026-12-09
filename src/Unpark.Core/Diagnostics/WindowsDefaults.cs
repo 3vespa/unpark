@@ -14,14 +14,22 @@ public sealed record DefaultValue(RegPath Path, RegValue? Default, Func<RegValue
 /// <summary>
 /// Modification déconseillée faite par un autre optimiseur ou une version modifiée de Windows (jamais par Unpark), détectée par le
 /// Diagnostic. <paramref name="Exists"/> : la modification peut exister sur ce PC (ex. le service est installé).
+/// <paramref name="NoEffect"/> : réglage sans effet mesurable mais sans danger (Nagle…) : simple information grise, jamais un problème.
+/// <paramref name="Dynamic"/> : valeurs lues sur le PC (une par carte réseau, par exemple), à la place de <paramref name="Values"/>.
 /// </summary>
 public sealed record DefaultDefinition(
     string Id, string Title, string Explanation, bool RequiresRestart,
-    IReadOnlyList<DefaultValue> Values, Func<IRegistry, bool> Exists, Func<IRegistry, string> Describe);
+    IReadOnlyList<DefaultValue> Values, Func<IRegistry, bool> Exists, Func<IRegistry, string> Describe,
+    bool NoEffect = false, Func<IRegistry, IReadOnlyList<DefaultValue>>? Dynamic = null)
+{
+    /// <summary>Valeurs à vérifier sur ce PC.</summary>
+    public IReadOnlyList<DefaultValue> ValuesIn(IRegistry registry) => Dynamic?.Invoke(registry) ?? Values;
+}
 
 /// <summary>
 /// Valeurs de Windows que des optimiseurs ou des Windows modifiés changent à tort : services désactivés (DPS, Spouleur, SysMain,
-/// gestion radio), maintenance automatique coupée, priorités « Games » du MMCSS, délais d'arrêt et fermeture forcée des applis.
+/// gestion radio, Windows Search), Prefetch coupé, maintenance automatique coupée, priorités « Games » du MMCSS, délais d'arrêt et
+/// fermeture forcée des applis. En simple information (sans effet mesurable, sans danger) : Nagle, Network Throttling, SvcHostSplitThresholdInKB.
 /// Unpark n'écrit aucune de ces valeurs dans ses réglages : il ne fait que les détecter, et les remettre à la valeur de Windows sur demande
 /// (sauvegarde avant, relecture après, « Tout annuler » remet la valeur d'avant). Jamais de service désactivé : la seule valeur écrite
 /// pour un service est son type de démarrage d'origine dans Windows, par le gestionnaire de services (ChangeServiceConfig, comme « sc config »).
@@ -35,7 +43,12 @@ public static class WindowsDefaults
         " Ce n'est pas un réglage d'Unpark : il vient d'un autre optimiseur ou d'une version modifiée de Windows. " +
         "« Remettre par défaut » remet la valeur de Windows (sauvegardée avant, « Tout annuler » sait revenir en arrière).";
 
+    private const string NoEffectText =
+        " Réglage sans effet mesurable, modifié par un autre outil : il ne casse rien, ce n'est pas compté comme un problème. " +
+        "« Remettre par défaut » remet la valeur de Windows (sauvegardée avant, « Tout annuler » sait revenir en arrière).";
+
     private const int ServiceDisabled = 4;
+    private const int ServiceManual = 3;
 
     public static IReadOnlyList<DefaultDefinition> Definitions { get; } =
     [
@@ -47,6 +60,18 @@ public static class WindowsDefaults
             "Désactivé : Windows ne précharge plus les programmes que tu utilises souvent, ils démarrent plus lentement. Aucun gain de FPS mesurable."),
         Service("rmsvc", "RmSvc", "Service de gestion radio", 3,
             "Désactivé : le mode Avion et les boutons Wi-Fi et Bluetooth des Paramètres rapides peuvent ne plus marcher."),
+        // v1.4.5 : Windows Search (automatique dans Windows) signalé aussi en manuel : l'index n'est plus tenu à jour.
+        Service("wsearch", "WSearch", "Windows Search (indexation)", 2,
+            "Désactivé ou en manuel : la recherche du menu Démarrer, de l'Explorateur et d'Outlook devient lente ou incomplète. " +
+            "Aucun gain de FPS (pour éviter l'indexation pendant le jeu, exclus plutôt tes dossiers de jeux : page Gaming).",
+            flagged: start => start is ServiceDisabled or ServiceManual),
+
+        new(IdPrefix + "prefetch", "Prefetch (préchargement des programmes)",
+            "Coupé : Windows ne prépare plus le lancement des programmes que tu utilises, ils démarrent plus lentement. Aucun gain de FPS, même sur SSD." +
+            NotUnpark + " Redémarrage nécessaire.",
+            true,
+            [new(new(RegHive.LocalMachine, PrefetchKey, "EnablePrefetcher"), RegValue.DWord(3), v => v is null || Number(v) == 3)],
+            _ => true, r => $"EnablePrefetcher = {Show(r.Get(new(RegHive.LocalMachine, PrefetchKey, "EnablePrefetcher")))} (Windows : 3)"),
 
         new(IdPrefix + "maintenance", "Maintenance automatique",
             "Coupée : Windows ne fait plus son entretien (TRIM des SSD, mises à jour des applis, analyses de sécurité, nettoyage)." + NotUnpark,
@@ -57,7 +82,47 @@ public static class WindowsDefaults
 
         Games(),
         ShutdownTimeouts(),
+
+        // ---- Sans effet mesurable (simple information grise) ----
+        Nagle(),
+        new(IdPrefix + "network-throttling", "Network Throttling (NetworkThrottlingIndex)",
+            "Modifié : réglage des anciennes versions de Windows pour la lecture multimédia, sans effet mesurable sur le ping ni sur les FPS." + NoEffectText,
+            true,
+            [new(NetworkThrottling, RegValue.DWord(10), v => v is null || Number(v) == 10)],
+            _ => true, r => $"NetworkThrottlingIndex = {Show(r.Get(NetworkThrottling))} (Windows : 10)", NoEffect: true),
+        new(IdPrefix + "svchost-split", "Regroupement des services (SvcHostSplitThresholdInKB)",
+            "Modifié : Windows regroupe ses services dans moins de processus svchost.exe. Le Gestionnaire des tâches est plus court, mais ni la mémoire libre " +
+            "ni les FPS ne changent de façon mesurable, et un service qui plante peut en entraîner d'autres." + NoEffectText,
+            true,
+            [new(SvcHostSplit, RegValue.DWord(SvcHostSplitWindows), v => v is null || Number(v) == SvcHostSplitWindows)],
+            _ => true, r => $"SvcHostSplitThresholdInKB = {Show(r.Get(SvcHostSplit))} (Windows : {SvcHostSplitWindows})", NoEffect: true),
     ];
+
+    private const string PrefetchKey = @"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters";
+    // Propriétés (et non champs) : lues pendant l'initialisation de Definitions, déclarée plus haut.
+    private static RegPath NetworkThrottling => new(RegHive.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "NetworkThrottlingIndex");
+    private static RegPath SvcHostSplit => new(RegHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control", "SvcHostSplitThresholdInKB");
+    /// <summary>Valeur écrite par l'installation de Windows (0x380000, soit 3,5 Go).</summary>
+    public const int SvcHostSplitWindows = 0x380000;
+    private const string TcpInterfaces = @"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces";
+
+    /// <summary>
+    /// Nagle désactivé (TcpAckFrequency, TCPNoDelay) sur une ou plusieurs cartes réseau. Windows ne définit pas ces valeurs :
+    /// « Remettre par défaut » les supprime.
+    /// </summary>
+    private static DefaultDefinition Nagle()
+    {
+        static IReadOnlyList<DefaultValue> Values(IRegistry r) =>
+            r.SubKeyNames(RegHive.LocalMachine, TcpInterfaces)
+                .SelectMany(i => new[] { "TcpAckFrequency", "TCPNoDelay" }
+                    .Select(n => new DefaultValue(new(RegHive.LocalMachine, $@"{TcpInterfaces}\{i}", n), null, v => v is null)))
+                .ToList();
+        return new(IdPrefix + "nagle", "Algorithme de Nagle (TcpAckFrequency, TCPNoDelay)",
+            "Modifié : la plupart des jeux désactivent déjà Nagle eux-mêmes sur leurs connexions, ce réglage ne change donc pas le ping en jeu." + NoEffectText,
+            true, [], _ => true,
+            r => $"{Values(r).Count(v => r.Get(v.Path) is not null)} valeur(s) ajoutée(s) sur les cartes réseau (Windows : absentes)",
+            NoEffect: true, Dynamic: Values);
+    }
 
     /// <summary>
     /// Modifications présentes sur ce PC (identifiants), dans l'ordre de <see cref="Definitions"/>. <paramref name="registry"/> doit être
@@ -66,7 +131,7 @@ public static class WindowsDefaults
     public static IReadOnlyList<string> Changed(IRegistry registry) =>
         Definitions.Where(d => d.Exists(registry) && !IsDefault(registry, d)).Select(d => d.Id).ToList();
 
-    public static bool IsDefault(IRegistry registry, DefaultDefinition d) => d.Values.All(v => v.IsFine(registry.Get(v.Path)));
+    public static bool IsDefault(IRegistry registry, DefaultDefinition d) => d.ValuesIn(registry).All(v => v.IsFine(registry.Get(v.Path)));
 
     public static DefaultDefinition? Find(string id) => Definitions.FirstOrDefault(d => d.Id == id);
 
@@ -84,16 +149,17 @@ public static class WindowsDefaults
 
     private static RegPath ServiceStart(string service) => new(RegHive.LocalMachine, $@"SYSTEM\CurrentControlSet\Services\{service}", "Start");
 
-    private static DefaultDefinition Service(string id, string service, string name, int windowsStart, string effect)
+    private static DefaultDefinition Service(string id, string service, string name, int windowsStart, string effect, Func<long, bool>? flagged = null)
     {
         var start = ServiceStart(service);
         var windows = windowsStart == 2 ? "automatique" : "manuel";
+        var isFlagged = flagged ?? (s => s == ServiceDisabled);
         return new(IdPrefix + "service-" + id, $"Service « {name} »",
             effect + NotUnpark + " Redémarrage nécessaire.",
             true,
-            [new(start, RegValue.DWord(windowsStart), v => v is null || Number(v) != ServiceDisabled)],
+            [new(start, RegValue.DWord(windowsStart), v => v is null || !isFlagged(Number(v)))],
             r => r.Get(start) is not null, // service absent (retiré par un Windows modifié) : rien à remettre
-            _ => $"Désactivé ({service} ; Windows : démarrage {windows})");
+            r => $"{(r.Get(start) is { } v && Number(v) == ServiceManual ? "En manuel" : "Désactivé")} ({service} ; Windows : démarrage {windows})");
     }
 
     private const string GamesKey = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games";
@@ -165,14 +231,14 @@ public sealed class WindowsDefaultSetting(SettingContext ctx, DefaultDefinition 
 
     public string? NotAppliedDetail()
     {
-        var wrong = Definition.Values.Select(v => (v, Now: ctx.Registry.Get(v.Path))).Where(x => !x.v.IsFine(x.Now))
+        var wrong = Definition.ValuesIn(ctx.Registry).Select(v => (v, Now: ctx.Registry.Get(v.Path))).Where(x => !x.v.IsFine(x.Now))
             .Select(x => $"{ctx.Describe(x.v.Path)} vaut {x.Now?.ToString() ?? "(absente)"} au lieu de {x.v.Default?.ToString() ?? "(absente)"}").ToList();
         return wrong.Count == 0 ? null : string.Join(" ; ", wrong);
     }
 
     public void Apply()
     {
-        foreach (var v in Definition.Values)
+        foreach (var v in Definition.ValuesIn(ctx.Registry))
         {
             var current = ctx.Registry.Get(v.Path);
             if (v.IsFine(current)) continue; // valeur saine : ni sauvegardée ni touchée

@@ -51,6 +51,7 @@ public sealed class ServiceStartRegistry(IRegistry inner, IServiceConfigApi serv
     }
 
     public IReadOnlyList<string> ValueNames(RegHive hive, string key) => inner.ValueNames(hive, key);
+    public IReadOnlyList<string> SubKeyNames(RegHive hive, string key) => inner.SubKeyNames(hive, key);
     public bool IsUserHiveLoaded(string sid) => inner.IsUserHiveLoaded(sid);
 }
 

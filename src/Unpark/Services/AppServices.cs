@@ -66,7 +66,8 @@ public sealed class AppServices
         ScheduledOptimization = new ScheduledOptimizationSetting(Context, new WindowsScheduledOptimizationApi());
         RefreshRate = new RefreshRateChanger(Context, new WindowsDisplayModeApi());
         // Confidentialité et « Désactiver sans désinstaller » : réglages proposés seulement si la fonction existe (Edge, Recall, Windows 10 ou 11).
-        Privacy = PrivacySettings.Create(Context, PrivacyEnvironment.Detect(Registry, WindowsVersionInfo.Read(Registry).Build, System.IO.Directory.Exists));
+        var tasks = new WindowsScheduledTaskApi();
+        Privacy = PrivacySettings.Create(Context, PrivacyEnvironment.Detect(Registry, WindowsVersionInfo.Read(Registry).Build, System.IO.Directory.Exists), tasks);
         // Valeurs de Windows changées par d'autres optimiseurs : remises seulement à la demande depuis le Diagnostic.
         // Types de démarrage des services : lus et remis par le gestionnaire de services de Windows (voir ServiceConfig.cs).
         var services = new WindowsServiceConfigApi();
@@ -81,7 +82,7 @@ public sealed class AppServices
         Updates = new UpdateService(new HttpUpdateClient(AppInfo.Version), Log, Paths.UpdatesDir, AppInfo.Version);
         UpdateInstaller = new UpdateInstaller(Log);
         SystemInfo = new SystemInfoService(new WmiHardwareInfoApi(), Registry, Power, Startup);
-        Diagnostics = new WindowsDiagnostics(Registry, Power, Startup, Commands, Log, Network, SearchIndex, services);
+        Diagnostics = new WindowsDiagnostics(Registry, Power, Startup, Commands, Log, Network, SearchIndex, services, tasks);
         _hags = new Lazy<Task<HagsAdvice>>(() => Task.Run(() =>
         {
             try { return HagsAdvice.For(new WmiHardwareInfoApi().Gpus().Select(g => g.Name)); }

@@ -205,14 +205,14 @@ public sealed class WindowsDefaultsTests : IDisposable
     public void Un_service_n_est_jamais_desactive_ni_mis_en_manuel_s_il_est_automatique_dans_Windows()
     {
         var services = WindowsDefaults.Definitions.SelectMany(d => d.Values).Where(v => v.Path.Key.Contains(@"\Services\")).ToList();
-        Assert.Equal(4, services.Count);
+        Assert.Equal(5, services.Count); // DPS, Spooler, SysMain, RmSvc, WSearch (v1.4.5)
         Assert.All(services, v => Assert.InRange(v.Default!.Number, 2, 3));
     }
 
     [Fact]
     public void Aucun_autre_code_d_Unpark_n_ecrit_ces_valeurs()
     {
-        var pattern = new Regex(@"\b(DPS|Spooler|RmSvc|SysMain)\b|MaintenanceDisabled|Tasks\\\\Games|SystemProfile|WaitToKill|AutoEndTasks|HungAppTimeout", RegexOptions.IgnoreCase);
+        var pattern = new Regex(@"\b(DPS|Spooler|RmSvc|SysMain|WSearch)\b|MaintenanceDisabled|Tasks\\\\Games|SystemProfile|WaitToKill|AutoEndTasks|HungAppTimeout|EnablePrefetcher|SvcHostSplit", RegexOptions.IgnoreCase);
         var offenders = new[] { "Unpark", "Unpark.Core" }
             .SelectMany(p => Directory.EnumerateFiles(Path.Combine(Src(), p), "*.cs", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
@@ -231,6 +231,92 @@ public sealed class WindowsDefaultsTests : IDisposable
         new("Unpark", true, null, null, 0, null, [], false, 0, ChangedDefaults: changed);
 
     private static string Src([CallerFilePath] string file = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, ".."));
+
+    // ---------- v1.4.5 : Prefetch, Windows Search, et réglages sans effet mesurable ----------
+
+    private static readonly RegPath Prefetch = new(RegHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters", "EnablePrefetcher");
+    private static readonly RegPath Throttling = new(RegHive.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "NetworkThrottlingIndex");
+    private static readonly RegPath SvcHost = new(RegHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control", "SvcHostSplitThresholdInKB");
+    private const string Interfaces = @"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces";
+    private static RegPath Nic(string guid, string name) => new(RegHive.LocalMachine, $@"{Interfaces}\{guid}", name);
+
+    private void FreshWindowsV145()
+    {
+        FreshWindows();
+        _svc.Start["WSearch"] = 2;
+        _reg.Values[Prefetch] = RegValue.DWord(3);
+        _reg.Values[Throttling] = RegValue.DWord(10);
+        _reg.Values[SvcHost] = RegValue.DWord(WindowsDefaults.SvcHostSplitWindows);
+        _reg.Values[Nic("{A}", "EnableDHCP")] = RegValue.DWord(1); // valeurs normales d'une carte réseau
+        _reg.Values[Nic("{B}", "EnableDHCP")] = RegValue.DWord(1);
+    }
+
+    [Fact]
+    public void Windows_neuf_v145_rien_de_signale()
+    {
+        FreshWindowsV145();
+        Assert.Empty(WindowsDefaults.Changed(_view));
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void Windows_Search_en_manuel_ou_desactive_et_Prefetch_coupe_en_orange(int start)
+    {
+        FreshWindowsV145();
+        _svc.Start["WSearch"] = start;
+        _reg.Values[Prefetch] = RegValue.DWord(0);
+        var changed = WindowsDefaults.Changed(_view);
+        Assert.Equal(["defaut-windows.service-wsearch", "defaut-windows.prefetch"], changed);
+        var checks = DiagnosticAnalyzer.ForeignChanges(Data(changed.Select(id => new ChangedDefault(id, WindowsDefaults.Find(id)!.Describe(_view))).ToList()));
+        Assert.All(checks, c => Assert.Equal(DiagStatus.Orange, c.Status));
+        Assert.Contains(checks, c => c.Value.StartsWith(start == 3 ? "En manuel" : "Désactivé"));
+
+        var settings = WindowsDefaults.Create(_ctx, _svc);
+        var engine = new SettingsEngine(_ctx, settings, () => DateTime.MinValue);
+        foreach (var id in changed) Assert.True(engine.Apply(settings.Single(s => s.Id == id)).Success, id);
+        Assert.Equal(2, _svc.Start["WSearch"]); // par le gestionnaire de services
+        Assert.Equal(3, _reg.Get(Prefetch)!.Number);
+        Assert.All(engine.RevertAll(), r => Assert.True(r.Success));
+        Assert.Equal(start, _svc.Start["WSearch"]);
+        Assert.Equal(0, _reg.Get(Prefetch)!.Number);
+    }
+
+    [Fact]
+    public void Nagle_Network_Throttling_et_SvcHost_en_simple_information_grise_avec_bouton()
+    {
+        FreshWindowsV145();
+        _reg.Values[Nic("{A}", "TcpAckFrequency")] = RegValue.DWord(1);
+        _reg.Values[Nic("{A}", "TCPNoDelay")] = RegValue.DWord(1);
+        _reg.Values[Throttling] = RegValue.DWord(unchecked((int)0xFFFFFFFF));
+        _reg.Values[SvcHost] = RegValue.DWord(33554432);
+        var before = _reg.Values.ToDictionary(kv => kv.Key, kv => kv.Value);
+
+        var changed = WindowsDefaults.Changed(_view);
+        Assert.Equal(["defaut-windows.nagle", "defaut-windows.network-throttling", "defaut-windows.svchost-split"], changed);
+        var checks = DiagnosticAnalyzer.ForeignChanges(Data(changed.Select(id => new ChangedDefault(id, WindowsDefaults.Find(id)!.Describe(_view))).ToList()));
+        // Ligne verte (aucun problème) + trois lignes grises avec « Remettre par défaut ».
+        Assert.Equal(DiagStatus.Green, checks[0].Status);
+        Assert.All(checks.Skip(1), c =>
+        {
+            Assert.Equal(DiagStatus.Info, c.Status);
+            Assert.IsType<RestoreDefaultAction>(c.Action);
+            Assert.Contains("sans effet mesurable, modifié par un autre outil", c.Explanation);
+        });
+        Assert.Contains(checks, c => c.Value == "2 valeur(s) ajoutée(s) sur les cartes réseau (Windows : absentes)");
+
+        var settings = WindowsDefaults.Create(_ctx, _svc);
+        var engine = new SettingsEngine(_ctx, settings, () => DateTime.MinValue);
+        foreach (var id in changed) Assert.True(engine.Apply(settings.Single(s => s.Id == id)).Success, id);
+        Assert.Null(_reg.Get(Nic("{A}", "TcpAckFrequency"))); // supprimées : Windows ne les définit pas
+        Assert.Null(_reg.Get(Nic("{A}", "TCPNoDelay")));
+        Assert.Equal(10, _reg.Get(Throttling)!.Number);
+        Assert.Equal(WindowsDefaults.SvcHostSplitWindows, _reg.Get(SvcHost)!.Number);
+        Assert.Empty(WindowsDefaults.Changed(_view));
+
+        Assert.All(engine.RevertAll(), r => Assert.True(r.Success));
+        Assert.Equal(before.OrderBy(k => k.Key.ToString()), _reg.Values.OrderBy(k => k.Key.ToString()));
+    }
 }
 
 /// <summary>Faux gestionnaire de services : types de démarrage par nom (absent = service inexistant).</summary>
@@ -246,4 +332,5 @@ public sealed class FakeServiceConfig : IServiceConfigApi
         Changes.Add((service, startType));
         if (!IgnoreChanges.Contains(service)) Start[service] = startType;
     }
+
 }

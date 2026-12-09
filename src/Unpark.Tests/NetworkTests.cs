@@ -422,7 +422,9 @@ public class NetworkTests : IDisposable
         // Seulement dans des commentaires (pour dire qu'on ne les fait pas), jamais dans une chaîne de caractères.
         var placebo = new Regex("\"[^\"\\r\\n]*(TcpAckFrequency|TCPNoDelay|TcpDelAckTicks|NetworkThrottlingIndex|SystemResponsiveness|Tcp1323Opts|DefaultTTL|autotuninglevel|NonBestEffortLimit)[^\"\\r\\n]*\"",
             RegexOptions.IgnoreCase);
-        var offenders = Sources("*.cs").Where(f => placebo.IsMatch(File.ReadAllText(f))).ToList();
+        // Seule exception : la détection du Diagnostic (WindowsDefaults.cs), qui signale ces valeurs quand un autre outil les a écrites
+        // et propose de les supprimer ou de remettre la valeur de Windows. Aucun réglage d'Unpark ne les écrit.
+        var offenders = Sources("*.cs").Where(f => Path.GetFileName(f) != "WindowsDefaults.cs" && placebo.IsMatch(File.ReadAllText(f))).ToList();
         Assert.Empty(offenders);
     }
 

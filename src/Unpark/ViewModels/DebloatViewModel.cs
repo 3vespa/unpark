@@ -107,8 +107,8 @@ public sealed partial class DebloatViewModel : PageViewModel
                 .ToList());
             foreach (var setting in available)
             {
-                var def = (setting as Unpark.Core.Privacy.PrivacySetting)?.Definition ?? (setting as Unpark.Core.Privacy.WarnedPrivacySetting)?.Definition;
-                if (def is null)
+                // Réglages de registre et tâches planifiées de télémétrie : même présentation (groupe, coché par défaut, remarque).
+                if (setting is not Unpark.Core.Privacy.IPrivacyItem def)
                     PrivacyItems.Add(new OneClickItemViewModel(setting, false, Unpark.Core.Network.DeliveryOptimizationSetting.ManagedNote) { Group = "Optimisation de la distribution" });
                 else
                     (def.Section == Unpark.Core.Privacy.PrivacySection.DisableWithoutUninstall ? DisableItems : PrivacyItems)

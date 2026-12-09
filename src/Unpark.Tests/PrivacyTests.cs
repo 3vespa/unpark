@@ -26,12 +26,13 @@ public class PrivacyTests : IDisposable
     {
         Assert.Equal(
         [
-            "privacy.advertisingid", "privacy.settingssuggestions", "privacy.applaunchtracking", "privacy.languagelist", "privacy.inking",
-            "privacy.optionaldiagnostics", "privacy.tailoredexperiences", "privacy.feedbackfrequency", "privacy.ceip", "privacy.activityhistory",
-            "privacy.searchweb", "privacy.searchhighlights", "privacy.startrecommendations", "privacy.startrecentfiles", "privacy.lockscreentips", "privacy.tips",
-            "privacy.recall", "privacy.onlinespeech", "privacy.edgetelemetry",
+            "privacy.advertisingid", "privacy.settingssuggestions", "privacy.sponsoredapps", "privacy.applaunchtracking", "privacy.languagelist", "privacy.inking",
+            "privacy.optionaldiagnostics", "privacy.tailoredexperiences", "privacy.feedbackfrequency", "privacy.ceip", "privacy.improveinking", "privacy.activityhistory",
+            "privacy.searchweb", "privacy.searchhighlights", "privacy.cloudsearch", "privacy.startrecommendations", "privacy.startsuggestions", "privacy.startrecentfiles",
+            "privacy.lockscreentips", "privacy.tips", "privacy.recall", "privacy.onlinespeech", "privacy.edgetelemetry",
             "privacy.app.accountinfo", "privacy.app.contacts", "privacy.app.calendar", "privacy.app.callhistory", "privacy.app.tasks", "privacy.app.appdiagnostics",
             "debloat.widgets", "debloat.newsinterests", "debloat.edgebackground", "debloat.edgestartupboost", "debloat.edgesidebar",
+            "debloat.backgroundapps", "debloat.clicktodo",
         ], PrivacySettings.Definitions.Select(d => d.Id));
         Assert.Equal(["Général", "Entrée manuscrite et saisie", "Diagnostics et commentaires", "Historique des activités", "Recherche",
                 "Menu Démarrer et écran de verrouillage", "Recall", "Voix", "Microsoft Edge", "Autorisations des applis"],
@@ -52,7 +53,8 @@ public class PrivacyTests : IDisposable
         }
         Assert.Contains("Explorateur", Assert.IsAssignableFrom<IWarnedSetting>(settings.Single(s => s.Id == "privacy.startrecentfiles")).Warning);
         Assert.Contains("Windows + H", Assert.IsAssignableFrom<IWarnedSetting>(settings.Single(s => s.Id == "privacy.onlinespeech")).Warning);
-        string[] warned_ = ["privacy.app.contacts", "privacy.app.calendar", "privacy.app.tasks", "privacy.startrecentfiles", "privacy.onlinespeech"];
+        Assert.Contains("WhatsApp", Assert.IsAssignableFrom<IWarnedSetting>(settings.Single(s => s.Id == "debloat.backgroundapps")).Warning);
+        string[] warned_ = ["privacy.app.contacts", "privacy.app.calendar", "privacy.app.tasks", "privacy.startrecentfiles", "privacy.onlinespeech", "debloat.backgroundapps"];
         Assert.All(settings.Where(s => !warned_.Contains(s.Id)), s => Assert.IsNotAssignableFrom<IWarnedSetting>(s));
     }
 
@@ -223,9 +225,11 @@ public class PrivacyTests : IDisposable
         Assert.All(edge.SelectMany(d => d.Changes), c => Assert.Equal(@"SOFTWARE\Policies\Microsoft\Edge", c.Path.Key));
         Assert.All(PrivacySettings.Definitions.Where(d => d.Section == PrivacySection.DisableWithoutUninstall), d => Assert.False(d.DefaultChecked));
         Assert.Equal(["HubsSidebarEnabled"], PrivacySettings.Definitions.Single(d => d.Id == "debloat.edgesidebar").Changes.Select(c => c.Path.Name));
-        // Pas de stratégie des applis en arrière-plan (casse alarmes et notifications), ni de stratégie Copilot obsolète.
-        Assert.DoesNotContain(PrivacySettings.Definitions.SelectMany(d => d.Changes),
-            c => c.Path.Name is "LetAppsRunInBackground" or "TurnOffWindowsCopilot");
+        // Pas de stratégie Copilot obsolète ; applis en arrière-plan (v1.4.5) seulement décochées, avec avertissement.
+        Assert.DoesNotContain(PrivacySettings.Definitions.SelectMany(d => d.Changes), c => c.Path.Name == "TurnOffWindowsCopilot");
+        var background = PrivacySettings.Definitions.Single(d => d.Changes.Any(c => c.Path.Name == "LetAppsRunInBackground"));
+        Assert.Equal(("debloat.backgroundapps", false, 2L), (background.Id, background.DefaultChecked, background.Changes.Single().Desired.Number));
+        Assert.NotNull(background.Warning);
     }
 
     [Fact]
@@ -268,5 +272,99 @@ public class PrivacyTests : IDisposable
         Assert.Contains("PrivacySection.DisableWithoutUninstall ? DisableItems : PrivacyItems", vm);
         var services = File.ReadAllText(Path.Combine(Src(), "Unpark", "Services", "AppServices.cs"));
         Assert.Contains("PrivacySettings.Create(Context, PrivacyEnvironment.Detect(", services);
+    }
+
+    // ---------- v1.4.5 : réglages complémentaires, valeurs d'un Windows neuf, tâches de télémétrie ----------
+
+    private static readonly string[] V145 =
+    [
+        "privacy.sponsoredapps", "privacy.improveinking", "privacy.cloudsearch", "privacy.startsuggestions",
+        "debloat.backgroundapps", "debloat.clicktodo",
+    ];
+
+    [Fact]
+    public void Nouveaux_reglages_connaissent_la_valeur_d_un_Windows_neuf_et_Tout_annuler_y_revient()
+    {
+        var defs = PrivacySettings.Definitions.Where(d => V145.Contains(d.Id)).ToList();
+        Assert.Equal(V145.Length, defs.Count);
+        // Windows neuf : chaque valeur à sa valeur d'origine (absente si null).
+        foreach (var d in defs)
+        {
+            Assert.NotNull(d.WindowsDefaults);
+            Assert.Equal(d.Changes.Count, d.WindowsDefaults!.Count);
+            foreach (var (change, value) in d.Changes.Zip(d.WindowsDefaults))
+                if (value is not null) _reg.Values[change.Path] = value;
+        }
+        var fresh = _reg.Values.ToDictionary(kv => kv.Key, kv => kv.Value);
+
+        var settings = PrivacySettings.Create(Ctx, PrivacyEnvironment.All).Where(s => V145.Contains(s.Id)).ToList();
+        var engine = new SettingsEngine(Ctx, settings, () => DateTime.UtcNow);
+        Assert.All(settings, s => Assert.True(engine.Apply(s).Success, s.Id));
+        Assert.All(settings, s => Assert.True(s.IsApplied(), s.Id));
+        Assert.All(engine.RevertAll(), r => Assert.True(r.Success));
+        Assert.Equal(fresh.OrderBy(k => k.Key.ToString()), _reg.Values.OrderBy(k => k.Key.ToString()));
+    }
+
+    [Fact]
+    public void Valeurs_v145_verifiees_et_coches_par_defaut()
+    {
+        PrivacyDef D(string id) => PrivacySettings.Definitions.Single(d => d.Id == id);
+        Assert.Equal(["SilentInstalledAppsEnabled", "OemPreInstalledAppsEnabled", "PreInstalledAppsEnabled"], D("privacy.sponsoredapps").Changes.Select(c => c.Path.Name));
+        Assert.Equal(@"Software\Microsoft\Input\TIPC", D("privacy.improveinking").Changes.Single().Path.Key);
+        Assert.Equal(["IsMSACloudSearchEnabled", "IsAADCloudSearchEnabled"], D("privacy.cloudsearch").Changes.Select(c => c.Path.Name));
+        Assert.Equal("SystemPaneSuggestionsEnabled", D("privacy.startsuggestions").Changes.Single().Path.Name);
+        Assert.All(D("debloat.clicktodo").Changes, c => Assert.Equal(("DisableClickToDo", 1L), (c.Path.Name, c.Desired.Number)));
+        Assert.Equal(PrivacyRequirement.CopilotPlus, D("debloat.clicktodo").Requires);
+        Assert.True(new[] { "privacy.sponsoredapps", "privacy.improveinking", "privacy.cloudsearch", "privacy.startsuggestions" }.All(id => D(id).DefaultChecked));
+        Assert.False(D("debloat.clicktodo").DefaultChecked);
+        // Sans source Microsoft fiable : jamais écrits.
+        Assert.DoesNotContain(PrivacySettings.Definitions.SelectMany(d => d.Changes), c => c.Path.Name is "EnablePromotionalAppsForShare" or "ShowCopilotNudges");
+        Assert.NotNull(Setting("debloat.clicktodo", Win10NoEdge).UnavailableReason());
+    }
+
+    [Fact]
+    public void Taches_de_telemetrie_desactivees_jamais_supprimees_et_remises_comme_avant()
+    {
+        var tasks = new FakeTaskApi();
+        var telemetry = TelemetryTasks.Definitions.Single(d => d.Id == "privacy.tasks.telemetry");
+        foreach (var t in telemetry.Tasks.Where(t => !t.EndsWith("ProgramDataUpdater"))) tasks.State[t] = true; // ProgramDataUpdater absente (Windows récent)
+        tasks.State[@"\Microsoft\Windows\Autochk\Proxy"] = false; // déjà désactivée avant Unpark
+        tasks.State[TelemetryTasks.Appraiser] = true;
+        var before = new Dictionary<string, bool>(tasks.State);
+
+        var settings = PrivacySettings.Create(Ctx, PrivacyEnvironment.All, tasks).OfType<ScheduledTasksSetting>().ToList();
+        Assert.Equal(["privacy.tasks.telemetry", "privacy.tasks.appraiser"], settings.Select(s => s.Id));
+        Assert.True(settings[0].DefaultChecked);
+        Assert.False(settings[1].DefaultChecked);
+        Assert.Contains("CompatTelRunner", settings[1].Description);
+
+        var engine = new SettingsEngine(Ctx, settings, () => DateTime.UtcNow);
+        Assert.All(settings, s => Assert.True(engine.Apply(s).Success, s.Id));
+        Assert.All(tasks.State.Values, enabled => Assert.False(enabled));
+        Assert.DoesNotContain(@"\Microsoft\Windows\Application Experience\ProgramDataUpdater", tasks.State.Keys); // jamais créée
+
+        Assert.All(engine.RevertAll(), r => Assert.True(r.Success));
+        Assert.Equal(before, tasks.State); // Proxy reste désactivée, comme avant
+        Assert.Empty(tasks.Deleted);
+    }
+
+    [Fact]
+    public void Taches_absentes_reglage_non_propose()
+    {
+        var settings = PrivacySettings.Create(Ctx, PrivacyEnvironment.All, new FakeTaskApi()).OfType<ScheduledTasksSetting>().ToList();
+        Assert.All(settings, s => Assert.NotNull(s.UnavailableReason()));
+        Assert.All(settings, s => Assert.False(s.IsApplied()));
+    }
+
+    private sealed class FakeTaskApi : IScheduledTaskApi
+    {
+        public Dictionary<string, bool> State { get; } = [];
+        public List<string> Deleted { get; } = [];
+        public bool? IsEnabled(string path) => State.TryGetValue(path, out var e) ? e : null;
+        public void SetEnabled(string path, bool enabled)
+        {
+            if (!State.ContainsKey(path)) throw new InvalidOperationException("tâche absente");
+            State[path] = enabled;
+        }
     }
 }

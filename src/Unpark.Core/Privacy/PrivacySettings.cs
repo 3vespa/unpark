@@ -13,16 +13,30 @@ namespace Unpark.Core.Privacy;
 /// <param name="Note">Remarque affichée sous le réglage (ce qu'on perd, limite de Windows Famille…).</param>
 /// <param name="Section">Section de la page Debloat : Confidentialité, ou « Désactiver sans désinstaller ».</param>
 /// <param name="Requires">Fonction de Windows sans laquelle le réglage n'est pas proposé (Edge, Recall, Windows 10 ou 11).</param>
+/// <param name="WindowsDefaults">
+/// Valeur de chaque changement dans un Windows neuf (même ordre que <paramref name="Changes"/>), null = valeur absente. Renseignée à partir
+/// de la v1.4.5 : les tests vérifient que « Tout annuler » remet exactement ces valeurs sur un PC neuf.
+/// </param>
 public sealed record PrivacyDef(
     string Id, string Group, string Name, string Description, IReadOnlyList<RegistryChange> Changes,
     RegPath? ManagedPolicy = null, bool DefaultChecked = true, string? Note = null, string? Warning = null,
-    PrivacySection Section = PrivacySection.Privacy, PrivacyRequirement Requires = PrivacyRequirement.None);
+    PrivacySection Section = PrivacySection.Privacy, PrivacyRequirement Requires = PrivacyRequirement.None,
+    IReadOnlyList<RegValue?>? WindowsDefaults = null);
+
+/// <summary>Une ligne des sections Confidentialité et « Désactiver sans désinstaller » de la page Debloat.</summary>
+public interface IPrivacyItem
+{
+    PrivacySection Section { get; }
+    string Group { get; }
+    bool DefaultChecked { get; }
+    string? Note { get; }
+}
 
 /// <summary>Section de la page Debloat où le réglage est affiché.</summary>
 public enum PrivacySection { Privacy, DisableWithoutUninstall }
 
 /// <summary>Fonction de Windows nécessaire pour proposer un réglage.</summary>
-public enum PrivacyRequirement { None, Windows10, Windows11, Edge, Recall }
+public enum PrivacyRequirement { None, Windows10, Windows11, Edge, Recall, CopilotPlus }
 
 /// <summary>Ce que le PC contient, pour ne proposer que les réglages qui ont un effet.</summary>
 public sealed record PrivacyEnvironment(bool IsWindows11, bool EdgeInstalled, bool RecallPresent)
@@ -36,6 +50,8 @@ public sealed record PrivacyEnvironment(bool IsWindows11, bool EdgeInstalled, bo
         PrivacyRequirement.Windows11 when !IsWindows11 => "Réglage de Windows 11 seulement.",
         PrivacyRequirement.Edge when !EdgeInstalled => "Microsoft Edge n'est pas installé.",
         PrivacyRequirement.Recall when !RecallPresent => "Recall n'est pas présent sur ce PC.",
+        // Click to Do fait partie des fonctions IA des PC Copilot+, livrées dans le même paquet système que Recall.
+        PrivacyRequirement.CopilotPlus when !RecallPresent => "Les fonctions IA des PC Copilot+ (Click to Do) ne sont pas présentes sur ce PC.",
         _ => null,
     };
 
@@ -94,6 +110,12 @@ public static class PrivacySettings
 
     private static RegistryChange Dword(RegHive hive, string key, string name, int value) => new(new RegPath(hive, key, name), RegValue.DWord(value));
     private static RegistryChange Edge(string name) => Dword(RegHive.LocalMachine, EdgePolicies, name, 0);
+    private static RegValue On => RegValue.DWord(1);
+
+    /// <summary>Avertissement des applications en arrière-plan.</summary>
+    public const string BackgroundAppsWarning =
+        "Les applis du Microsoft Store (WhatsApp, Teams, Courrier, Horloge…) ne pourront plus tourner en arrière-plan : plus de notifications " +
+        "ni d'alarmes quand elles sont fermées. Les programmes classiques (Discord, Steam…) ne sont pas concernés. « Réactiver » rétablit tout. Continuer ?";
     private static RegistryChange Deny(string capability) => new(new RegPath(RegHive.CurrentUser, $@"{Consent}\{capability}", "Value"), RegValue.String("Deny"));
     private static RegPath AppPolicy(string name) => new(RegHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\AppPrivacy", name);
 
@@ -115,6 +137,14 @@ public static class PrivacySettings
                 Dword(RegHive.CurrentUser, CdmKey, "SubscribedContent-353694Enabled", 0),
                 Dword(RegHive.CurrentUser, CdmKey, "SubscribedContent-353696Enabled", 0),
             ]),
+        new("privacy.sponsoredapps", "Général", "Installation automatique d'applis sponsorisées désactivée",
+            "Windows n'installe plus tout seul des applis et jeux mis en avant (Candy Crush, TikTok…) ni les applis proposées par le fabricant du PC. " +
+            "Les applis déjà installées restent (elles se retirent plus haut, dans le Debloat).",
+            [
+                Dword(RegHive.CurrentUser, CdmKey, "SilentInstalledAppsEnabled", 0),
+                Dword(RegHive.CurrentUser, CdmKey, "OemPreInstalledAppsEnabled", 0),
+                Dword(RegHive.CurrentUser, CdmKey, "PreInstalledAppsEnabled", 0),
+            ], WindowsDefaults: [On, On, On]),
         new("privacy.applaunchtracking", "Général", "Suivi des lancements d'applis désactivé",
             "Windows ne note plus quelles applis tu lances. Tu perds seulement la liste « Les plus utilisées » du menu Démarrer et de la recherche.",
             [Dword(RegHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "Start_TrackProgs", 0)]),
@@ -147,6 +177,10 @@ public static class PrivacySettings
             "Stratégie officielle « Désactiver le programme d'amélioration de l'expérience utilisateur Windows ». Ancien programme : sur Windows 10 et 11, " +
             "l'essentiel passe déjà par les données de diagnostic, l'effet est donc faible.",
             [Dword(RegHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\SQMClient\Windows", "CEIPEnable", 0)]),
+        new("privacy.improveinking", "Diagnostics et commentaires", "Envoi de ce que tu écris et tapes désactivé",
+            "Windows n'envoie plus à Microsoft ce que tu tapes ou écris au stylet pour améliorer la reconnaissance (Paramètres → Confidentialité et sécurité → " +
+            "Diagnostics et commentaires → Améliorer l'écriture manuscrite et la saisie).",
+            [Dword(RegHive.CurrentUser, @"Software\Microsoft\Input\TIPC", "Enabled", 0)], WindowsDefaults: [On]),
 
         // ---- Historique des activités ----
         new("privacy.activityhistory", "Historique des activités", "Historique des activités désactivé",
@@ -166,6 +200,14 @@ public static class PrivacySettings
         new("privacy.searchhighlights", "Recherche", "Points forts de la recherche désactivés",
             "Plus d'illustrations ni de contenus du jour (fêtes, actualités) dans la zone de recherche (Paramètres → Recherche → Afficher les points forts de la recherche).",
             [Dword(RegHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\SearchSettings", "IsDynamicSearchBoxEnabled", 0)]),
+        new("privacy.cloudsearch", "Recherche", "Recherche dans le cloud coupée dans le menu Démarrer",
+            "La recherche du menu Démarrer ne cherche plus dans tes fichiers OneDrive, Outlook ou Bing liés à ton compte Microsoft ou à ton compte professionnel " +
+            "(Paramètres → Confidentialité et sécurité → Autorisations de recherche → Recherche de contenu dans le cloud).",
+            [
+                Dword(RegHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\SearchSettings", "IsMSACloudSearchEnabled", 0),
+                Dword(RegHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\SearchSettings", "IsAADCloudSearchEnabled", 0),
+            ], Note: "Tes fichiers OneDrive et tes mails Outlook n'apparaissent plus dans la recherche du menu Démarrer (ils restent dans l'Explorateur et dans Outlook).",
+            WindowsDefaults: [On, On]),
 
         // ---- Menu Démarrer et écran de verrouillage ----
         new("privacy.startrecommendations", "Menu Démarrer et écran de verrouillage", "Recommandations du menu Démarrer désactivées",
@@ -174,6 +216,9 @@ public static class PrivacySettings
                 Dword(RegHive.CurrentUser, AdvancedKey, "Start_IrisRecommendations", 0),
                 Dword(RegHive.CurrentUser, AdvancedKey, "Start_AccountNotifications", 0),
             ], Requires: PrivacyRequirement.Windows11),
+        new("privacy.startsuggestions", "Menu Démarrer et écran de verrouillage", "Suggestions d'applis dans le menu Démarrer désactivées",
+            "Le menu Démarrer n'affiche plus de suggestions d'applis à installer (Windows 10 : « Afficher occasionnellement des suggestions dans le menu Démarrer »).",
+            [Dword(RegHive.CurrentUser, CdmKey, "SystemPaneSuggestionsEnabled", 0)], WindowsDefaults: [On]),
         new("privacy.startrecentfiles", "Menu Démarrer et écran de verrouillage", "Fichiers récents cachés dans le menu Démarrer",
             "Le menu Démarrer n'affiche plus les fichiers que tu as ouverts récemment (Paramètres → Personnalisation → Démarrer).",
             [Dword(RegHive.CurrentUser, AdvancedKey, "Start_TrackDocs", 0)],
@@ -258,16 +303,32 @@ public static class PrivacySettings
             [Edge("HubsSidebarEnabled")],
             DefaultChecked: false, Note: "Décoché par défaut. " + EdgeManagedNote,
             Section: PrivacySection.DisableWithoutUninstall, Requires: PrivacyRequirement.Edge),
+        new("debloat.backgroundapps", "Applications du Store", "Applications du Store en arrière-plan désactivées",
+            "Les applis du Microsoft Store ne tournent plus quand elles sont fermées : moins de processus en arrière-plan. " +
+            "Stratégie officielle « Autoriser les applications Windows à s'exécuter en arrière-plan » réglée sur « Forcer le refus ».",
+            [Dword(RegHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\AppPrivacy", "LetAppsRunInBackground", 2)],
+            DefaultChecked: false, Note: "Décoché par défaut : les applis du Store (WhatsApp, Teams…) ne notifient plus quand elles sont fermées, et les alarmes de l'Horloge ne sonnent plus.",
+            Warning: BackgroundAppsWarning, Section: PrivacySection.DisableWithoutUninstall, WindowsDefaults: [null]),
+        new("debloat.clicktodo", "IA de Windows", "Click to Do désactivé",
+            "Plus de Click to Do (Windows + clic, ou Windows + Q) qui analyse ce qui est affiché à l'écran pour proposer des actions et des suggestions de Copilot. " +
+            "Stratégie officielle « Désactiver Click to Do » ; rien n'est désinstallé.",
+            [
+                Dword(RegHive.CurrentUser, @"Software\Policies\Microsoft\Windows\WindowsAI", "DisableClickToDo", 1),
+                Dword(RegHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsAI", "DisableClickToDo", 1),
+            ], DefaultChecked: false, Note: "Décoché par défaut. Seulement sur les PC Copilot+, où Click to Do existe.",
+            Section: PrivacySection.DisableWithoutUninstall, Requires: PrivacyRequirement.CopilotPlus, WindowsDefaults: [null, null]),
     ];
 
     /// <summary>
     /// Réglages des sections Confidentialité et « Désactiver sans désinstaller » (l'Optimisation de la distribution, déjà dans Gaming,
     /// est ajoutée par l'interface). Tous sont créés, même absents de ce PC, pour que « Tout annuler » les défasse toujours.
     /// </summary>
-    public static IReadOnlyList<ISetting> Create(SettingContext ctx, PrivacyEnvironment? environment = null) =>
+    public static IReadOnlyList<ISetting> Create(SettingContext ctx, PrivacyEnvironment? environment = null, IScheduledTaskApi? tasks = null) =>
         Definitions.Select(d => d.Warning is null
-            ? (ISetting)new PrivacySetting(ctx, d, environment)
-            : new WarnedPrivacySetting(ctx, d, environment)).ToList();
+                ? (ISetting)new PrivacySetting(ctx, d, environment)
+                : new WarnedPrivacySetting(ctx, d, environment))
+            .Concat(tasks is null ? [] : TelemetryTasks.Definitions.Select(d => (ISetting)new ScheduledTasksSetting(ctx, tasks, d)))
+            .ToList();
 
     /// <summary>Le réglage est-il déjà en place (lecture seule, pour le Diagnostic) ?</summary>
     public static bool IsApplied(IRegistry registry, PrivacyDef def) => PrivacySetting.IsAppliedIn(registry, def);
@@ -281,11 +342,15 @@ public static class PrivacySettings
 
 /// <summary>Un réglage de confidentialité (valeurs de registre de Paramètres), jamais contre une stratégie d'organisation.</summary>
 public sealed class PrivacySetting(SettingContext ctx, PrivacyDef def, PrivacyEnvironment? environment = null)
-    : RegistrySetting(ctx, def.Id, def.Name, def.Description, requiresRestart: false, def.Changes), IConditionalSetting
+    : RegistrySetting(ctx, def.Id, def.Name, def.Description, requiresRestart: false, def.Changes), IConditionalSetting, IPrivacyItem
 {
     private readonly SettingContext _ctx = ctx;
     private readonly PrivacyEnvironment _env = environment ?? PrivacyEnvironment.All;
     public PrivacyDef Definition { get; } = def;
+    public PrivacySection Section => Definition.Section;
+    public string Group => Definition.Group;
+    public bool DefaultChecked => Definition.DefaultChecked;
+    public string? Note => Definition.Note;
 
     /// <summary>Autorisations : coupées aussi si l'accès est déjà coupé pour tout le PC (Paramètres, partie « appareil »).</summary>
     internal static bool IsAppliedIn(IRegistry r, PrivacyDef d)
@@ -318,10 +383,15 @@ public sealed class PrivacySetting(SettingContext ctx, PrivacyDef def, PrivacyEn
 }
 
 /// <summary>Variante avec confirmation (autorisations utilisées par Courrier, Calendrier, Teams…).</summary>
-public sealed class WarnedPrivacySetting(SettingContext ctx, PrivacyDef def, PrivacyEnvironment? environment = null) : ISetting, IConditionalSetting, IWarnedSetting
+public sealed class WarnedPrivacySetting(SettingContext ctx, PrivacyDef def, PrivacyEnvironment? environment = null)
+    : ISetting, IConditionalSetting, IWarnedSetting, IPrivacyItem
 {
     private readonly PrivacySetting _inner = new(ctx, def, environment);
     public PrivacyDef Definition => def;
+    public PrivacySection Section => def.Section;
+    public string Group => def.Group;
+    public bool DefaultChecked => def.DefaultChecked;
+    public string? Note => def.Note;
     public string Id => _inner.Id;
     public string Name => _inner.Name;
     public string Description => _inner.Description;

@@ -597,14 +597,16 @@ public static class DiagnosticAnalyzer
     public static IReadOnlyList<DiagCheck> ForeignChanges(WindowsData? w)
     {
         if (w?.ChangedDefaults is not { } changed) return [];
-        if (changed.Count == 0)
-            return [new("Réglages système de Windows", DiagStatus.Green, "Valeurs de Windows",
-                "Aucune modification déconseillée d'un autre optimiseur : services de diagnostic, d'impression, de préchargement des applis et de gestion radio actifs, " +
-                "maintenance automatique active, priorités du planificateur multimédia et délais d'arrêt de Windows.")];
-        return changed.Select(c => WindowsDefaults.Find(c.Id) is { } d
-                ? new DiagCheck(d.Title, DiagStatus.Orange, c.Value, d.Explanation) { Action = new RestoreDefaultAction(d.Id) }
+        // Réglages sans effet mesurable (Nagle…) : simple information grise, jamais comptée comme un problème.
+        var lines = changed.Select(c => WindowsDefaults.Find(c.Id) is { } d
+                ? new DiagCheck(d.Title, d.NoEffect ? DiagStatus.Info : DiagStatus.Orange, c.Value, d.Explanation) { Action = new RestoreDefaultAction(d.Id) }
                 : null)
             .OfType<DiagCheck>().ToList();
+        if (lines.All(l => l.Status == DiagStatus.Info))
+            lines.Insert(0, new("Réglages système de Windows", DiagStatus.Green, "Valeurs de Windows",
+                "Aucune modification déconseillée d'un autre optimiseur : services de diagnostic, d'impression, de préchargement des applis, de gestion radio " +
+                "et de recherche actifs, Prefetch et maintenance automatique actifs, priorités du planificateur multimédia et délais d'arrêt de Windows."));
+        return lines;
     }
 
     // ---------- Réseau ----------

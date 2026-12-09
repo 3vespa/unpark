@@ -24,7 +24,7 @@ namespace Unpark.Core.Diagnostics;
 [SupportedOSPlatform("windows")]
 public sealed class WindowsDiagnostics(
     IRegistry registry, IPowerApi power, StartupService startup, ICommandRunner commands, IActionLog log, INetworkApi network,
-    Unpark.Core.Gaming.ISearchIndexApi searchIndex, IServiceConfigApi services)
+    Unpark.Core.Gaming.ISearchIndexApi searchIndex, IServiceConfigApi services, Unpark.Core.Privacy.IScheduledTaskApi? tasks = null)
 {
     private const string PingTarget = NetworkLatency.PingTarget;
     private static readonly TimeSpan CpuSample = TimeSpan.FromSeconds(30);
@@ -272,10 +272,12 @@ public sealed class WindowsDiagnostics(
             PrivacyApplied: PrivacyDefinitions(registry, build).Count(d => Unpark.Core.Privacy.PrivacySettings.IsApplied(registry, d))
                 + (registry.Get(Unpark.Core.Network.DeliveryOptimizationSetting.PolicyPath) is { } dop && Unpark.Core.Network.DeliveryOptimizationSetting.IsNoPeering(dop.Number) ? 1 : 0),
             PrivacyTotal: PrivacyDefinitions(registry, build).Count + 1,
-            PrivacyRecommendedApplied: PrivacyDefinitions(registry, build).Count(d => d.DefaultChecked && Unpark.Core.Privacy.PrivacySettings.IsApplied(registry, d)),
-            PrivacyRecommendedTotal: PrivacyDefinitions(registry, build).Count(d => d.DefaultChecked),
+            PrivacyRecommendedApplied: PrivacyDefinitions(registry, build).Count(d => d.DefaultChecked && Unpark.Core.Privacy.PrivacySettings.IsApplied(registry, d))
+                + TaskGroups().Count(t => t.Def.DefaultChecked && t.Applied),
+            PrivacyRecommendedTotal: PrivacyDefinitions(registry, build).Count(d => d.DefaultChecked) + TaskGroups().Count(t => t.Def.DefaultChecked),
             // Optionnels (décochés par défaut) pas encore appliqués, envoi P2P des mises à jour compris.
             PrivacyOptionalAvailable: PrivacyDefinitions(registry, build).Count(d => !d.DefaultChecked && !Unpark.Core.Privacy.PrivacySettings.IsApplied(registry, d))
+                + TaskGroups().Count(t => !t.Def.DefaultChecked && !t.Applied)
                 + (registry.Get(Unpark.Core.Network.DeliveryOptimizationSetting.PolicyPath) is { } dop2 && Unpark.Core.Network.DeliveryOptimizationSetting.IsNoPeering(dop2.Number) ? 0 : 1),
             WindowsEdition: registry.Get(new RegPath(RegHive.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "EditionID"))?.Text,
             Hibernation: registry.Get(TrueShutdownSetting.HibernateEnabled) is not { Number: 0 },
@@ -612,6 +614,25 @@ public sealed class WindowsDiagnostics(
     [DllImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetSystemTimes(out long idleTime, out long kernelTime, out long userTime);
+
+    /// <summary>Tâches de télémétrie présentes sur ce PC (lecture seule) : groupe, et toutes ses tâches présentes désactivées.</summary>
+    private IReadOnlyList<(Unpark.Core.Privacy.TaskGroupDef Def, bool Applied)> TaskGroups()
+    {
+        if (tasks is null) return [];
+        try
+        {
+            return Unpark.Core.Privacy.TelemetryTasks.Definitions
+                .Select(d => (Def: d, States: d.Tasks.Select(t => tasks.IsEnabled(t)).OfType<bool>().ToList()))
+                .Where(x => x.States.Count > 0)
+                .Select(x => (x.Def, x.States.All(e => !e)))
+                .ToList();
+        }
+        catch (Exception e)
+        {
+            log.Warn($"Diagnostic : tâches planifiées illisibles ({e.Message})");
+            return [];
+        }
+    }
 
     /// <summary>Réglages de la section Confidentialité proposés sur ce PC.</summary>
     internal static IReadOnlyList<Unpark.Core.Privacy.PrivacyDef> PrivacyDefinitions(IRegistry registry, int build)

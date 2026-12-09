@@ -76,6 +76,14 @@ public sealed class WindowsRegistry(string? userSid = null) : IRegistry
         return k?.GetValueNames().Where(n => n.Length > 0).ToList() ?? [];
     }
 
+    public IReadOnlyList<string> SubKeyNames(RegHive hive, string key)
+    {
+        var (root, sub) = Locate(hive, key, null);
+        using var _ = root;
+        using var k = root.OpenSubKey(sub);
+        return k?.GetSubKeyNames().ToList() ?? [];
+    }
+
     public void Delete(RegPath path)
     {
         var (root, sub) = Locate(path.Hive, path.Key, path.UserSid);

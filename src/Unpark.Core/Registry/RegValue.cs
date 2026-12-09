@@ -100,6 +100,8 @@ public interface IRegistry
     void Delete(RegPath path);
     /// <summary>Noms des valeurs d'une clé (vide si la clé n'existe pas).</summary>
     IReadOnlyList<string> ValueNames(RegHive hive, string key);
+    /// <summary>Noms des sous-clés d'une clé (vide si la clé n'existe pas).</summary>
+    IReadOnlyList<string> SubKeyNames(RegHive hive, string key);
     /// <summary>Le profil de ce compte (SID) est-il chargé dans HKEY_USERS (session ouverte) ?</summary>
     bool IsUserHiveLoaded(string sid) => true;
 }
