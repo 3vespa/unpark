@@ -520,9 +520,10 @@ public static class DiagnosticAnalyzer
 
         if (w.GameBarCaptures is { } captures)
             checks.Add(w.GameBarBackgroundRecording == true
-                ? new("Captures de la Xbox Game Bar", DiagStatus.Orange, "Enregistrement en arrière-plan actif",
+                ? new DiagCheck("Captures de la Xbox Game Bar", DiagStatus.Orange, "Enregistrement en arrière-plan actif",
                     "La Game Bar enregistre en continu les dernières minutes de jeu : quelques % de FPS et des écritures sur le disque en plus. " +
-                    "Désactive-le si tu ne t'en sers pas.", DiagFix.Gaming)
+                    "Désactive-le si tu ne t'en sers pas (« Tout annuler » le réactive).", DiagFix.Gaming)
+                    { Action = new RestoreDefaultAction(WindowsDefaults.GameBarId, "Couper l'enregistrement", "Enregistrement en arrière-plan coupé") }
                 : captures
                     ? new("Captures de la Xbox Game Bar", DiagStatus.Info, "À la demande seulement",
                         "Pas d'enregistrement en arrière-plan : les captures ne se font que quand tu les demandes (Win+Alt+R). Tu peux aussi les couper complètement.",
@@ -736,6 +737,12 @@ public static class DiagnosticAnalyzer
             return new(title, DiagStatus.Info, "Imposé par une stratégie" + sent, "Réglé par une stratégie de groupe (PC d'entreprise ou d'école) : Unpark n'y touche pas.");
         if (d.SettingsMode == 0)
             return new(title, DiagStatus.Green, "Désactivé dans Paramètres" + sent, "Windows ne partage pas ses mises à jour avec d'autres PC.");
+        // v1.4.5 : « PC sur Internet » (Windows : « PC de mon réseau local »).
+        if (d.SettingsMode == DeliveryOptimizationLanSetting.Internet)
+            return new DiagCheck(title, DiagStatus.Orange, "Activé avec des PC sur Internet" + sent,
+                "Windows envoie des morceaux de ses mises à jour à des inconnus sur Internet : ta connexion montante peut être occupée pendant une partie. " +
+                "Par défaut, Windows ne partage qu'avec les PC de ton réseau local. Redémarrage nécessaire ; « Tout annuler » remet l'ancien choix.")
+                { Action = new RestoreDefaultAction(WindowsDefaults.DeliveryInternetId, "Repasser sur réseau local", "PC de mon réseau local") };
         if (d.UploadedThisMonthBytes is > 100L * 1024 * 1024)
             return new(title, DiagStatus.Orange, "Activé" + sent,
                 "Windows envoie des morceaux de ses mises à jour à d'autres PC (Optimisation de la distribution). Il limite cet envoi, mais il peut occuper " +

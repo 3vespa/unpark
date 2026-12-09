@@ -56,7 +56,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
         RefreshRateAction r => $"Passer à {r.TargetHz} Hz",
         DriverPageAction => "Mettre à jour",
         MemoryIntegrityReenableAction => "Réactiver",
-        RestoreDefaultAction => "Remettre par défaut",
+        RestoreDefaultAction d => d.Label ?? "Remettre par défaut",
         BufferbloatTestAction => _tested ? "Refaire le test" : "Tester",
         _ => _check.Fix switch
         {
@@ -189,7 +189,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
         await SafetyFlow.ApplyAsync(setting);
         if (!await Task.Run(setting.IsApplied)) return; // échec ou abandon : le récapitulatif l'a déjà expliqué
         Status = DiagStatus.Green;
-        Value = "Valeur de Windows remise";
+        Value = action.Done ?? "Valeur de Windows remise";
         Explanation = "Remise par Unpark" + (setting.RequiresRestart ? " : redémarre le PC pour qu'elle prenne effet" : "") +
                       ". Pour revenir à l'ancienne valeur : Accueil → Tout annuler.";
         Action = null;

@@ -269,6 +269,8 @@ public class SessionUserTests : IDisposable
         public void SetMouse(MouseParams value) => Current = value; // la session change, le profil (registre) non
         public bool GetEffect(VisualEffect effect) => false;
         public void SetEffect(VisualEffect effect, bool on) { }
+        public uint GetAccessFlags(AccessFeature feature) => 0;
+        public void SetAccessFlags(AccessFeature feature, uint flags) { }
     }
 
     private sealed class ThrowingCheck : ISetting

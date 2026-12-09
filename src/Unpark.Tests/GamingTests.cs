@@ -24,6 +24,14 @@ public sealed class FakeSystemUi(FakeRegistry reg) : ISystemUiApi
     public void SetEffect(VisualEffect effect, bool on) => Effects[effect.SetAction] = on;
 
     private int Int(string name) => int.Parse(reg.Get(new RegPath(RegHive.CurrentUser, Mouse, name))?.Text ?? "0");
+
+    /// <summary>Indicateurs d'accessibilité de la session (valeurs de Windows par défaut au départ).</summary>
+    public Dictionary<AccessFeature, uint> Access { get; } = new()
+    {
+        [AccessFeature.StickyKeys] = 510, [AccessFeature.FilterKeys] = 126, [AccessFeature.ToggleKeys] = 62,
+    };
+    public uint GetAccessFlags(AccessFeature feature) => Access[feature];
+    public void SetAccessFlags(AccessFeature feature, uint flags) => Access[feature] = flags;
 }
 
 public class GamingTests : IDisposable

@@ -17,7 +17,14 @@ public interface ISystemUiApi
     void SetMouse(MouseParams value);
     bool GetEffect(VisualEffect effect);
     void SetEffect(VisualEffect effect, bool on);
+    /// <summary>Indicateurs (dwFlags) d'une fonction d'accessibilité dans la session (SystemParametersInfo).</summary>
+    uint GetAccessFlags(AccessFeature feature);
+    /// <summary>Change les indicateurs dans la session seulement (le profil de l'utilisateur est écrit par le réglage lui-même).</summary>
+    void SetAccessFlags(AccessFeature feature, uint flags);
 }
+
+/// <summary>Fonctions d'accessibilité dont Unpark coupe seulement le raccourci clavier.</summary>
+public enum AccessFeature { StickyKeys, FilterKeys, ToggleKeys }
 
 [SupportedOSPlatform("windows")]
 public sealed class WindowsSystemUiApi : ISystemUiApi
@@ -70,6 +77,33 @@ public sealed class WindowsSystemUiApi : ISystemUiApi
     }
 
     private static InvalidOperationException Fail(VisualEffect e) => new($"Windows a refusé l'effet « {e.Label} ».");
+
+    // STICKYKEYS et TOGGLEKEYS : cbSize + dwFlags (8 octets) ; FILTERKEYS : cbSize, dwFlags et 4 délais (24 octets).
+    private static (uint Get, uint Set, int Ints) Spi(AccessFeature f) => f switch
+    {
+        AccessFeature.StickyKeys => (0x003A, 0x003B, 2), // SPI_GETSTICKYKEYS / SPI_SETSTICKYKEYS
+        AccessFeature.FilterKeys => (0x0032, 0x0033, 6), // SPI_GETFILTERKEYS / SPI_SETFILTERKEYS
+        _ => (0x0034, 0x0035, 2),                         // SPI_GETTOGGLEKEYS / SPI_SETTOGGLEKEYS
+    };
+
+    private static int[] ReadAccess(AccessFeature feature)
+    {
+        var (get, _, ints) = Spi(feature);
+        var data = new int[ints];
+        data[0] = ints * 4;
+        if (!SystemParametersInfo(get, (uint)data[0], data, 0)) throw new InvalidOperationException($"Lecture de {feature} impossible.");
+        return data;
+    }
+
+    public uint GetAccessFlags(AccessFeature feature) => unchecked((uint)ReadAccess(feature)[1]);
+
+    public void SetAccessFlags(AccessFeature feature, uint flags)
+    {
+        var data = ReadAccess(feature);
+        data[1] = unchecked((int)flags);
+        if (!SystemParametersInfo(Spi(feature).Set, (uint)data[0], data, SpifSendChange))
+            throw new InvalidOperationException($"Windows a refusé de modifier {feature}.");
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct AnimationInfo

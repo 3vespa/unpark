@@ -148,6 +148,6 @@ public sealed record BufferbloatTestAction : DiagAction;
 /// Bouton « Remettre par défaut » : remet la valeur de Windows changée par un autre optimiseur (réglage WindowsDefaultSetting :
 /// sauvegarde avant, relecture après, annulable par « Tout annuler »).
 /// </summary>
-public sealed record RestoreDefaultAction(string Id) : DiagAction;
+public sealed record RestoreDefaultAction(string Id, string? Label = null, string? Done = null) : DiagAction;
 
 public sealed record DiagSection(string Title, IReadOnlyList<DiagCheck> Checks);

@@ -16,6 +16,7 @@ public static class GamingSettings
     public const string WindowedGamesId = "gaming.windowedgames";
     public const string MouseId = "gaming.mouseaccel";
     public const string MemoryIntegrityId = "gaming.memoryintegrity";
+    public const string AccessibilityShortcutsId = "gaming.accessibilityshortcuts";
     /// <summary>Retiré après l'audit (aucun effet en jeu) : gardé seulement pour annuler les sauvegardes existantes.</summary>
     public const string VisualFxId = "gaming.visualfx";
 
@@ -45,6 +46,7 @@ public static class GamingSettings
             [new(new RegPath(RegHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode"), RegValue.DWord(2))]),
 
         new MouseAccelerationSetting(ctx, ui),
+        new AccessibilityShortcutsSetting(ctx, ui),
         new MemoryIntegritySetting(ctx),
     ];
 
@@ -184,7 +186,8 @@ public sealed class MouseAccelerationSetting(SettingContext ctx, ISystemUiApi ui
 
     public string Id => GamingSettings.MouseId;
     public string Name => "Accélération de la souris désactivée";
-    public string Description => "Désactive « Améliorer la précision du pointeur » : le curseur bouge toujours de la même distance pour le même geste. Visée plus régulière.";
+    public string Description => "Désactive « Améliorer la précision du pointeur » : le curseur bouge toujours de la même distance pour le même geste. Visée plus régulière. " +
+                                  "Les jeux en entrée brute (Valorant, CS2…) l'ignorent déjà : utile surtout pour les autres jeux et le bureau.";
     public bool RequiresRestart => false;
 
     /// <summary>En place dans la session (SystemParametersInfo) ET dans le profil de l'utilisateur (gardé à la prochaine ouverture de session).</summary>
@@ -231,6 +234,83 @@ public sealed class MouseAccelerationSetting(SettingContext ctx, ISystemUiApi ui
         }
         // Valeurs d'origine exactes dans le profil (ou leur absence), puis fin de la sauvegarde.
         RegistrySetting.RevertFromBackup(ctx, Id, Name);
+    }
+}
+
+/// <summary>
+/// Raccourcis clavier des touches rémanentes (Maj 5 fois), des touches filtres (Maj droite 8 s) et des touches bascules (Verr Num 5 s) :
+/// seul le raccourci est coupé (indicateur « hotkey active », 0x4, des structures STICKYKEYS, FILTERKEYS et TOGGLEKEYS de
+/// SystemParametersInfo). Les fonctions restent disponibles dans Paramètres → Accessibilité → Clavier.
+/// Écrit dans la session (effet immédiat) et dans le profil du compte connecté (HKCU\Control Panel\Accessibility\…\Flags, texte),
+/// comme Paramètres. « Tout annuler » remet les valeurs d'origine exactes (Windows : 510, 126 et 62).
+/// </summary>
+public sealed class AccessibilityShortcutsSetting(SettingContext ctx, ISystemUiApi ui) : ISetting, IExplainsState
+{
+    /// <summary>Indicateur « raccourci actif » (SKF_HOTKEYACTIVE, FKF_HOTKEYACTIVE, TKF_HOTKEYACTIVE).</summary>
+    public const uint HotkeyActive = 0x4;
+    private const string Root = @"Control Panel\Accessibility";
+
+    /// <summary>Fonction, valeur Flags du profil, valeur dans un Windows neuf.</summary>
+    public static readonly IReadOnlyList<(AccessFeature Feature, RegPath Path, uint WindowsDefault)> Features =
+    [
+        (AccessFeature.StickyKeys, new(RegHive.CurrentUser, $@"{Root}\StickyKeys", "Flags"), 510),
+        (AccessFeature.FilterKeys, new(RegHive.CurrentUser, $@"{Root}\Keyboard Response", "Flags"), 126),
+        (AccessFeature.ToggleKeys, new(RegHive.CurrentUser, $@"{Root}\ToggleKeys", "Flags"), 62),
+    ];
+
+    public string Id => GamingSettings.AccessibilityShortcutsId;
+    public string Name => "Raccourcis des touches rémanentes, filtres et bascules désactivés";
+    public string Description =>
+        "Plus de fenêtre qui surgit en pleine partie quand tu appuies 5 fois sur Maj, gardes Maj droite 8 secondes ou Verr Num 5 secondes. " +
+        "Seuls les raccourcis sont coupés : les fonctions restent disponibles dans Paramètres → Accessibilité → Clavier.";
+    public bool RequiresRestart => false;
+
+    private uint Saved(RegPath path, uint windows) =>
+        uint.TryParse(ctx.Registry.Get(path)?.Text?.Trim(), out var v) ? v : windows; // absente : valeur de Windows
+
+    public bool IsApplied() => Features.All(f => (Saved(f.Path, f.WindowsDefault) & HotkeyActive) == 0 && (ui.GetAccessFlags(f.Feature) & HotkeyActive) == 0);
+
+    public string? NotAppliedDetail()
+    {
+        var on = Features.Where(f => (Saved(f.Path, f.WindowsDefault) & HotkeyActive) != 0 || (ui.GetAccessFlags(f.Feature) & HotkeyActive) != 0)
+            .Select(f => f.Feature.ToString()).ToList();
+        return on.Count == 0 ? null : "Raccourci encore actif : " + string.Join(", ", on);
+    }
+
+    public void Apply()
+    {
+        // 1. Sauvegarde des valeurs du profil (ou de leur absence) AVANT toute modification.
+        foreach (var f in Features) ctx.Backup.RecordOriginal(Id, Name, f.Path.BackupKey, BackupValue.Of(ctx.Registry.Get(f.Path)));
+        foreach (var f in Features)
+        {
+            // 2. Profil : seul l'indicateur du raccourci change, les autres choix de l'utilisateur sont gardés.
+            var before = Saved(f.Path, f.WindowsDefault);
+            var after = before & ~HotkeyActive;
+            if (after != before || ctx.Registry.Get(f.Path) is null)
+                ctx.Registry.Set(f.Path, RegValue.String(after.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            // 3. Session : effet immédiat.
+            var live = ui.GetAccessFlags(f.Feature);
+            if ((live & HotkeyActive) != 0) ui.SetAccessFlags(f.Feature, live & ~HotkeyActive);
+            ctx.Log.Info($"[{Name}] {f.Feature} : {before} → {after}");
+        }
+    }
+
+    public void Revert()
+    {
+        if (ctx.Backup.Get(Id) is null)
+        {
+            ctx.Log.Info($"[{Name}] rien à annuler (aucune sauvegarde)");
+            return;
+        }
+        // Profil : valeurs d'origine exactes (ou leur absence).
+        RegistrySetting.RevertFromBackup(ctx, Id, Name);
+        // Session : l'indicateur du raccourci reprend son état d'origine (valeur de Windows si la valeur était absente).
+        foreach (var f in Features)
+        {
+            var wanted = Saved(f.Path, f.WindowsDefault) & HotkeyActive;
+            var live = ui.GetAccessFlags(f.Feature);
+            if ((live & HotkeyActive) != wanted) ui.SetAccessFlags(f.Feature, (live & ~HotkeyActive) | wanted);
+        }
     }
 }
 

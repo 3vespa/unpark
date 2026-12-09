@@ -16,11 +16,12 @@ public sealed record DefaultValue(RegPath Path, RegValue? Default, Func<RegValue
 /// Diagnostic. <paramref name="Exists"/> : la modification peut exister sur ce PC (ex. le service est installé).
 /// <paramref name="NoEffect"/> : réglage sans effet mesurable mais sans danger (Nagle…) : simple information grise, jamais un problème.
 /// <paramref name="Dynamic"/> : valeurs lues sur le PC (une par carte réseau, par exemple), à la place de <paramref name="Values"/>.
+/// <paramref name="ListedSeparately"/> : bouton ajouté à une ligne existante du Diagnostic (Game Bar), pas de ligne à part.
 /// </summary>
 public sealed record DefaultDefinition(
     string Id, string Title, string Explanation, bool RequiresRestart,
     IReadOnlyList<DefaultValue> Values, Func<IRegistry, bool> Exists, Func<IRegistry, string> Describe,
-    bool NoEffect = false, Func<IRegistry, IReadOnlyList<DefaultValue>>? Dynamic = null)
+    bool NoEffect = false, Func<IRegistry, IReadOnlyList<DefaultValue>>? Dynamic = null, bool ListedSeparately = false)
 {
     /// <summary>Valeurs à vérifier sur ce PC.</summary>
     public IReadOnlyList<DefaultValue> ValuesIn(IRegistry registry) => Dynamic?.Invoke(registry) ?? Values;
@@ -83,6 +84,15 @@ public static class WindowsDefaults
         Games(),
         ShutdownTimeouts(),
 
+        // v1.4.5 : enregistrement en arrière-plan de la Game Bar (désactivé dans un Windows neuf), bouton sur la ligne de la Game Bar.
+        new(GameBarId, "Enregistrement en arrière-plan de la Game Bar",
+            "La Game Bar enregistre en continu les dernières minutes de jeu : quelques % de FPS et des écritures sur le disque en plus. " +
+            "Le couper remet la valeur de Windows (désactivé) ; « Tout annuler » le réactive.",
+            false,
+            [new(new(RegHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\GameDVR", "HistoricalCaptureEnabled"), RegValue.DWord(0),
+                v => v is null || Number(v) == 0)],
+            _ => true, _ => "Enregistrement en arrière-plan actif", ListedSeparately: true),
+
         // ---- Sans effet mesurable (simple information grise) ----
         Nagle(),
         new(IdPrefix + "network-throttling", "Network Throttling (NetworkThrottlingIndex)",
@@ -129,7 +139,12 @@ public static class WindowsDefaults
     /// un <see cref="ServiceStartRegistry"/> pour lire les services auprès du gestionnaire de services.
     /// </summary>
     public static IReadOnlyList<string> Changed(IRegistry registry) =>
-        Definitions.Where(d => d.Exists(registry) && !IsDefault(registry, d)).Select(d => d.Id).ToList();
+        Definitions.Where(d => !d.ListedSeparately && d.Exists(registry) && !IsDefault(registry, d)).Select(d => d.Id).ToList();
+
+    /// <summary>Enregistrement en arrière-plan de la Game Bar (bouton de la ligne « Captures de la Xbox Game Bar »).</summary>
+    public const string GameBarId = IdPrefix + "gamebar-arriere-plan";
+    /// <summary>Optimisation de la distribution sur « PC sur Internet » (bouton de la ligne « Envoi des mises à jour à d'autres PC »).</summary>
+    public const string DeliveryInternetId = IdPrefix + "distribution-internet";
 
     public static bool IsDefault(IRegistry registry, DefaultDefinition d) => d.ValuesIn(registry).All(v => v.IsFine(registry.Get(v.Path)));
 
@@ -142,7 +157,7 @@ public static class WindowsDefaults
     public static IReadOnlyList<ISetting> Create(SettingContext ctx, IServiceConfigApi services)
     {
         var withServices = ctx with { Registry = new ServiceStartRegistry(ctx.Registry, services) };
-        return Definitions.Select(d => (ISetting)new WindowsDefaultSetting(withServices, d)).ToList();
+        return [.. Definitions.Select(d => (ISetting)new WindowsDefaultSetting(withServices, d)), new DeliveryOptimizationLanSetting(ctx)];
     }
 
     // ---------- Définitions ----------
@@ -250,4 +265,56 @@ public sealed class WindowsDefaultSetting(SettingContext ctx, DefaultDefinition 
     }
 
     public void Revert() => RegistrySetting.RevertFromBackup(ctx, Id, Name);
+}
+
+/// <summary>
+/// Optimisation de la distribution réglée sur « PC sur Internet » dans Paramètres (DownloadMode = 3) : remise sur « PC de mon réseau
+/// local » (1), la valeur de Windows. Paramètres range ce choix dans le profil du service réseau (HKEY_USERS\S-1-5-20) : ce chemin
+/// ne passe pas par la sauvegarde générique du registre (qui suit le profil du compte connecté), d'où ce réglage à part.
+/// Rien n'est fait si une stratégie DODownloadMode existe (elle l'emporte sur Paramètres).
+/// </summary>
+public sealed class DeliveryOptimizationLanSetting(SettingContext ctx) : ISetting, IExplainsState
+{
+    public const string NetworkServiceSid = "S-1-5-20";
+    public const int Internet = 3;
+    public const int LocalNetwork = 1;
+    private const string BackupKey = "text:do.downloadMode";
+    public static readonly RegPath SettingsPath =
+        new(RegHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\DeliveryOptimization\Settings", "DownloadMode") { UserSid = NetworkServiceSid };
+
+    public string Id => WindowsDefaults.DeliveryInternetId;
+    public string Name => "Optimisation de la distribution : PC de mon réseau local";
+    public string Description => "Windows ne partage plus ses mises à jour avec des PC sur Internet, seulement avec ceux de ton réseau local (valeur de Windows).";
+    public bool RequiresRestart => true;
+
+    public bool IsApplied() => ctx.Registry.Get(SettingsPath) is not { } v || WindowsDefaults.Number(v) != Internet;
+
+    public string? NotAppliedDetail() => IsApplied() ? null : $"{SettingsPath} vaut encore {Internet} (PC sur Internet)";
+
+    public void Apply()
+    {
+        var current = ctx.Registry.Get(SettingsPath);
+        ctx.Backup.RecordOriginal(Id, Name, BackupKey, BackupValue.OfText(current is null ? "absente" : WindowsDefaults.Number(current).ToString(CultureInfo.InvariantCulture)));
+        if (IsApplied())
+        {
+            ctx.Log.Info($"[{Name}] déjà sur une autre valeur que « PC sur Internet » : rien à changer");
+            return;
+        }
+        ctx.Registry.Set(SettingsPath, RegValue.DWord(LocalNetwork));
+        ctx.Log.Info($"[{Name}] {SettingsPath} : {Internet} (PC sur Internet) → {LocalNetwork} (réseau local)");
+    }
+
+    public void Revert()
+    {
+        var original = ctx.Backup.GetOriginal(Id, BackupKey)?.Text;
+        if (original is null)
+        {
+            ctx.Log.Info($"[{Name}] rien à annuler (aucune sauvegarde)");
+            return;
+        }
+        if (original == "absente") ctx.Registry.Delete(SettingsPath);
+        else if (int.TryParse(original, NumberStyles.Integer, CultureInfo.InvariantCulture, out var mode)) ctx.Registry.Set(SettingsPath, RegValue.DWord(mode));
+        ctx.Log.Info($"[{Name}] {SettingsPath} remis à {original}, comme avant");
+        ctx.Backup.RemoveEntry(Id);
+    }
 }

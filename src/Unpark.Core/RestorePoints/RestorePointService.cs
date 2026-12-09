@@ -56,6 +56,34 @@ public sealed class RestorePointService(
         }
     }
 
+    /// <summary>Volumes protégés par la Restauration du système (une ligne par volume), tenus par le service de clichés.</summary>
+    public static readonly RegPath ProtectedVolumes =
+        new(RegHive.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\SPP\Clients", "{09F7EDC5-294E-4180-AF6A-FB0E6A0E9513}");
+    /// <summary>Stratégie « Désactiver la Restauration du système ».</summary>
+    public static readonly RegPath DisableSrPolicy = new(RegHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows NT\SystemRestore", "DisableSR");
+
+    /// <summary>
+    /// Protection du système active (lecture seule ; Unpark ne l'active jamais) : false si une stratégie la désactive ou si aucun volume
+    /// n'est protégé, true si au moins un volume l'est, null si c'est illisible (on propose alors le point quand même).
+    /// </summary>
+    public bool? IsProtectionEnabled()
+    {
+        try
+        {
+            if (registry.Get(DisableSrPolicy) is { Kind: RegKind.DWord, Number: 1 }) return false;
+            var volumes = registry.Get(ProtectedVolumes);
+            if (volumes is null)
+                return registry.ValueNames(RegHive.LocalMachine, ProtectedVolumes.Key).Count == 0 ? null : false;
+            var lines = volumes.Lines ?? (volumes.Text is { } t ? [t] : []);
+            return lines.Any(l => !string.IsNullOrWhiteSpace(l));
+        }
+        catch (Exception e)
+        {
+            log.Warn($"Protection du système illisible : {e.Message}");
+            return null;
+        }
+    }
+
     public RestorePointResult Create(string description, bool forceIfRecent)
     {
         var before = GetLatestUtc();

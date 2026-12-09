@@ -20,6 +20,13 @@ public static class SafetyFlow
         if (S.Backup.HasAnyEntry || _offeredThisSession) return true;
         _offeredThisSession = true;
 
+        // Protection du système désactivée : rien à proposer. Unpark ne l'active jamais de force (choix de l'utilisateur ou du PC).
+        if (await Task.Run(S.RestorePoints.IsProtectionEnabled) == false)
+        {
+            S.Log.Info("Point de restauration non proposé : la protection du système est désactivée (Unpark ne l'active jamais)");
+            return true;
+        }
+
         var answer = Dialogs.Ask(
             "Première modification avec Unpark.\n\n" +
             "Créer un point de restauration Windows avant ? C'est recommandé : en cas de souci, il remet le PC dans l'état d'avant. " +
@@ -33,8 +40,9 @@ public static class SafetyFlow
             return true;
         }
 
-        var ok = await CreateRestorePointAsync();
-        return ok || Dialogs.Confirm("Pas de nouveau point de restauration. Continuer quand même la modification ?\n\n(Chaque réglage reste annulable avec Unpark.)");
+        // Échec de la création : jamais bloquant. Le message de Windows a déjà été affiché, chaque réglage reste annulable avec Unpark.
+        if (!await CreateRestorePointAsync()) S.Log.Info("Pas de nouveau point de restauration : modification poursuivie (chaque réglage reste annulable)");
+        return true;
     }
 
     /// <summary>Crée un point de restauration en gérant la limite de 24 h. true si un point récent est disponible.</summary>
