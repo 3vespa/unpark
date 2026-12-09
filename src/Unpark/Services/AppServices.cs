@@ -65,7 +65,8 @@ public sealed class AppServices
         Disks = new DiskOptimizer(new WindowsDiskSystem(), Log);
         ScheduledOptimization = new ScheduledOptimizationSetting(Context, new WindowsScheduledOptimizationApi());
         RefreshRate = new RefreshRateChanger(Context, new WindowsDisplayModeApi());
-        Privacy = PrivacySettings.Create(Context);
+        // Confidentialité et « Désactiver sans désinstaller » : réglages proposés seulement si la fonction existe (Edge, Recall, Windows 10 ou 11).
+        Privacy = PrivacySettings.Create(Context, PrivacyEnvironment.Detect(Registry, WindowsVersionInfo.Read(Registry).Build, System.IO.Directory.Exists));
         // Valeurs de Windows changées par d'autres optimiseurs : remises seulement à la demande depuis le Diagnostic.
         // Types de démarrage des services : lus et remis par le gestionnaire de services de Windows (voir ServiceConfig.cs).
         var services = new WindowsServiceConfigApi();

@@ -11,9 +11,51 @@ namespace Unpark.Core.Privacy;
 /// <param name="ManagedPolicy">Stratégie de groupe qui, si elle existe, impose ce réglage (PC d'entreprise ou d'école) : Unpark n'y touche pas.</param>
 /// <param name="DefaultChecked">Coché par défaut dans la section Confidentialité.</param>
 /// <param name="Note">Remarque affichée sous le réglage (ce qu'on perd, limite de Windows Famille…).</param>
+/// <param name="Section">Section de la page Debloat : Confidentialité, ou « Désactiver sans désinstaller ».</param>
+/// <param name="Requires">Fonction de Windows sans laquelle le réglage n'est pas proposé (Edge, Recall, Windows 10 ou 11).</param>
 public sealed record PrivacyDef(
     string Id, string Group, string Name, string Description, IReadOnlyList<RegistryChange> Changes,
-    RegPath? ManagedPolicy = null, bool DefaultChecked = true, string? Note = null, string? Warning = null);
+    RegPath? ManagedPolicy = null, bool DefaultChecked = true, string? Note = null, string? Warning = null,
+    PrivacySection Section = PrivacySection.Privacy, PrivacyRequirement Requires = PrivacyRequirement.None);
+
+/// <summary>Section de la page Debloat où le réglage est affiché.</summary>
+public enum PrivacySection { Privacy, DisableWithoutUninstall }
+
+/// <summary>Fonction de Windows nécessaire pour proposer un réglage.</summary>
+public enum PrivacyRequirement { None, Windows10, Windows11, Edge, Recall }
+
+/// <summary>Ce que le PC contient, pour ne proposer que les réglages qui ont un effet.</summary>
+public sealed record PrivacyEnvironment(bool IsWindows11, bool EdgeInstalled, bool RecallPresent)
+{
+    /// <summary>Tout présent (tests, et anciennes signatures sans détection).</summary>
+    public static PrivacyEnvironment All { get; } = new(true, true, true);
+
+    public string? Missing(PrivacyRequirement requirement) => requirement switch
+    {
+        PrivacyRequirement.Windows10 when IsWindows11 => "Réglage de Windows 10 seulement.",
+        PrivacyRequirement.Windows11 when !IsWindows11 => "Réglage de Windows 11 seulement.",
+        PrivacyRequirement.Edge when !EdgeInstalled => "Microsoft Edge n'est pas installé.",
+        PrivacyRequirement.Recall when !RecallPresent => "Recall n'est pas présent sur ce PC.",
+        _ => null,
+    };
+
+    /// <summary>
+    /// Lecture seule : Windows 11 (build 22000 et plus), Edge (désinstallation ou mise à jour d'Edge inscrites dans le registre),
+    /// Recall (paquet système MicrosoftWindows.Client.AIX, présent seulement sur les PC qui le proposent).
+    /// </summary>
+    public static PrivacyEnvironment Detect(IRegistry registry, int build, Func<string, bool> directoryExists)
+    {
+        RegPath Uninstall(string root) => new(RegHive.LocalMachine, $@"{root}\Microsoft\Windows\CurrentVersion\Uninstall\Microsoft Edge", "DisplayVersion");
+        RegPath Update(string root) => new(RegHive.LocalMachine, $@"{root}\Microsoft\EdgeUpdate\Clients\{{56EB18F8-B008-4CBD-B6D2-8C97FE7E9062}}", "pv");
+        var edge = new[] { @"SOFTWARE\WOW6432Node", "SOFTWARE" }.Any(root => registry.Get(Uninstall(root)) is not null || registry.Get(Update(root)) is not null);
+        bool recall;
+        try { recall = directoryExists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "SystemApps", RecallPackageFolder)); }
+        catch { recall = false; }
+        return new(build >= 22000, edge, recall);
+    }
+
+    public const string RecallPackageFolder = "MicrosoftWindows.Client.AIX_cw5n1h2txyewy";
+}
 
 /// <summary>
 /// Confidentialité : vie privée, pas de gain de FPS. Les identifiants servent de clés dans backup.json : ne jamais les renommer.
@@ -22,6 +64,23 @@ public static class PrivacySettings
 {
     private const string Consent = @"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore";
     private const string CdmKey = @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager";
+    private const string AdvancedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
+    private const string EdgePolicies = @"SOFTWARE\Policies\Microsoft\Edge";
+
+    /// <summary>Explication des stratégies d'Edge (décochées par défaut).</summary>
+    public const string EdgeManagedNote =
+        "Stratégie officielle d'Edge : tant qu'elle est active, Edge affiche « Votre navigateur est géré par votre organisation » " +
+        "(menu et edge://management). C'est normal, ce n'est pas un logiciel malveillant ; « Annuler » ou « Tout annuler » retire la stratégie et la mention.";
+
+    /// <summary>Avertissement des fichiers récents du menu Démarrer.</summary>
+    public const string RecentFilesWarning =
+        "Ce réglage de Windows coupe aussi les fichiers récents de l'Explorateur (Accès rapide) et les listes de raccourcis de la barre des tâches. " +
+        "« Annuler » les rétablit. Continuer ?";
+
+    /// <summary>Avertissement de la reconnaissance vocale en ligne.</summary>
+    public const string OnlineSpeechWarning =
+        "La saisie vocale (Windows + H) et la dictée ne marcheront plus pour la plupart des langues, et Voice Access peut être limité. " +
+        "« Annuler » les rétablit. Continuer ?";
 
     /// <summary>Avertissement des autorisations utilisées par Courrier, Calendrier, Outlook ou Teams (décochées par défaut).</summary>
     public const string MailCalendarWarning =
@@ -34,6 +93,7 @@ public static class PrivacySettings
         "seules les éditions Entreprise et Éducation peuvent descendre plus bas. Unpark ne force rien au-delà de ce que Windows autorise.";
 
     private static RegistryChange Dword(RegHive hive, string key, string name, int value) => new(new RegPath(hive, key, name), RegValue.DWord(value));
+    private static RegistryChange Edge(string name) => Dword(RegHive.LocalMachine, EdgePolicies, name, 0);
     private static RegistryChange Deny(string capability) => new(new RegPath(RegHive.CurrentUser, $@"{Consent}\{capability}", "Value"), RegValue.String("Deny"));
     private static RegPath AppPolicy(string name) => new(RegHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\AppPrivacy", name);
 
@@ -83,6 +143,10 @@ public static class PrivacySettings
         new("privacy.feedbackfrequency", "Diagnostics et commentaires", "Demandes de commentaires : jamais",
             "Windows ne te demande plus ton avis par des notifications.",
             [Dword(RegHive.CurrentUser, @"Software\Microsoft\Siuf\Rules", "NumberOfSIUFInPeriod", 0)]),
+        new("privacy.ceip", "Diagnostics et commentaires", "Programme d'amélioration de l'expérience utilisateur désactivé",
+            "Stratégie officielle « Désactiver le programme d'amélioration de l'expérience utilisateur Windows ». Ancien programme : sur Windows 10 et 11, " +
+            "l'essentiel passe déjà par les données de diagnostic, l'effet est donc faible.",
+            [Dword(RegHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\SQMClient\Windows", "CEIPEnable", 0)]),
 
         // ---- Historique des activités ----
         new("privacy.activityhistory", "Historique des activités", "Historique des activités désactivé",
@@ -92,6 +156,63 @@ public static class PrivacySettings
                 Dword(RegHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\System", "PublishUserActivities", 0),
                 Dword(RegHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\System", "UploadUserActivities", 0),
             ]),
+
+        // ---- Recherche ----
+        new("privacy.searchweb", "Recherche", "Recherche web (Bing) coupée dans le menu Démarrer",
+            "La recherche du menu Démarrer ne montre plus de résultats web Bing et n'envoie plus ce que tu tapes à Bing : elle cherche seulement dans le PC. " +
+            "Stratégie officielle « Désactiver l'affichage des entrées de recherche récentes dans la zone de recherche de l'Explorateur ».",
+            [Dword(RegHive.CurrentUser, @"Software\Policies\Microsoft\Windows\Explorer", "DisableSearchBoxSuggestions", 1)],
+            Note: "Les recherches récentes de la barre de recherche de l'Explorateur ne sont plus affichées non plus."),
+        new("privacy.searchhighlights", "Recherche", "Points forts de la recherche désactivés",
+            "Plus d'illustrations ni de contenus du jour (fêtes, actualités) dans la zone de recherche (Paramètres → Recherche → Afficher les points forts de la recherche).",
+            [Dword(RegHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\SearchSettings", "IsDynamicSearchBoxEnabled", 0)]),
+
+        // ---- Menu Démarrer et écran de verrouillage ----
+        new("privacy.startrecommendations", "Menu Démarrer et écran de verrouillage", "Recommandations du menu Démarrer désactivées",
+            "Plus de conseils, d'applis mises en avant ni de notifications du compte Microsoft dans le menu Démarrer (Paramètres → Personnalisation → Démarrer).",
+            [
+                Dword(RegHive.CurrentUser, AdvancedKey, "Start_IrisRecommendations", 0),
+                Dword(RegHive.CurrentUser, AdvancedKey, "Start_AccountNotifications", 0),
+            ], Requires: PrivacyRequirement.Windows11),
+        new("privacy.startrecentfiles", "Menu Démarrer et écran de verrouillage", "Fichiers récents cachés dans le menu Démarrer",
+            "Le menu Démarrer n'affiche plus les fichiers que tu as ouverts récemment (Paramètres → Personnalisation → Démarrer).",
+            [Dword(RegHive.CurrentUser, AdvancedKey, "Start_TrackDocs", 0)],
+            DefaultChecked: false, Note: "Décoché par défaut : coupe aussi les fichiers récents de l'Explorateur et les listes de raccourcis de la barre des tâches.",
+            Warning: RecentFilesWarning),
+        new("privacy.lockscreentips", "Menu Démarrer et écran de verrouillage", "Astuces et publicités de l'écran de verrouillage désactivées",
+            "Plus d'« informations amusantes, astuces et autres » ni de suggestions sur l'écran de verrouillage. Ton fond d'écran (y compris « Windows à la une ») ne change pas.",
+            [
+                Dword(RegHive.CurrentUser, CdmKey, "RotatingLockScreenOverlayEnabled", 0),
+                Dword(RegHive.CurrentUser, CdmKey, "SubscribedContent-338387Enabled", 0),
+            ]),
+        new("privacy.tips", "Menu Démarrer et écran de verrouillage", "Astuces et suggestions de Windows désactivées",
+            "Plus d'astuces en notification, d'écran de bienvenue après les mises à jour ni de rappels « Termine la configuration de ton PC » (Paramètres → Système → Notifications).",
+            [
+                Dword(RegHive.CurrentUser, CdmKey, "SubscribedContent-338389Enabled", 0),
+                Dword(RegHive.CurrentUser, CdmKey, "SubscribedContent-310093Enabled", 0),
+                Dword(RegHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement", "ScoobeSystemSettingEnabled", 0),
+            ]),
+
+        // ---- Recall ----
+        new("privacy.recall", "Recall", "Captures d'écran de Recall désactivées",
+            "Recall n'enregistre plus de captures de ton écran. Stratégie officielle « Désactiver l'enregistrement des captures pour Recall » ; Recall n'est pas désinstallé.",
+            [
+                Dword(RegHive.CurrentUser, @"Software\Policies\Microsoft\Windows\WindowsAI", "DisableAIDataAnalysis", 1),
+                Dword(RegHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsAI", "DisableAIDataAnalysis", 1),
+            ], Requires: PrivacyRequirement.Recall),
+
+        // ---- Voix ----
+        new("privacy.onlinespeech", "Voix", "Reconnaissance vocale en ligne désactivée",
+            "Ta voix n'est plus envoyée aux services de reconnaissance vocale de Microsoft (Paramètres → Confidentialité et sécurité → Voix).",
+            [Dword(RegHive.CurrentUser, @"Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy", "HasAccepted", 0)],
+            DefaultChecked: false, Note: "Décoché par défaut : la saisie vocale (Windows + H) ne marchera plus pour la plupart des langues. Rien n'est envoyé tant que tu n'utilises pas la voix.",
+            Warning: OnlineSpeechWarning),
+
+        // ---- Microsoft Edge ----
+        new("privacy.edgetelemetry", "Microsoft Edge", "Données de diagnostic et recommandations d'Edge désactivées",
+            "Edge n'envoie plus de données de diagnostic facultatives ni ton historique pour personnaliser publicités et actualités, et n'affiche plus de recommandations ni de demandes d'avis.",
+            [Edge("DiagnosticData"), Edge("PersonalizationReportingEnabled"), Edge("UserFeedbackAllowed"), Edge("ShowRecommendationsEnabled")],
+            DefaultChecked: false, Note: "Décoché par défaut. " + EdgeManagedNote, Requires: PrivacyRequirement.Edge),
 
         // ---- Autorisations des applis ----
         App("accountinfo", "userAccountInformation", "LetAppsAccessAccountInfo", "informations de compte",
@@ -109,21 +230,61 @@ public static class PrivacySettings
             note: "Décoché par défaut : To Do, Outlook ou Teams peuvent en avoir besoin.", warning: MailCalendarWarning),
         App("appdiagnostics", "appDiagnostics", "LetAppsGetDiagnosticInfo", "diagnostics d'application",
             "Les applis ne lisent plus les informations de diagnostic des autres applis."),
+
+        // ==== Page Debloat → « Désactiver sans désinstaller » : stratégies officielles, rien n'est désinstallé ====
+        new("debloat.widgets", "Windows 11", "Widgets désactivés",
+            "Plus de panneau Widgets : ni météo dans la barre des tâches, ni Windows + W, ni processus Widgets en arrière-plan. " +
+            "Stratégie officielle « Autoriser les widgets » désactivée ; l'appli reste installée.",
+            [Dword(RegHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Dsh", "AllowNewsAndInterests", 0)],
+            DefaultChecked: false, Note: "Décoché par défaut. Préfère ce réglage au retrait de l'appli Widgets plus haut : il se défait d'un clic.",
+            Section: PrivacySection.DisableWithoutUninstall, Requires: PrivacyRequirement.Windows11),
+        new("debloat.newsinterests", "Windows 10", "Actualités et centres d'intérêt désactivés",
+            "Plus de météo ni d'actualités dans la barre des tâches. Stratégie officielle « Activer les actualités et les centres d'intérêt dans la barre des tâches » désactivée.",
+            [Dword(RegHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\Windows Feeds", "EnableFeeds", 0)],
+            DefaultChecked: false, Note: "Décoché par défaut.",
+            Section: PrivacySection.DisableWithoutUninstall, Requires: PrivacyRequirement.Windows10),
+        new("debloat.edgebackground", "Microsoft Edge", "Edge en arrière-plan désactivé",
+            "Edge s'arrête vraiment quand tu le fermes : plus de processus Edge qui restent ouverts.",
+            [Edge("BackgroundModeEnabled")],
+            DefaultChecked: false, Note: "Décoché par défaut. Les extensions et notifications de sites ne tournent plus quand Edge est fermé. " + EdgeManagedNote,
+            Section: PrivacySection.DisableWithoutUninstall, Requires: PrivacyRequirement.Edge),
+        new("debloat.edgestartupboost", "Microsoft Edge", "Démarrage rapide d'Edge désactivé",
+            "Edge n'est plus préchargé à l'ouverture de ta session : moins de processus au démarrage du PC.",
+            [Edge("StartupBoostEnabled")],
+            DefaultChecked: false, Note: "Décoché par défaut. La première ouverture d'Edge prend un peu plus de temps. " + EdgeManagedNote,
+            Section: PrivacySection.DisableWithoutUninstall, Requires: PrivacyRequirement.Edge),
+        new("debloat.edgesidebar", "Microsoft Edge", "Barre latérale d'Edge (Copilot) désactivée",
+            "Edge n'affiche plus sa barre latérale ni le bouton Copilot. L'appli Copilot de Windows n'est pas touchée (elle se retire plus haut, si tu veux).",
+            [Edge("HubsSidebarEnabled")],
+            DefaultChecked: false, Note: "Décoché par défaut. " + EdgeManagedNote,
+            Section: PrivacySection.DisableWithoutUninstall, Requires: PrivacyRequirement.Edge),
     ];
 
-    /// <summary>Réglages de la section Confidentialité (l'Optimisation de la distribution, déjà dans Gaming, y est ajoutée par l'interface).</summary>
-    public static IReadOnlyList<ISetting> Create(SettingContext ctx) =>
-        Definitions.Select(d => d.Warning is null ? (ISetting)new PrivacySetting(ctx, d) : new WarnedPrivacySetting(ctx, d)).ToList();
+    /// <summary>
+    /// Réglages des sections Confidentialité et « Désactiver sans désinstaller » (l'Optimisation de la distribution, déjà dans Gaming,
+    /// est ajoutée par l'interface). Tous sont créés, même absents de ce PC, pour que « Tout annuler » les défasse toujours.
+    /// </summary>
+    public static IReadOnlyList<ISetting> Create(SettingContext ctx, PrivacyEnvironment? environment = null) =>
+        Definitions.Select(d => d.Warning is null
+            ? (ISetting)new PrivacySetting(ctx, d, environment)
+            : new WarnedPrivacySetting(ctx, d, environment)).ToList();
 
     /// <summary>Le réglage est-il déjà en place (lecture seule, pour le Diagnostic) ?</summary>
     public static bool IsApplied(IRegistry registry, PrivacyDef def) => PrivacySetting.IsAppliedIn(registry, def);
+
+    /// <summary>Le réglage a-t-il un effet sur ce PC (fonction présente) ?</summary>
+    public static bool IsRelevant(PrivacyDef def, PrivacyEnvironment environment) => environment.Missing(def.Requires) is null;
+
+    /// <summary>Stratégie de groupe : clé sous Software\Policies (HKLM ou HKCU).</summary>
+    internal static bool IsPolicy(RegPath path) => path.Key.StartsWith(@"SOFTWARE\Policies\", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>Un réglage de confidentialité (valeurs de registre de Paramètres), jamais contre une stratégie d'organisation.</summary>
-public sealed class PrivacySetting(SettingContext ctx, PrivacyDef def)
+public sealed class PrivacySetting(SettingContext ctx, PrivacyDef def, PrivacyEnvironment? environment = null)
     : RegistrySetting(ctx, def.Id, def.Name, def.Description, requiresRestart: false, def.Changes), IConditionalSetting
 {
     private readonly SettingContext _ctx = ctx;
+    private readonly PrivacyEnvironment _env = environment ?? PrivacyEnvironment.All;
     public PrivacyDef Definition { get; } = def;
 
     /// <summary>Autorisations : coupées aussi si l'accès est déjà coupé pour tout le PC (Paramètres, partie « appareil »).</summary>
@@ -134,10 +295,18 @@ public sealed class PrivacySetting(SettingContext ctx, PrivacyDef def)
         return deny is not null && r.Get(deny.Path with { Hive = RegHive.LocalMachine })?.Text == "Deny"; // même clé dans HKLM (le registre ignore la casse)
     }
 
-    public string? UnavailableReason() =>
-        _ctx.Backup.Get(Id) is null && Definition.ManagedPolicy is { } policy && _ctx.Registry.Get(policy) is not null
-            ? "Imposé par une stratégie de groupe (PC d'entreprise ou d'école) : Unpark n'y touche pas."
-            : null;
+    /// <summary>
+    /// Raison de ne pas proposer le réglage : fonction absente de ce PC, ou stratégie de groupe déjà en place avec une autre valeur
+    /// (PC d'entreprise ou d'école, ou autre outil) : Unpark ne l'écrase jamais. Toujours null si Unpark l'a appliqué (annulable).
+    /// </summary>
+    public string? UnavailableReason()
+    {
+        if (_ctx.Backup.Get(Id) is not null) return null;
+        if (_env.Missing(Definition.Requires) is { } missing) return missing;
+        var managed = Definition.ManagedPolicy is { } policy && _ctx.Registry.Get(policy) is not null
+            || Definition.Changes.Any(c => PrivacySettings.IsPolicy(c.Path) && _ctx.Registry.Get(c.Path) is { } now && !c.Desired.SameAs(now));
+        return managed ? "Imposé par une stratégie de groupe (PC d'entreprise ou d'école) : Unpark n'y touche pas." : null;
+    }
 
     public override bool IsApplied() => IsAppliedIn(_ctx.Registry, Definition);
 
@@ -149,9 +318,9 @@ public sealed class PrivacySetting(SettingContext ctx, PrivacyDef def)
 }
 
 /// <summary>Variante avec confirmation (autorisations utilisées par Courrier, Calendrier, Teams…).</summary>
-public sealed class WarnedPrivacySetting(SettingContext ctx, PrivacyDef def) : ISetting, IConditionalSetting, IWarnedSetting
+public sealed class WarnedPrivacySetting(SettingContext ctx, PrivacyDef def, PrivacyEnvironment? environment = null) : ISetting, IConditionalSetting, IWarnedSetting
 {
-    private readonly PrivacySetting _inner = new(ctx, def);
+    private readonly PrivacySetting _inner = new(ctx, def, environment);
     public PrivacyDef Definition => def;
     public string Id => _inner.Id;
     public string Name => _inner.Name;

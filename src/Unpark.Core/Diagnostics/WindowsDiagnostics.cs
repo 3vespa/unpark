@@ -268,9 +268,10 @@ public sealed class WindowsDiagnostics(
             IndexedGameFolders: indexed,
             GameGpuPreferences: Unpark.Core.Gaming.GamingState.GameGpuPreferences(registry, folders),
             // Confidentialité : réglages en place (lecture seule), Optimisation de la distribution comprise.
-            PrivacyApplied: Unpark.Core.Privacy.PrivacySettings.Definitions.Count(d => Unpark.Core.Privacy.PrivacySettings.IsApplied(registry, d))
+            // Seulement la section Confidentialité, et les réglages qui ont un effet sur ce PC (Edge, Recall, Windows 10 ou 11).
+            PrivacyApplied: PrivacyDefinitions(registry, build).Count(d => Unpark.Core.Privacy.PrivacySettings.IsApplied(registry, d))
                 + (registry.Get(Unpark.Core.Network.DeliveryOptimizationSetting.PolicyPath) is { } dop && Unpark.Core.Network.DeliveryOptimizationSetting.IsNoPeering(dop.Number) ? 1 : 0),
-            PrivacyTotal: Unpark.Core.Privacy.PrivacySettings.Definitions.Count + 1,
+            PrivacyTotal: PrivacyDefinitions(registry, build).Count + 1,
             WindowsEdition: registry.Get(new RegPath(RegHive.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "EditionID"))?.Text,
             Hibernation: registry.Get(TrueShutdownSetting.HibernateEnabled) is not { Number: 0 },
             FastStartup: registry.Get(TrueShutdownSetting.HibernateEnabled) is not { Number: 0 } && registry.Get(TrueShutdownSetting.FastStartup) is not { Number: 0 },
@@ -606,4 +607,13 @@ public sealed class WindowsDiagnostics(
     [DllImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetSystemTimes(out long idleTime, out long kernelTime, out long userTime);
+
+    /// <summary>Réglages de la section Confidentialité proposés sur ce PC.</summary>
+    internal static IReadOnlyList<Unpark.Core.Privacy.PrivacyDef> PrivacyDefinitions(IRegistry registry, int build)
+    {
+        var env = Unpark.Core.Privacy.PrivacyEnvironment.Detect(registry, build, Directory.Exists);
+        return Unpark.Core.Privacy.PrivacySettings.Definitions
+            .Where(d => d.Section == Unpark.Core.Privacy.PrivacySection.Privacy && Unpark.Core.Privacy.PrivacySettings.IsRelevant(d, env))
+            .ToList();
+    }
 }

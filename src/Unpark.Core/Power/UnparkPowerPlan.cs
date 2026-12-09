@@ -103,7 +103,13 @@ public sealed class UnparkPowerPlan(SettingContext ctx, IPowerApi power, IComman
 
         // 3. Réglages.
         var laptop = _p.BalancedOnBattery || power.HasBattery();
-        if (laptop) ctx.Log.Info($"[{Name}] réglages sur secteur seulement, valeurs du plan Équilibré sur batterie");
+        var batteryReference = laptop ? BatteryReference(active) : null;
+        if (laptop)
+            ctx.Log.Info(batteryReference == PowerSettings.Balanced
+                ? $"[{Name}] réglages sur secteur seulement, valeurs du plan Équilibré sur batterie"
+                : batteryReference is { } r
+                    ? $"[{Name}] plan Équilibré absent : réglages sur secteur seulement, valeurs du plan « {power.GetSchemeName(r) ?? r.ToString()} » sur batterie"
+                    : $"[{Name}] plan Équilibré absent : réglages sur secteur seulement, valeurs du plan copié laissées sur batterie");
         foreach (var def in _p.Settings)
         {
             if (power.ReadAc(U, def.SubGroup, def.Setting) is null)
@@ -127,7 +133,7 @@ public sealed class UnparkPowerPlan(SettingContext ctx, IPowerApi power, IComman
             }
 
             Powercfg($"/setacvalueindex {U} {def.SubArg} {def.SettingArg} {def.Value}");
-            var dc = laptop ? power.ReadDc(PowerSettings.Balanced, def.SubGroup, def.Setting) : def.Value;
+            var dc = laptop ? (batteryReference is { } reference ? power.ReadDc(reference, def.SubGroup, def.Setting) : null) : def.Value;
             if (dc is { } dcValue) Powercfg($"/setdcvalueindex {U} {def.SubArg} {def.SettingArg} {dcValue}");
         }
 
@@ -166,31 +172,78 @@ public sealed class UnparkPowerPlan(SettingContext ctx, IPowerApi power, IComman
         ctx.Backup.RemoveEntry(Id);
     }
 
-    /// <summary>Plan actif d'avant Unpark s'il existe encore, sinon Équilibré.</summary>
+    /// <summary>
+    /// Plan actif d'avant Unpark s'il existe encore, sinon Équilibré, sinon un autre plan du PC (portable dont le constructeur a remplacé
+    /// Équilibré par son propre plan, comme « EXM »).
+    /// </summary>
     private Guid PreviousOrBalanced(out bool fallback)
     {
         var text = ctx.Backup.GetOriginal(Id, PreviousKey)?.Text;
-        if (Guid.TryParse(text, out var previous) && previous != U && power.ListSchemes().Contains(previous))
+        if (Guid.TryParse(text, out var previous) && previous != U && Exists(previous))
         {
             fallback = false;
             return previous;
         }
         fallback = true;
-        return PowerSettings.Balanced;
+        if (Exists(PowerSettings.Balanced)) return PowerSettings.Balanced;
+        return OtherSchemes().FirstOrDefault() is { } other && other != Guid.Empty
+            ? other
+            : throw new InvalidOperationException($"Aucun autre plan d'alimentation sur ce PC : le plan {_p.PlanName} reste actif.");
+    }
+
+    /// <summary>
+    /// Plan dont on reprend les valeurs sur batterie : Équilibré, sinon le plan actif d'avant Unpark (plan du constructeur),
+    /// sinon null (les valeurs du plan copié restent).
+    /// </summary>
+    private Guid? BatteryReference(Guid activeBefore)
+    {
+        if (Exists(PowerSettings.Balanced)) return PowerSettings.Balanced;
+        var text = ctx.Backup.GetOriginal(Id, PreviousKey)?.Text;
+        var previous = Guid.TryParse(text, out var g) ? g : activeBefore;
+        return previous != U && Exists(previous) ? previous : null;
+    }
+
+    /// <summary>Plan présent (nom lisible même si la veille moderne le cache de la liste).</summary>
+    private bool Exists(Guid scheme) => power.ListSchemes().Contains(scheme) || power.GetSchemeName(scheme) is not null;
+
+    /// <summary>Plans du PC autres que le plan Unpark : le plan actif d'abord, puis les autres plans listés.</summary>
+    private IEnumerable<Guid> OtherSchemes()
+    {
+        var active = SafeActive();
+        var list = SafeList();
+        return (active is { } a ? list.Prepend(a) : list).Where(g => g != U && g != Guid.Empty).Distinct();
+    }
+
+    private Guid? SafeActive()
+    {
+        try { return power.GetActiveScheme(); }
+        catch { return null; }
+    }
+
+    private IReadOnlyList<Guid> SafeList()
+    {
+        try { return power.ListSchemes(); }
+        catch { return []; }
     }
 
     /// <summary>
     /// Copie le premier plan possible du profil. Performance : Performances élevées (base du plan Bitsum), sinon Performances
     /// optimales, sinon Équilibré (PC en veille moderne, où les deux premiers peuvent manquer). Portable : Équilibré.
+    /// Si aucun n'existe (plan du constructeur à la place d'Équilibré), le plan actif, puis un autre plan du PC.
     /// </summary>
     private Guid Duplicate()
     {
         // Veille moderne : Performances élevées et optimales y sont souvent absents ou refusés ; Équilibré est essayé en premier.
         var modernStandby = SafeModernStandby();
         var sources = modernStandby ? _p.Sources.OrderBy(s => s == PowerSettings.Balanced ? 0 : 1).ToList() : _p.Sources.ToList();
+        // Dernier recours : le plan actif, puis les autres plans du PC (portable dont le constructeur a remplacé Équilibré, ex. « EXM »).
+        // Les réglages d'Unpark sont écrits ensuite par-dessus : seule la base de départ change.
+        var fallbacks = OtherSchemes().Where(g => !sources.Contains(g)).ToList();
         string? lastError = null;
-        foreach (var source in sources)
+        foreach (var source in sources.Concat(fallbacks))
         {
+            if (fallbacks.Contains(source))
+                ctx.Log.Info($"[{Name}] plans de Windows indisponibles : copie du plan « {power.GetSchemeName(source) ?? source.ToString()} »");
             var result = Run($"/duplicatescheme {source} {U}");
             if (IsInstalled()) return source; // copie réussie (même si powercfg a mal répondu)
             lastError = result.Ok ? "plan introuvable après la copie" : result.Text.Trim();

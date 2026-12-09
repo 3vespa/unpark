@@ -113,7 +113,10 @@ public class SessionUserTests : IDisposable
     {
         var ctx = Ctx();
         var ui = new FakeSystemUi(_reg);
-        var settings = GamingSettings.Create(ctx, ui, 22631).Concat(PrivacySettings.Create(ctx))
+        // Windows 11 et Windows 10 : chaque réglage de confidentialité est vérifié dans l'environnement où il est proposé.
+        var privacy = PrivacySettings.Create(ctx, PrivacyEnvironment.All).Where(s => s.Id != "debloat.newsinterests")
+            .Concat(PrivacySettings.Create(ctx, PrivacyEnvironment.All with { IsWindows11 = false }).Where(s => s.Id == "debloat.newsinterests"));
+        var settings = GamingSettings.Create(ctx, ui, 22631).Concat(privacy)
             .Append(new Unpark.Core.Network.DeliveryOptimizationSetting(ctx))
             .Where(s => s is RegistrySetting or WarnedPrivacySetting or WindowedGamesSetting)
             .ToList();
