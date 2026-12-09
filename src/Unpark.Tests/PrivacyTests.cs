@@ -133,6 +133,13 @@ public class PrivacyTests : IDisposable
         Assert.Contains("Windows Famille", line.Explanation);
         Assert.DoesNotContain("Windows Famille", DiagnosticAnalyzer.Privacy(w with { WindowsEdition = "Professional" }).Single().Explanation);
         Assert.Empty(DiagnosticAnalyzer.Privacy(w with { PrivacyTotal = null }));
+
+        // v1.4.4 : recommandés en place et optionnels disponibles.
+        var v144 = w with { PrivacyRecommendedApplied = 18, PrivacyRecommendedTotal = 18, PrivacyOptionalAvailable = 7 };
+        Assert.Equal("18 réglage(s) recommandé(s) en place, 7 optionnel(s) disponible(s)", DiagnosticAnalyzer.Privacy(v144).Single().Value);
+        Assert.Equal(DiagStatus.Info, DiagnosticAnalyzer.Privacy(v144).Single().Status);
+        Assert.Equal("15 réglage(s) recommandé(s) en place, 7 optionnel(s) disponible(s) (3 recommandé(s) pas encore appliqué(s))",
+            DiagnosticAnalyzer.Privacy(v144 with { PrivacyRecommendedApplied = 15 }).Single().Value);
     }
 
     private static string Src([System.Runtime.CompilerServices.CallerFilePath] string file = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, ".."));

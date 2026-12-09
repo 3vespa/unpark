@@ -272,6 +272,11 @@ public sealed class WindowsDiagnostics(
             PrivacyApplied: PrivacyDefinitions(registry, build).Count(d => Unpark.Core.Privacy.PrivacySettings.IsApplied(registry, d))
                 + (registry.Get(Unpark.Core.Network.DeliveryOptimizationSetting.PolicyPath) is { } dop && Unpark.Core.Network.DeliveryOptimizationSetting.IsNoPeering(dop.Number) ? 1 : 0),
             PrivacyTotal: PrivacyDefinitions(registry, build).Count + 1,
+            PrivacyRecommendedApplied: PrivacyDefinitions(registry, build).Count(d => d.DefaultChecked && Unpark.Core.Privacy.PrivacySettings.IsApplied(registry, d)),
+            PrivacyRecommendedTotal: PrivacyDefinitions(registry, build).Count(d => d.DefaultChecked),
+            // Optionnels (décochés par défaut) pas encore appliqués, envoi P2P des mises à jour compris.
+            PrivacyOptionalAvailable: PrivacyDefinitions(registry, build).Count(d => !d.DefaultChecked && !Unpark.Core.Privacy.PrivacySettings.IsApplied(registry, d))
+                + (registry.Get(Unpark.Core.Network.DeliveryOptimizationSetting.PolicyPath) is { } dop2 && Unpark.Core.Network.DeliveryOptimizationSetting.IsNoPeering(dop2.Number) ? 0 : 1),
             WindowsEdition: registry.Get(new RegPath(RegHive.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "EditionID"))?.Text,
             Hibernation: registry.Get(TrueShutdownSetting.HibernateEnabled) is not { Number: 0 },
             FastStartup: registry.Get(TrueShutdownSetting.HibernateEnabled) is not { Number: 0 } && registry.Get(TrueShutdownSetting.FastStartup) is not { Number: 0 },

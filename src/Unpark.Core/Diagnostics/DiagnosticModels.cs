@@ -54,6 +54,10 @@ public sealed record WindowsData(
     IReadOnlyList<GameGpuPreference>? GameGpuPreferences = null,
     int? PrivacyApplied = null,
     int? PrivacyTotal = null,
+    // v1.4.4 : réglages recommandés (cochés par défaut) en place / au total, et réglages optionnels pas encore appliqués.
+    int? PrivacyRecommendedApplied = null,
+    int? PrivacyRecommendedTotal = null,
+    int? PrivacyOptionalAvailable = null,
     string? WindowsEdition = null,
     bool? Hibernation = null,
     bool? FastStartup = null,

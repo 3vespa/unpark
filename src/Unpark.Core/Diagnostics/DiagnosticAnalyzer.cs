@@ -580,7 +580,11 @@ public static class DiagnosticAnalyzer
         var home = w.WindowsEdition?.StartsWith("Core", StringComparison.OrdinalIgnoreCase) == true
             ? " Windows Famille : les données de diagnostic obligatoires restent toujours envoyées, c'est le minimum de cette édition."
             : "";
-        return [new("Confidentialité", DiagStatus.Info, $"{applied} réglage(s) sur {total} en place",
+        // v1.4.4 : réglages recommandés en place et optionnels disponibles (ancien format pour un diagnostic enregistré avant).
+        var value = w.PrivacyRecommendedApplied is { } rec && w.PrivacyRecommendedTotal is { } recTotal && w.PrivacyOptionalAvailable is { } optional
+            ? $"{rec} réglage(s) recommandé(s) en place, {optional} optionnel(s) disponible(s)" + (rec < recTotal ? $" ({recTotal - rec} recommandé(s) pas encore appliqué(s))" : "")
+            : $"{applied} réglage(s) sur {total} en place";
+        return [new("Confidentialité", DiagStatus.Info, value,
             "Réglages de vie privée de Paramètres → Confidentialité et sécurité (identifiant de publicité, données de diagnostic facultatives, " +
             "historique des activités, autorisations des applis…). Aucun effet sur les FPS. Page Debloat → Confidentialité pour les voir et les changer, " +
             "chacun annulable." + home, DiagFix.Privacy)];
