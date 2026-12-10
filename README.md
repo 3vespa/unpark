@@ -6,7 +6,7 @@ Fonctionne sur **Windows 10 (22H2)** et **Windows 11**, avec un installateur ou 
 
 - **Site** : https://unpark.fr · **Aide et questions fréquentes** (Windows bloque Unpark ?) : https://unpark.fr/aide · **Discord** : https://discord.unpark.fr
 - **Gratuit et libre** : licence [GPL-3.0](LICENSE), sans pub, sans compte. **Aucune donnée envoyée sans ton accord** ([confidentialité](https://unpark.fr/confidentialite)).
-- Unpark est conçu et testé par [3vespa](https://github.com/3vespa) ; le code est écrit avec l'aide de l'IA ([Claude Code](https://claude.com/claude-code)).
+- Application gérée par Vespa.
 
 ---
 
