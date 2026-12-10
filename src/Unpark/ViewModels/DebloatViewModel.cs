@@ -34,7 +34,7 @@ public sealed partial class DebloatViewModel : PageViewModel
 {
     private static AppServices S => AppServices.Current;
 
-    public DebloatViewModel() : base("Debloat", "")
+    public DebloatViewModel() : base("Debloat", "\uE71D")
     {
         LoadHistory();
     }

@@ -44,11 +44,10 @@ Version portable : fais d'abord **Optimiser → Tout annuler** si tu veux remett
 Depuis la v1.5.0, le menu de gauche a cinq entrées : **Optimiser**, **Réglages**, **Diagnostic**, **Rapports** et **Paramètres**.
 
 1. Ouvre **Optimiser** (la page d'accueil d'Unpark).
-2. Facultatif : **Mesure de référence** (60 secondes au repos, sans rien toucher) pour comparer ensuite le nombre de processus, la RAM utilisée et le processeur au repos.
-3. Clique sur **Appliquer le mode Sain** : la liste de ce qui va être fait s'affiche, valide-la. « Voir ce que fait le mode Sain » montre chaque réglage et son état (en place, sera appliqué, échoué).
-4. **Point de restauration** : à la première modification, Unpark propose d'en créer un. **Dis oui** (30 s à 1 min). Ce n'est proposé que si la protection du système est active : Unpark ne l'active jamais de force, et un échec de création ne bloque pas la modification (chaque réglage reste annulable).
-5. Le récapitulatif compte les réglages **appliqués et vérifiés**, ceux **en échec** (non appliqués, rien n'a été modifié) et ceux **ignorés** (indisponibles sur ce PC). Un réglage en échec reste affiché « Échoué : non appliqué », jamais « Appliqué ».
-6. Si un bandeau orange **« Redémarrage nécessaire »** apparaît en haut, redémarre le PC. Après 5 minutes au repos, clique sur **Mesurer après** pour voir le gain.
+2. Clique sur **Appliquer le mode Sain** : la liste de ce qui va être fait s'affiche, valide-la. « Voir ce que fait le mode Sain » montre chaque réglage et son état (en place, sera appliqué, échoué).
+3. **Point de restauration** : à la première modification, Unpark propose d'en créer un. **Dis oui** (30 s à 1 min). Ce n'est proposé que si la protection du système est active : Unpark ne l'active jamais de force, et un échec de création ne bloque pas la modification (chaque réglage reste annulable).
+4. Le récapitulatif compte les réglages **appliqués et vérifiés**, ceux **en échec** (non appliqués, rien n'a été modifié) et ceux **ignorés** (indisponibles sur ce PC). Un réglage en échec reste affiché « Échoué : non appliqué », jamais « Appliqué ».
+5. Si un bandeau orange **« Redémarrage nécessaire »** apparaît en haut, redémarre le PC.
 
 Le **mode Sain** applique tout ce qu'Unpark recommande (alimentation adaptée au PC, jeu, réseau, accessibilité, confidentialité, télémétrie, « Désactiver sans désinstaller » coché par défaut). Il ne désinstalle rien, ne coupe aucun service, ne nettoie rien : il est **100 % annulable** par « Tout annuler ». Ces réglages ont été vérifiés avec UserDiag : aucune modification signalée. Le **mode Maximal** arrive en v1.6.0.
 
@@ -91,7 +90,7 @@ Créé à partir de **Performances élevées** (comme le plan Bitsum Highest Per
 | Groupe | Valeurs |
 | --- | --- |
 | Processeur | État minimal et maximal 100 % (cœurs efficaces compris), mode boost Agressif, inactivité du processeur activée (le processeur se repose toujours entre deux tâches) |
-| Stationnement des cœurs | Cœurs actifs minimum et maximum 100 % (aucun cœur stationné), seuil de simultanéité 97 %, délais 1 et 20 intervalles, réveil de tous les cœurs possibles, intervalle de contrôle 15 ms |
+| Stationnement des cœurs | Cœurs actifs minimum et maximum 100 % (aucun cœur stationné), intervalle de contrôle 15 ms. Depuis la v1.5.0, les réglages fins du stationnement repris de Bitsum (seuil de simultanéité, délais, règles de réveil) ne sont plus écrits : avec 100 % de cœurs actifs, ils n'ont aucun effet |
 | Périphériques | PCI Express (ASPM) désactivé, suspension sélective USB activée (valeur de Windows), Wi-Fi en performances maximales, disque dur jamais arrêté |
 | Veille | Jamais sur secteur |
 

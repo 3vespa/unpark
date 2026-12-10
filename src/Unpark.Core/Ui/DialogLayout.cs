@@ -64,9 +64,9 @@ public static class DialogLayout
     /// <summary>Glyphe Segoe MDL2 Assets de l'icône.</summary>
     public static string Glyph(DialogKind kind) => kind switch
     {
-        DialogKind.Warning => "",
-        DialogKind.Error => "",
-        DialogKind.Question => "",
-        _ => "",
+        DialogKind.Warning => "\uE7BA",
+        DialogKind.Error => "\uEA39",
+        DialogKind.Question => "\uE9CE",
+        _ => "\uE946",
     };
 }

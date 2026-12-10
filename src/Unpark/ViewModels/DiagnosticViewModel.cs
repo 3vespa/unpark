@@ -310,7 +310,7 @@ public sealed partial class DiagnosticViewModel : PageViewModel
     private static AppServices S => AppServices.Current;
     private DiagnosticData? _data;
 
-    public DiagnosticViewModel() : base("Diagnostic", "")
+    public DiagnosticViewModel() : base("Diagnostic", "\uE9D9")
     {
         _ = LoadSavedAsync();
         _ = LoadAdvancedHistoryAsync();

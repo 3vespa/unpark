@@ -20,7 +20,6 @@ public sealed class AppPaths(string root)
     /// <summary>Rapports envoyés en ligne depuis ce PC, avec leurs codes de suppression chiffrés (DPAPI).</summary>
     public string SharedReportsFile => Path.Combine(Root, "rapports-en-ligne.json");
     public string PreferencesFile => Path.Combine(Root, "preferences.json");
-    public string MeasurementsFile => Path.Combine(Root, "mesures.json");
     /// <summary>Mises à jour téléchargées et vérifiées, en attente d'installation.</summary>
     public string UpdatesDir => Path.Combine(Root, "updates");
 }

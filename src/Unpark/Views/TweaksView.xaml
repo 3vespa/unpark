@@ -106,7 +106,14 @@
         <!-- Carte ouverte, ou résultats de recherche -->
         <StackPanel Visibility="{Binding ShowDetail, Converter={StaticResource BoolToVis}}" Margin="0,24,0,0">
             <DockPanel>
-                <Button DockPanel.Dock="Left" Content="&#xE72B;  Tous les thèmes" Command="{Binding BackCommand}" Margin="0,0,16,0" VerticalAlignment="Center" />
+                <Button DockPanel.Dock="Left" Command="{Binding BackCommand}" Margin="0,0,16,0" VerticalAlignment="Center" AutomationProperties.Name="Tous les thèmes">
+                    <StackPanel Orientation="Horizontal">
+                        <!-- Icône dessinée (pas de symbole de police) : même couleur que le texte du bouton. -->
+                        <Path Data="{StaticResource ThemesGridGeometry}" Width="12" Height="12" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,8,0"
+                              Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        <TextBlock Text="Tous les thèmes" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
                 <Button DockPanel.Dock="Right" Content="Appliquer les recommandés" Style="{StaticResource AccentButton}" Command="{Binding ApplyRecommendedCommand}"
                         Visibility="{Binding CanApplyRecommended, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center" />
                 <StackPanel>

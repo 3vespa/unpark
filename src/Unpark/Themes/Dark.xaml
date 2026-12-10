@@ -40,6 +40,15 @@
     <!-- Icônes Segoe Fluent (Windows 11), repli automatique sur Segoe MDL2 Assets (Windows 10) : mêmes codes d'icône. -->
     <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
+    <!-- Icône vectorielle « tous les thèmes » : quatre carrés arrondis, comme le logo d'Unpark. Dessinée par l'appli :
+         elle ne dépend d'aucune police. Taille de référence 16 × 16. -->
+    <GeometryGroup x:Key="ThemesGridGeometry" FillRule="Nonzero">
+        <RectangleGeometry Rect="0,0,7,7" RadiusX="1.75" RadiusY="1.75" />
+        <RectangleGeometry Rect="9,0,7,7" RadiusX="1.75" RadiusY="1.75" />
+        <RectangleGeometry Rect="0,9,7,7" RadiusX="1.75" RadiusY="1.75" />
+        <RectangleGeometry Rect="9,9,7,7" RadiusX="1.75" RadiusY="1.75" />
+    </GeometryGroup>
+
     <!-- Échelle commune : texte 12 / 14 / 16 / 20 / 26 (11 pour les badges), espacements multiples de 4. -->
     <sys:Double x:Key="FontCaption">12</sys:Double>
     <sys:Double x:Key="FontBody">14</sys:Double>

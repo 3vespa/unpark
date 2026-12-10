@@ -28,7 +28,7 @@ public sealed partial class StartupViewModel : PageViewModel
 {
     private static AppServices S => AppServices.Current;
 
-    public StartupViewModel() : base("Démarrage", "")
+    public StartupViewModel() : base("Démarrage", "\uE7E8")
     {
         S.StateChanged += () => _ = RefreshAsync();
         _ = RefreshAsync();

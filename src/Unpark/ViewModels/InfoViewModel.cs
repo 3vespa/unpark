@@ -17,7 +17,7 @@ public sealed partial class InfoViewModel : PageViewModel
     private static AppServices S => AppServices.Current;
     private SystemReport? _report;
 
-    public InfoViewModel() : base("Infos système", "")
+    public InfoViewModel() : base("Infos système", "\uE946")
     {
         _ = RefreshAsync();
     }

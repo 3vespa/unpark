@@ -75,7 +75,6 @@ public sealed class AppServices
         Engine = new SettingsEngine(Context, [PowerPlan, PortablePlan, PowerMode, CoolMode, .. Gaming, .. Privacy, .. legacy, ScheduledOptimization, .. Defaults], SettingsEngine.SystemLastBootUtc,
             id => id == LegacyDynamicAutostart.SettingId ? legacyDynamic : RefreshRate.Resolve(id) ?? Startup.Resolve(id));
         Preferences = new PreferencesStore(Paths.PreferencesFile, Log);
-        Measurements = new Unpark.Core.Measurements.MeasurementStore(Paths.MeasurementsFile, Log);
         LastDiagnostic = new DiagnosticStore(Paths.DiagnosticFile, Log);
         AdvancedHistory = new Unpark.Core.Diagnostics.Advanced.AdvancedHistoryStore(Paths.AdvancedHistoryFile, Log);
         Share = new Unpark.Core.Sharing.ShareClient(AppInfo.Version);
@@ -157,9 +156,6 @@ public sealed class AppServices
     public WindowsDiagnostics Diagnostics { get; }
     public RefreshRateChanger RefreshRate { get; }
     public PreferencesStore Preferences { get; }
-    /// <summary>Mesures avant / après un mode (page Optimiser).</summary>
-    public Unpark.Core.Measurements.MeasurementStore Measurements { get; }
-    public Unpark.Core.Measurements.ISnapshotSource SnapshotSource { get; } = new Unpark.Core.Measurements.WindowsSnapshotSource();
     /// <summary>Dernier diagnostic, réaffiché au lancement suivant.</summary>
     public DiagnosticStore LastDiagnostic { get; }
     /// <summary>Historique local des diagnostics avancés (comparaison avant / après).</summary>

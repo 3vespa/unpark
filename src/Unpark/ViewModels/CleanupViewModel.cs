@@ -35,7 +35,7 @@ public sealed partial class CleanupViewModel : PageViewModel
 {
     private static AppServices S => AppServices.Current;
 
-    public CleanupViewModel() : base("Nettoyage", "") { }
+    public CleanupViewModel() : base("Nettoyage", "\uE74D") { }
 
     /// <summary>Section « Optimisation des lecteurs ».</summary>
     public DriveOptimizationViewModel Drives { get; } = new();

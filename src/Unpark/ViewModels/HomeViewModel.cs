@@ -14,7 +14,7 @@ public sealed partial class HomeViewModel : PageViewModel
 {
     private static AppServices S => AppServices.Current;
 
-    public HomeViewModel() : base("Accueil", "")
+    public HomeViewModel() : base("Accueil", "\uE80F")
     {
         IsAdmin = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
         _ = LoadWindowsVersionAsync();

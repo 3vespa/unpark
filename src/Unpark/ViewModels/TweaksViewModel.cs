@@ -36,8 +36,8 @@ public sealed partial class TweaksViewModel : PageViewModel
         foreach (var theme in Enum.GetValues<SettingTheme>())
             Cards.Add(new TweakCardViewModel(theme.ToString(), SettingCatalog.Title(theme), SettingCatalog.Summary(theme), SettingCatalog.Icon(theme),
                 theme == SettingTheme.Power ? () => new PowerPlanViewModel() : null));
-        Cards.Add(new TweakCardViewModel(StartupKey, "Démarrage", "Programmes lancés avec Windows : à désactiver un par un, réactivables.", "", () => new StartupViewModel()));
-        Cards.Add(new TweakCardViewModel(CleanupKey, "Nettoyage", "Fichiers temporaires et caches : espace libéré, rien de personnel touché.", "", () => new CleanupViewModel()));
+        Cards.Add(new TweakCardViewModel(StartupKey, "Démarrage", "Programmes lancés avec Windows : à désactiver un par un, réactivables.", "\uE7E8", () => new StartupViewModel()));
+        Cards.Add(new TweakCardViewModel(CleanupKey, "Nettoyage", "Fichiers temporaires et caches : espace libéré, rien de personnel touché.", "\uE74D", () => new CleanupViewModel()));
         S.StateChanged += () => _ = RefreshAsync();
         S.OpenTweaksRequested += key => Open(key);
         _init = InitAsync();

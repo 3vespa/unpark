@@ -84,7 +84,7 @@ public class UiPolicyTests
     public void Page_construite_seulement_a_la_premiere_ouverture_puis_gardee()
     {
         var built = 0;
-        var page = new LazyPage<object>("Diagnostic", "", typeof(string), () => { built++; return new object(); });
+        var page = new LazyPage<object>("Diagnostic", "\uE9D9", typeof(string), () => { built++; return new object(); });
         Assert.False(page.IsCreated);
         Assert.Equal(0, built);                 // rien au lancement
         Assert.Equal("Diagnostic", page.Title); // le menu n'a besoin que du titre et de l'icône

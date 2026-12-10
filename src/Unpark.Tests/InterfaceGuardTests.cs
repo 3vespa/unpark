@@ -165,3 +165,84 @@ public class BamlAssemblyTests
         Assert.True(File.Exists(Path.Combine(Repo(), "scripts", "check-baml-assemblies.py")));
     }
 }
+
+/// <summary>Icônes de l'interface : aucun carré à la place d'un symbole de police absent.</summary>
+public class IconGlyphTests
+{
+    private static string Ui([CallerFilePath] string file = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, "..", "Unpark"));
+
+    private static string Core([CallerFilePath] string file = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, "..", "Unpark.Core"));
+
+    /// <summary>
+    /// Codes vérifiés le 10/12/2026 dans la liste Microsoft de Segoe MDL2 Assets (police livrée avec Windows 10 et 11 ; Segoe
+    /// Fluent Icons, sur Windows 11, garde les mêmes codes) : https://learn.microsoft.com/windows/apps/design/style/segoe-ui-symbol-font
+    /// </summary>
+    private static readonly Dictionary<int, string> Mdl2 = new()
+    {
+        [0xE713] = "Setting", [0xE71D] = "AllApps", [0xE721] = "Search", [0xE72E] = "Lock", [0xE73E] = "CheckMark",
+        [0xE74D] = "Delete", [0xE768] = "Play", [0xE7BA] = "Warning", [0xE7E8] = "PowerButton", [0xE7FC] = "Game",
+        [0xE80F] = "Home", [0xE896] = "Download", [0xE8A5] = "Document", [0xE912] = "Manage", [0xE945] = "LightningBolt",
+        [0xE946] = "Info", [0xE9CE] = "Unknown", [0xE9D9] = "Diagnostic", [0xE9E9] = "Equalizer", [0xEA39] = "ErrorBadge",
+    };
+
+    private static IEnumerable<string> Sources(string root, string pattern) =>
+        Directory.EnumerateFiles(root, pattern, SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
+                     && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"));
+
+    /// <summary>
+    /// Symboles de police (zone privée U+E000–U+F8FF) : chacun est un code vérifié de Segoe MDL2 Assets et s'affiche avec la
+    /// police d'icônes. Sinon Windows dessine un carré (bouton « Tous les thèmes » de la v1.5.0, remplacé par une icône dessinée).
+    /// </summary>
+    [Fact]
+    public void Symboles_de_police_seulement_avec_la_police_d_icones_et_presents_dans_MDL2()
+    {
+        var found = 0;
+        foreach (var f in Sources(Ui(), "*.xaml"))
+        {
+            var text = File.ReadAllText(f);
+            Assert.DoesNotMatch(@"[-]", text); // symbole collé tel quel : invisible à la relecture
+            foreach (Match m in Regex.Matches(text, @"&#x(?<code>[0-9A-Fa-f]{4});"))
+            {
+                var code = Convert.ToInt32(m.Groups["code"].Value, 16);
+                if (code is < 0xE000 or > 0xF8FF) continue;
+                var element = text[text.LastIndexOf('<', m.Index)..(text.IndexOf('>', m.Index) + 1)];
+                var where = $"{Path.GetFileName(f)} : U+{code:X4}";
+                Assert.True(element.Contains("{StaticResource IconFont}"), $"{where} sans la police d'icônes : {element}");
+                Assert.True(Mdl2.ContainsKey(code), $"{where} n'est pas un code vérifié de Segoe MDL2 Assets");
+                found++;
+            }
+        }
+        foreach (var f in Sources(Ui(), "*.cs").Concat(Sources(Core(), "*.cs")))
+        {
+            var text = File.ReadAllText(f);
+            Assert.DoesNotMatch(@"[-]", text);
+            foreach (Match m in Regex.Matches(text, @"\\u(?<code>[Ee][0-9A-Fa-f]{3}|[Ff][0-8][0-9A-Fa-f]{2})"))
+            {
+                var code = Convert.ToInt32(m.Groups["code"].Value, 16);
+                Assert.True(Mdl2.ContainsKey(code), $"{Path.GetFileName(f)} : U+{code:X4} n'est pas un code vérifié de Segoe MDL2 Assets");
+                found++;
+            }
+        }
+        Assert.True(found >= 20, $"{found} symboles trouvés : la recherche ne marche plus");
+
+        // Les trois endroits qui affichent une icône venue du code C# utilisent la police d'icônes.
+        Assert.Contains(@"<TextBlock Text=""{Binding Icon}"" FontFamily=""{StaticResource IconFont}""", File.ReadAllText(Path.Combine(Ui(), "MainWindow.xaml")));
+        Assert.Contains(@"<TextBlock Text=""{Binding Icon}"" FontFamily=""{StaticResource IconFont}""", File.ReadAllText(Path.Combine(Ui(), "Views", "TweaksView.xaml")));
+        Assert.Contains(@"<TextBlock x:Name=""IconGlyph"" FontFamily=""{StaticResource IconFont}""", File.ReadAllText(Path.Combine(Ui(), "Views", "UnparkDialog.xaml")));
+        var bound = Sources(Ui(), "*.xaml").SelectMany(f => Regex.Matches(File.ReadAllText(f), @"<TextBlock[^>]*Text=""\{Binding Icon\}""[^>]*>").Select(m => m.Value)).ToList();
+        Assert.Equal(2, bound.Count);
+        Assert.All(bound, e => Assert.Contains("{StaticResource IconFont}", e));
+    }
+
+    [Fact]
+    public void Bouton_tous_les_themes_avec_icone_dessinee()
+    {
+        var tweaks = File.ReadAllText(Path.Combine(Ui(), "Views", "TweaksView.xaml"));
+        Assert.DoesNotContain("&#xE72B;", tweaks);
+        Assert.Contains(@"Data=""{StaticResource ThemesGridGeometry}""", tweaks);
+        Assert.Contains(@"<GeometryGroup x:Key=""ThemesGridGeometry""", File.ReadAllText(Path.Combine(Ui(), "Themes", "Dark.xaml")));
+    }
+}

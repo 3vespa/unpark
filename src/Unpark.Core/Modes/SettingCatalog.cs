@@ -39,11 +39,11 @@ public static class SettingCatalog
     /// <summary>Icône (Segoe MDL2 Assets) de chaque carte.</summary>
     public static string Icon(SettingTheme t) => t switch
     {
-        SettingTheme.Games => "",
-        SettingTheme.Power => "",
-        SettingTheme.Privacy => "",
-        SettingTheme.MicrosoftApps => "",
-        _ => "",
+        SettingTheme.Games => "\uE7FC",
+        SettingTheme.Power => "\uE945",
+        SettingTheme.Privacy => "\uE72E",
+        SettingTheme.MicrosoftApps => "\uE71D",
+        _ => "\uE912",
     };
 
     /// <summary>Réglages Gaming jamais cochés d'office : confort, selon le PC, ou compromis.</summary>

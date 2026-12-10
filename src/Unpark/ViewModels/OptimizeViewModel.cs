@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Unpark.Core.Gaming;
-using Unpark.Core.Measurements;
 using Unpark.Core.Modes;
 using Unpark.Core.Settings;
 using Unpark.Services;
@@ -47,8 +46,7 @@ public sealed partial class HealthyItemViewModel(CatalogEntry entry) : Observabl
 }
 
 /// <summary>
-/// Page « Optimiser » : le mode Sain (tout ce qu'Unpark recommande, en un clic, 100 % annulable), le mode Maximal annoncé pour la v1.6.0,
-/// et la mesure avant / après (processus, RAM, processeur au repos).
+/// Page « Optimiser » : le mode Sain (tout ce qu'Unpark recommande, en un clic, 100 % annulable) et le mode Maximal annoncé pour la v1.6.0.
 /// </summary>
 public sealed partial class OptimizeViewModel : PageViewModel
 {
@@ -58,7 +56,6 @@ public sealed partial class OptimizeViewModel : PageViewModel
     {
         S.StateChanged += () => _ = RefreshAsync();
         _init = InitAsync();
-        RefreshMeasures();
     }
 
     private readonly Task _init;
@@ -127,14 +124,8 @@ public sealed partial class OptimizeViewModel : PageViewModel
         if (!Dialogs.Confirm($"Le mode Sain va appliquer {todo.Count} réglage(s) :\n\n{string.Join("\n", lines)}{laptop}\n\n" +
                              "Rien n'est désinstallé ni supprimé : tout reste annulable avec « Tout annuler ». Continuer ?"))
             return;
-        // Mesure de référence proposée avant la première application (même méthode que la mesure « après »).
-        if (S.Measurements.Before is null
-            && Dialogs.Confirm("Mesurer d'abord le PC (60 secondes, sans rien toucher) ?\n\nTu pourras comparer après : nombre de processus, RAM utilisée, processeur au repos."))
-            await MeasureAsync(before: true);
         await SafetyFlow.ApplyManyAsync(todo.Select(i => i.Setting).ToList());
         await RefreshAsync();
-        if (S.Measurements.Before is not null)
-            Dialogs.Info("Pour mesurer le gain : redémarre le PC, attends 5 minutes sans rien ouvrir, puis clique sur « Mesurer après » sur cette page.");
     }
 
     [RelayCommand]
@@ -142,58 +133,5 @@ public sealed partial class OptimizeViewModel : PageViewModel
     {
         await SafetyFlow.RevertAllAsync();
         await RefreshAsync();
-    }
-
-    // ---------- Mesure avant / après ----------
-
-    public ObservableCollection<SnapshotDelta> Deltas { get; } = [];
-    [ObservableProperty] private string _measureText = "";
-    [ObservableProperty] private bool _hasBefore;
-    [ObservableProperty] private bool _hasDeltas;
-
-    private void RefreshMeasures()
-    {
-        var m = S.Measurements;
-        var caveat = m.Before is { } b0 ? Snapshots.Caveat(b0) ?? (m.After is { } a0 ? Snapshots.Caveat(a0) : null) : null;
-        HasBefore = m.Before is not null;
-        Deltas.Clear();
-        if (m.Before is { } b && m.After is { } a)
-            foreach (var d in Snapshots.Compare(b, a)) Deltas.Add(d);
-        HasDeltas = Deltas.Count > 0;
-        MeasureText = m.Before is not { } before
-            ? "Pas encore de mesure. Prends une mesure de référence avant d'appliquer le mode Sain, puis une autre après un redémarrage."
-            : m.After is not { } after
-                ? $"Référence : {before.Processes} processus, {before.RamUsedBytes >> 20} Mo de RAM, processeur {before.CpuPercent:0.0} % " +
-                  $"({m.BeforeLabel}, le {before.TakenUtc.ToLocalTime():dd/MM à HH:mm}). Redémarre, attends 5 minutes, puis « Mesurer après »."
-                : $"Avant : {m.BeforeLabel} (le {before.TakenUtc.ToLocalTime():dd/MM à HH:mm}). Après : {m.AfterLabel} (le {after.TakenUtc.ToLocalTime():dd/MM à HH:mm})."
-                  + (caveat is null ? "" : " " + caveat);
-    }
-
-    [RelayCommand]
-    private Task MeasureBeforeAsync() => MeasureAsync(before: true);
-
-    [RelayCommand]
-    private Task MeasureAfterAsync() => MeasureAsync(before: false);
-
-    private async Task MeasureAsync(bool before)
-    {
-        var wait = Snapshots.WaitBeforeMeasure(await Task.Run(S.SnapshotSource.Uptime));
-        if (wait > TimeSpan.Zero && !Dialogs.Confirm($"Windows a démarré il y a moins de 5 minutes : des programmes de démarrage tournent encore.\n\n" +
-                                                     $"Pour une comparaison juste, attends encore {Math.Ceiling(wait.TotalMinutes)} minute(s). Mesurer quand même ?"))
-            return;
-        try
-        {
-            var snapshot = await S.RunBusyAsync("Mesure du PC au repos (60 secondes)… ne touche à rien.",
-                () => Snapshots.Take(S.SnapshotSource, () => DateTime.UtcNow, CancellationToken.None));
-            var label = Items.Count > 0 && Items.All(i => i.AlreadyApplied) ? "mode Sain en place" : "Windows sans le mode Sain complet";
-            if (before) S.Measurements.SetBefore(snapshot, label);
-            else S.Measurements.SetAfter(snapshot, label);
-            RefreshMeasures();
-        }
-        catch (Exception e)
-        {
-            S.Log.Error("Mesure du PC impossible", e);
-            Dialogs.Error($"La mesure n'a pas pu se faire : {e.Message}");
-        }
     }
 }

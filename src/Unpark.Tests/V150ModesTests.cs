@@ -2,7 +2,6 @@ using System.Runtime.CompilerServices;
 using Unpark.Core.Backup;
 using Unpark.Core.Diagnostics;
 using Unpark.Core.Gaming;
-using Unpark.Core.Measurements;
 using Unpark.Core.Modes;
 using Unpark.Core.Network;
 using Unpark.Core.Power;
@@ -12,7 +11,7 @@ using Unpark.Core.Settings;
 
 namespace Unpark.Tests;
 
-/// <summary>v1.5.0 : catalogue commun des réglages, mode Sain (100 % annulable), mesure avant / après.</summary>
+/// <summary>v1.5.0 : catalogue commun des réglages, mode Sain (100 % annulable), sans mesure avant / après (retirée).</summary>
 public sealed class V150ModesTests : IDisposable
 {
     private readonly TempDir _dir = new();
@@ -131,37 +130,19 @@ public sealed class V150ModesTests : IDisposable
         Assert.Contains("Échoué : non appliqué", vm);
     }
 
-    // ---------- Mesure ----------
+    // ---------- Mesure avant / après : retirée ----------
 
-    private sealed class FakeSource(int processes, long used, double cpu, TimeSpan uptime) : ISnapshotSource
-    {
-        public int ProcessCount() => processes;
-        public (long Used, long Total) Memory() => (used, 16L << 30);
-        public double CpuPercent(TimeSpan duration, CancellationToken stop) => cpu;
-        public TimeSpan Uptime() => uptime;
-    }
-
+    /// <summary>La mesure avant / après est retirée (page Optimiser, fenêtres, code) : ni pour le mode Sain, ni pour le Maximal.</summary>
     [Fact]
-    public void Mesure_avant_apres_comparee_et_gardee()
+    public void Mesure_avant_apres_retiree()
     {
-        var now = new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc);
-        var before = Snapshots.Take(new FakeSource(182, 4200L << 20, 3.4, TimeSpan.FromMinutes(12)), () => now, CancellationToken.None);
-        var after = Snapshots.Take(new FakeSource(151, 3700L << 20, 2.1, TimeSpan.FromMinutes(3)), () => now, CancellationToken.None);
-        var lines = Snapshots.Compare(before, after);
-        Assert.Equal(["-31", "−500 Mo", "−1,3 pt"], lines.Select(l => l.Change));
-        Assert.All(lines, l => Assert.True(l.Better));
-        Assert.Null(Snapshots.Caveat(before));
-        Assert.NotNull(Snapshots.Caveat(after)); // 3 min après le démarrage : comparaison moins fiable
-        Assert.Equal(TimeSpan.FromMinutes(2), Snapshots.WaitBeforeMeasure(TimeSpan.FromMinutes(3)));
-
-        var file = Path.Combine(_dir.Path, "mesures.json");
-        var store = new MeasurementStore(file, _log);
-        store.SetBefore(before, "Windows avant le mode Sain");
-        store.SetAfter(after, "Mode Sain");
-        var again = new MeasurementStore(file, _log);
-        Assert.Equal((before, after, "Mode Sain"), (again.Before, again.After, again.AfterLabel));
-        again.SetBefore(after, "Nouvelle référence");
-        Assert.Null(again.After); // nouvelle référence : l'ancienne mesure « après » ne compte plus
+        Assert.False(Directory.Exists(Path.Combine(Src(), "Unpark.Core", "Measurements")));
+        var optimize = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "OptimizeViewModel.cs"))
+                     + File.ReadAllText(Path.Combine(Src(), "Unpark", "Views", "OptimizeView.xaml"));
+        foreach (var gone in new[] { "Measure", "Snapshot", "Mesurer après", "Mesure de référence", "Gain mesuré" })
+            Assert.DoesNotContain(gone, optimize);
+        foreach (var f in Directory.EnumerateFiles(Src(), "*.cs", SearchOption.AllDirectories).Where(f => !f.Contains("/obj/") && !f.Contains("/bin/") && !f.EndsWith("V150ModesTests.cs")))
+            Assert.DoesNotMatch(@"MeasurementStore|ISnapshotSource|Unpark\.Core\.Measurements|MeasurementsFile", File.ReadAllText(f));
     }
 
     private static string Src([CallerFilePath] string file = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, ".."));
