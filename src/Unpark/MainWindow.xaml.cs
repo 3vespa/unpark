@@ -32,6 +32,17 @@ public partial class MainWindow : Window
         };
     }
 
+    /// <summary>
+    /// Clic sur l'entrée de la page déjà affichée : la ListBox ne signale aucun changement de sélection, la page est donc prévenue ici
+    /// (Réglages revient à toutes les catégories).
+    /// </summary>
+    private void OnNavClicked(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.ListBox list || DataContext is not MainViewModel vm) return;
+        var container = list.ContainerFromElement((DependencyObject)e.OriginalSource) as System.Windows.Controls.ListBoxItem;
+        if (container?.DataContext is { } page && ReferenceEquals(page, vm.SelectedPage)) vm.ReselectCurrentPage();
+    }
+
     private void OnToastLoaded(object sender, RoutedEventArgs e) => Motion.FadeIn((UIElement)sender);
 
     private void OnToastClicked(object sender, MouseButtonEventArgs e)

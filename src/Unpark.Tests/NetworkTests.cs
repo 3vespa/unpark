@@ -367,7 +367,7 @@ public class NetworkTests : IDisposable
     public void Envoi_P2P_decoche_dans_le_1_clic_avec_l_explication()
     {
         var entry = Classify(NetworkSettings.DeliveryOptimizationId);
-        Assert.False(entry.Recommended); // ni dans le mode Sain, ni dans « Appliquer les recommandés »
+        Assert.False(entry.Recommended); // ni dans le mode Recommandé, ni dans « Appliquer les recommandés »
         Assert.Equal(DeliveryOptimizationSetting.ManagedNote, entry.Note);
         Assert.Contains("gérés par votre organisation", DeliveryOptimizationSetting.ManagedNote);
     }

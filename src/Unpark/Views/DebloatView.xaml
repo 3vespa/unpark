@@ -9,7 +9,7 @@
             </Border>
         </WrapPanel>
         <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0" TextWrapping="Wrap"
-                   Text="Hors du mode Sain : ce retrait ne fait pas partie de « Tout annuler » (il rejoindra le mode Maximal). Rangement : quasi aucun effet sur les FPS, car ces applis ne tournent pas (sauf quelques-unes en fond, comme Widgets ou Teams). Retrait pour ton compte Windows seulement ; réinstallation possible depuis le Microsoft Store." />
+                   Text="Hors du mode Recommandé : ce retrait ne fait pas partie de « Tout annuler » (il rejoindra le mode Maximal). Rangement : quasi aucun effet sur les FPS, car ces applis ne tournent pas (sauf quelques-unes en fond, comme Widgets ou Teams). Retrait pour ton compte Windows seulement ; réinstallation possible depuis le Microsoft Store." />
         <WrapPanel Margin="0,20,0,0">
             <Button Content="Lister les applis" Command="{Binding LoadCommand}" Margin="0,0,12,0" IsEnabled="{Binding IsIdle}" />
             <Button Content="Retirer la sélection" Style="{StaticResource AccentButton}" Command="{Binding RemoveCommand}" IsEnabled="{Binding Loaded}" />

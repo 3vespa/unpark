@@ -120,7 +120,7 @@ public class TrueShutdownTests : IDisposable
         foreach (var words in new[] { "éteint vraiment", "démarrage suivant repart de zéro", "hiberfil.sys", "Go libérés", "portable", "Aucun gain de FPS" })
             Assert.Contains(words, d);
         var src = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Here())!, ".."));
-        Assert.False(Classify(TrueShutdownSetting.SettingId).Recommended); // optionnel : jamais dans le mode Sain
+        Assert.False(Classify(TrueShutdownSetting.SettingId).Recommended); // optionnel : jamais dans le mode Recommandé
         Assert.Contains("trueShutdown]", File.ReadAllText(Path.Combine(src, "Unpark", "Services", "AppServices.cs"))); // catalogue Gaming : « Tout annuler »
         Assert.Equal("power.trueshutdown", TrueShutdownSetting.SettingId);
     }

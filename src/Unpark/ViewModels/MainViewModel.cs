@@ -95,5 +95,12 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private PageViewModel _currentPage;
 
-    partial void OnSelectedPageChanged(LazyPage<PageViewModel> value) => CurrentPage = value.Value;
+    partial void OnSelectedPageChanged(LazyPage<PageViewModel> value)
+    {
+        CurrentPage = value.Value;
+        CurrentPage.OnNavigatedTo();
+    }
+
+    /// <summary>Clic sur l'entrée du menu de la page déjà affichée (la sélection ne change pas) : même effet qu'y revenir.</summary>
+    public void ReselectCurrentPage() => CurrentPage.OnNavigatedTo();
 }

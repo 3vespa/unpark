@@ -90,6 +90,12 @@ public sealed partial class TweaksViewModel : PageViewModel
         OpenCard = null;
     }
 
+    /// <summary>
+    /// Clic sur « Réglages » dans le menu (même si la page est déjà affichée), ou retour sur la page : toujours la vue de toutes les catégories.
+    /// Une carte demandée par une autre page (<see cref="Open"/>) est ouverte juste après.
+    /// </summary>
+    public override void OnNavigatedTo() => Back();
+
     /// <summary>Ouvre une carte depuis une autre page (bouton « Corriger » du Diagnostic…).</summary>
     public void Open(string key)
     {

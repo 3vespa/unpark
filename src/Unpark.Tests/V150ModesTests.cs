@@ -11,7 +11,7 @@ using Unpark.Core.Settings;
 
 namespace Unpark.Tests;
 
-/// <summary>v1.5.0 : catalogue commun des réglages, mode Sain (100 % annulable), sans mesure avant / après (retirée).</summary>
+/// <summary>v1.5.0 : catalogue commun des réglages, mode Recommandé (100 % annulable), sans mesure avant / après (retirée).</summary>
 public sealed class V150ModesTests : IDisposable
 {
     private readonly TempDir _dir = new();
@@ -87,7 +87,7 @@ public sealed class V150ModesTests : IDisposable
     [Fact]
     public void Mode_Sain_100_pourcent_annulable_aucune_desinstallation_ni_nettoyage()
     {
-        // Le mode Sain ne passe que par des ISetting du moteur (sauvegarde + relecture) : ni DebloatService, ni CleanupService.
+        // Le mode Recommandé ne passe que par des ISetting du moteur (sauvegarde + relecture) : ni DebloatService, ni CleanupService.
         var vm = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "OptimizeViewModel.cs"));
         Assert.Contains("HealthyMode.Select", vm);
         Assert.DoesNotContain("S.Debloat.", vm);
@@ -132,7 +132,7 @@ public sealed class V150ModesTests : IDisposable
 
     // ---------- Mesure avant / après : retirée ----------
 
-    /// <summary>La mesure avant / après est retirée (page Optimiser, fenêtres, code) : ni pour le mode Sain, ni pour le Maximal.</summary>
+    /// <summary>La mesure avant / après est retirée (page Optimiser, fenêtres, code) : ni pour le mode Recommandé, ni pour le Maximal.</summary>
     [Fact]
     public void Mesure_avant_apres_retiree()
     {
@@ -143,6 +143,27 @@ public sealed class V150ModesTests : IDisposable
             Assert.DoesNotContain(gone, optimize);
         foreach (var f in Directory.EnumerateFiles(Src(), "*.cs", SearchOption.AllDirectories).Where(f => !f.Contains("/obj/") && !f.Contains("/bin/") && !f.EndsWith("V150ModesTests.cs")))
             Assert.DoesNotMatch(@"MeasurementStore|ISnapshotSource|Unpark\.Core\.Measurements|MeasurementsFile", File.ReadAllText(f));
+    }
+
+    /// <summary>
+    /// Réglages : un clic sur « Réglages » dans le menu, même quand un thème est ouvert, revient à toutes les catégories ; en quittant la page
+    /// puis en y revenant aussi. (Interface WPF, non exécutable sous Linux : vérifié dans les sources.)
+    /// </summary>
+    [Fact]
+    public void Reglages_revient_toujours_a_toutes_les_categories()
+    {
+        var tweaks = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "TweaksViewModel.cs"));
+        Assert.Contains("public override void OnNavigatedTo() => Back();", tweaks);
+        Assert.Matches(@"private void Back\(\)\s*\{\s*Query = """";\s*OpenCard = null;", tweaks);
+        var main = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "MainViewModel.cs"));
+        Assert.Matches(@"OnSelectedPageChanged\(LazyPage<PageViewModel> value\)\s*\{\s*CurrentPage = value.Value;\s*CurrentPage.OnNavigatedTo\(\);", main);
+        Assert.Contains("public void ReselectCurrentPage() => CurrentPage.OnNavigatedTo();", main);
+        Assert.Contains(@"PreviewMouseLeftButtonUp=""OnNavClicked""", File.ReadAllText(Path.Combine(Src(), "Unpark", "MainWindow.xaml")));
+        var window = File.ReadAllText(Path.Combine(Src(), "Unpark", "MainWindow.xaml.cs"));
+        Assert.Contains("ReferenceEquals(page, vm.SelectedPage)) vm.ReselectCurrentPage();", window);
+        // « Corriger » du Diagnostic : la page s'ouvre (retour aux catégories), puis la carte demandée.
+        var services = File.ReadAllText(Path.Combine(Src(), "Unpark", "Services", "AppServices.cs"));
+        Assert.Matches(@"Navigate\(typeof\(ViewModels.TweaksViewModel\)\);\s*OpenTweaksRequested\?.Invoke\(cardKey\);", services);
     }
 
     private static string Src([CallerFilePath] string file = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, ".."));

@@ -13,4 +13,10 @@ public abstract class PageViewModel : ObservableObject
 
     public string Title { get; }
     public string Icon { get; }
+
+    /// <summary>
+    /// La page devient la page affichée, ou on clique de nouveau sur son entrée du menu alors qu'elle est déjà affichée.
+    /// Par défaut rien ; Réglages revient à la vue de toutes les catégories.
+    /// </summary>
+    public virtual void OnNavigatedTo() { }
 }

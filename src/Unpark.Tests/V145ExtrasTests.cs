@@ -75,7 +75,7 @@ public sealed class V145ExtrasTests : IDisposable
     {
         var settings = GamingSettings.Create(Ctx, _ui, 22631);
         Assert.Contains(settings, s => s.Id == GamingSettings.AccessibilityShortcutsId);
-        Assert.True(Classify(GamingSettings.AccessibilityShortcutsId).Recommended); // recommandé : dans le mode Sain
+        Assert.True(Classify(GamingSettings.AccessibilityShortcutsId).Recommended); // recommandé : dans le mode Recommandé
         var mouse = settings.Single(s => s.Id == GamingSettings.MouseId);
         Assert.Contains("entrée brute (Valorant, CS2", mouse.Description);
         Assert.False(Classify(GamingSettings.MouseId).Recommended); // optionnelle

@@ -54,7 +54,7 @@ public class RefreshAfterChangeTests : IDisposable
         var card = Read("Unpark", "ViewModels", "SettingItemViewModel.cs");
         Assert.Matches(@"await SafetyFlow\.ApplyAsync\(Setting\);\s*await RefreshAsync\(\);", card);   // Gaming, réseau, Vrai arrêt, indexation
         Assert.Matches(@"await SafetyFlow\.RevertAsync\(Setting\);\s*await RefreshAsync\(\);", card);
-        // v1.5.0 : Optimiser et Réglages relisent chaque ligne après « Appliquer le mode Sain » / « Appliquer les recommandés ».
+        // v1.5.0 : Optimiser et Réglages relisent chaque ligne après « Appliquer le mode Recommandé » / « Appliquer les recommandés ».
         var optimize = Read("Unpark", "ViewModels", "OptimizeViewModel.cs");
         Assert.Matches(@"await SafetyFlow\.ApplyManyAsync\([^;]*\);\s*await RefreshAsync\(\);", optimize);
         var tweaks = Read("Unpark", "ViewModels", "TweaksViewModel.cs");

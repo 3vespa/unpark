@@ -8,7 +8,7 @@ using Unpark.Services;
 
 namespace Unpark.ViewModels;
 
-/// <summary>Une ligne de « Ce que fait le mode Sain » : thème, nom, état relu (déjà en place, sera appliqué, échoué).</summary>
+/// <summary>Une ligne de « Ce que fait le mode Recommandé » : thème, nom, état relu (déjà en place, sera appliqué, échoué).</summary>
 public sealed partial class HealthyItemViewModel(CatalogEntry entry) : ObservableObject
 {
     private static AppServices S => AppServices.Current;
@@ -46,7 +46,7 @@ public sealed partial class HealthyItemViewModel(CatalogEntry entry) : Observabl
 }
 
 /// <summary>
-/// Page « Optimiser » : le mode Sain (tout ce qu'Unpark recommande, en un clic, 100 % annulable) et le mode Maximal annoncé pour la v1.6.0.
+/// Page « Optimiser » : le mode Recommandé (tout ce qu'Unpark recommande, en un clic, 100 % annulable) et le mode Maximal annoncé pour la v1.6.0.
 /// </summary>
 public sealed partial class OptimizeViewModel : PageViewModel
 {
@@ -62,14 +62,14 @@ public sealed partial class OptimizeViewModel : PageViewModel
     public string? BackupWarning { get; } = S.Backup.LoadWarning;
     public bool HasBackupWarning => BackupWarning is not null;
     private DebloatViewModel? _apps;
-    /// <summary>Retrait d'applis (hors du mode Sain, pas annulable) : construit seulement si la page s'affiche.</summary>
+    /// <summary>Retrait d'applis (hors du mode Recommandé, pas annulable) : construit seulement si la page s'affiche.</summary>
     public DebloatViewModel Apps => _apps ??= new DebloatViewModel();
     public ObservableCollection<HealthyItemViewModel> Items { get; } = [];
     [ObservableProperty] private string _summaryText = "Lecture des réglages…";
     [ObservableProperty] private string _activeChangesText = "";
     [ObservableProperty] private bool _isLaptop;
     [ObservableProperty] private bool _showList;
-    public string ListButtonText => ShowList ? "Masquer le détail" : "Voir ce que fait le mode Sain";
+    public string ListButtonText => ShowList ? "Masquer le détail" : "Voir ce que fait le mode Recommandé";
     partial void OnShowListChanged(bool value) => OnPropertyChanged(nameof(ListButtonText));
 
     [RelayCommand]
@@ -82,7 +82,7 @@ public sealed partial class OptimizeViewModel : PageViewModel
             var power = await S.RecommendedPowerAsync();
             var hags = (await S.HagsAdviceAsync()).Recommended;
             IsLaptop = (await S.DeviceFormAsync()).IsLaptop;
-            // Réglages d'une fonction absente de ce PC (Edge, Recall, autre version de Windows) : écartés du mode Sain.
+            // Réglages d'une fonction absente de ce PC (Edge, Recall, autre version de Windows) : écartés du mode Recommandé.
             var entries = await Task.Run(() => HealthyMode.Select(SettingCatalog.Build(S.Engine.Catalog, power.Id, hags))
                 .Where(e => e.Setting is not IConditionalSetting c || c.UnavailableReason() is null)
                 .ToList());
@@ -100,7 +100,7 @@ public sealed partial class OptimizeViewModel : PageViewModel
         await Task.WhenAll(Items.Select(i => i.RefreshAsync()));
         var applied = Items.Count(i => i.AlreadyApplied);
         SummaryText = Items.Count == 0 ? "Lecture des réglages…"
-            : applied == Items.Count ? $"Mode Sain en place : {applied} réglage(s) sur {Items.Count}."
+            : applied == Items.Count ? $"Mode Recommandé en place : {applied} réglage(s) sur {Items.Count}."
             : $"{applied} réglage(s) sur {Items.Count} déjà en place.";
         var count = S.Backup.Entries.Count;
         ActiveChangesText = count == 0
@@ -116,12 +116,12 @@ public sealed partial class OptimizeViewModel : PageViewModel
         var todo = Items.Where(i => !i.AlreadyApplied && i.IsAvailable).ToList();
         if (todo.Count == 0)
         {
-            Dialogs.Info("Le mode Sain est déjà en place : rien à appliquer.");
+            Dialogs.Info("Le mode Recommandé est déjà en place : rien à appliquer.");
             return;
         }
         var lines = todo.Select(i => $"• {i.ThemeTitle} : {i.Name}" + (i.RequiresRestart ? " (redémarrage requis)" : "")).ToList();
         var laptop = IsLaptop ? "\n\nPortable : le plan Unpark chauffe davantage le PC sur secteur ; sur batterie, il garde des réglages économes." : "";
-        if (!Dialogs.Confirm($"Le mode Sain va appliquer {todo.Count} réglage(s) :\n\n{string.Join("\n", lines)}{laptop}\n\n" +
+        if (!Dialogs.Confirm($"Le mode Recommandé va appliquer {todo.Count} réglage(s) :\n\n{string.Join("\n", lines)}{laptop}\n\n" +
                              "Rien n'est désinstallé ni supprimé : tout reste annulable avec « Tout annuler ». Continuer ?"))
             return;
         await SafetyFlow.ApplyManyAsync(todo.Select(i => i.Setting).ToList());

@@ -39,17 +39,17 @@ Dans les deux cas, Unpark demande les droits administrateur à chaque lancement 
 
 Version portable : fais d'abord **Optimiser → Tout annuler** si tu veux remettre tes réglages, puis supprime l'exe.
 
-## 2. Le plus simple : le mode Sain (page Optimiser)
+## 2. Le plus simple : le mode Recommandé (page Optimiser)
 
 Depuis la v1.5.0, le menu de gauche a cinq entrées : **Optimiser**, **Réglages**, **Diagnostic**, **Rapports** et **Paramètres**.
 
 1. Ouvre **Optimiser** (la page d'accueil d'Unpark).
-2. Clique sur **Appliquer le mode Sain** : la liste de ce qui va être fait s'affiche, valide-la. « Voir ce que fait le mode Sain » montre chaque réglage et son état (en place, sera appliqué, échoué).
+2. Clique sur **Appliquer le mode Recommandé** : la liste de ce qui va être fait s'affiche, valide-la. « Voir ce que fait le mode Recommandé » montre chaque réglage et son état (en place, sera appliqué, échoué).
 3. **Point de restauration** : à la première modification, Unpark propose d'en créer un. **Dis oui** (30 s à 1 min). Ce n'est proposé que si la protection du système est active : Unpark ne l'active jamais de force, et un échec de création ne bloque pas la modification (chaque réglage reste annulable).
 4. Le récapitulatif compte les réglages **appliqués et vérifiés**, ceux **en échec** (non appliqués, rien n'a été modifié) et ceux **ignorés** (indisponibles sur ce PC). Un réglage en échec reste affiché « Échoué : non appliqué », jamais « Appliqué ».
 5. Si un bandeau orange **« Redémarrage nécessaire »** apparaît en haut, redémarre le PC.
 
-Le **mode Sain** applique tout ce qu'Unpark recommande (alimentation adaptée au PC, jeu, réseau, accessibilité, confidentialité, télémétrie, « Désactiver sans désinstaller » coché par défaut). Il ne désinstalle rien, ne coupe aucun service, ne nettoie rien : il est **100 % annulable** par « Tout annuler ». Ces réglages ont été vérifiés avec UserDiag : aucune modification signalée. Le **mode Maximal** arrive en v1.6.0.
+Le **mode Recommandé** applique tout ce qu'Unpark recommande (alimentation adaptée au PC, jeu, réseau, accessibilité, confidentialité, télémétrie, « Désactiver sans désinstaller » coché par défaut). Il ne désinstalle rien, ne coupe aucun service, ne nettoie rien : il est **100 % annulable** par « Tout annuler ». Ces réglages ont été vérifiés avec UserDiag : aucune modification signalée. Le **mode Maximal** arrive en v1.6.0.
 
 La page **Réglages** présente chaque réglage un par un, en cartes par thème (Jeux et performances, Alimentation, Confidentialité, Applis Microsoft, Services Windows, Démarrage, Nettoyage), avec une recherche et un filtre Recommandés / Optionnels. Le retrait des applis préinstallées (non annulable par « Tout annuler ») est en bas de la page Optimiser, en attendant le mode Maximal. Les Infos système sont en bas du Diagnostic.
 
@@ -246,7 +246,7 @@ Section **Réseau** du Diagnostic (lecture seule, sans nouveau menu) :
 - **Optimisations pour les jeux en fenêtré coupées** (`SwapEffectUpgradeEnable=0`, v1.4.6) : orange avec **« Remettre par défaut »**, qui retire seulement ce choix (les autres, comme le VRR, sont gardés) ; « Tout annuler » le remet.
 - **Ping sous charge (bufferbloat)**, seulement quand tu cliques sur **« Tester »** : ping au repos, puis pendant un téléchargement et un envoi qui remplissent la connexion (serveur de test de débit de Cloudflare, environ 25 s, jusqu'à 1 à 2 Go sur une fibre rapide). Un avertissement sur le volume de données s'affiche avant, et le test est **bloqué si Windows marque la connexion comme limitée** (forfait mobile). Vert jusqu'à +30 ms, orange jusqu'à +100 ms, rouge au-delà, avec un conseil pour activer la **QoS** sur les box françaises (Freebox, Livebox, box SFR, Bbox) quand le résultat est mauvais.
 
-Dans **Réglages → Jeux et performances** et le **mode Sain** : « Économies d'énergie de la carte réseau désactivées » (coché) ; « Envoi des mises à jour à d'autres PC désactivé » (décoché, avec l'explication de la mention « géré par votre organisation ») et « Wi-Fi : roaming réduit et 5 GHz préféré » (décoché, optionnel). Tout s'annule, un par un ou avec « Tout annuler ».
+Dans **Réglages → Jeux et performances** et le **mode Recommandé** : « Économies d'énergie de la carte réseau désactivées » (coché) ; « Envoi des mises à jour à d'autres PC désactivé » (décoché, avec l'explication de la mention « géré par votre organisation ») et « Wi-Fi : roaming réduit et 5 GHz préféré » (décoché, optionnel). Tout s'annule, un par un ou avec « Tout annuler ».
 
 Ce qu'Unpark **ne fait pas** : aucun réglage TCP caché (Nagle, `TcpAckFrequency`, `NetworkThrottlingIndex`…), dont l'effet en jeu n'est pas démontré ; aucun pilote. Les propriétés des cartes sont changées par les commandes officielles de Windows (`Set-NetAdapterAdvancedProperty`, puis un seul `Restart-NetAdapter` par carte).
 
@@ -289,8 +289,8 @@ Ces garanties sont vérifiées par des tests automatiques à chaque compilation 
 | Confidentialité (Paramètres → Confidentialité et sécurité) | Aucun | Réglages de l'utilisateur et autorisations des applis ; aucune fonction de sécurité touchée |
 | Vrai arrêt du PC (veille prolongée / démarrage rapide) | Aucun | `powercfg /hibernate` et la case officielle du démarrage rapide |
 | Dossiers de jeux exclus de l'indexation | Aucun | API de la Recherche Windows (règles d'exclusion), aucun fichier de jeu touché |
-| **Intégrité de la mémoire désactivée** | **Incompatible avec Riot Vanguard** ; à surveiller pour les autres | **Bloqué si Vanguard est installé**, jamais dans le mode Sain, avertissement sinon |
-| Mode Sain | Aucun | N'inclut jamais l'Intégrité de la mémoire ni aucun service |
+| **Intégrité de la mémoire désactivée** | **Incompatible avec Riot Vanguard** ; à surveiller pour les autres | **Bloqué si Vanguard est installé**, jamais dans le mode Recommandé, avertissement sinon |
+| Mode Recommandé | Aucun | N'inclut jamais l'Intégrité de la mémoire ni aucun service |
 | Démarrage | À surveiller (désactiver l'icône d'un anti-triche ou de Sécurité Windows) | **Corrigé** : ces programmes sont protégés |
 | Debloat | À surveiller (une appli inconnue pouvait être un jeu du Store) | **Corrigé** : applis inconnues jamais proposées, éditeurs de jeux et d'anti-triche protégés |
 | Nettoyage (temporaires, cache Windows Update, corbeille) | Aucun | Fichiers en cours d'utilisation et de moins de 2 h épargnés ; Windows Update seulement mis en pause, puis relancé |
