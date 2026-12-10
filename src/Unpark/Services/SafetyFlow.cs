@@ -105,6 +105,7 @@ public static class SafetyFlow
         var allowed = new List<ISetting>();
         foreach (var s in settings)
             if (await CanApplyAsync(s)) allowed.Add(s); // un par un, dans le même ordre (une fenêtre à la fois)
+        var skipped = settings.Count - allowed.Count;
         settings = allowed;
         if (settings.Count == 0 || !await BeforeFirstChangeAsync()) return [];
         var results = await S.RunBusyAsync($"Application de {settings.Count} réglage(s)…",
@@ -114,9 +115,10 @@ public static class SafetyFlow
         {
             var failed = results.Where(r => !r.Success).ToList();
             var restart = results.Any(r => r.Success && r.RestartRequired) ? "\n\nRedémarre le PC pour terminer." : "";
-            if (failed.Count == 0 && restart.Length == 0) Dialogs.Success($"{results.Count} réglage(s) appliqué(s).");
-            else if (failed.Count == 0) Dialogs.Info($"{results.Count} réglage(s) appliqué(s).{restart}");
-            else Dialogs.Warn($"{results.Count - failed.Count} réglage(s) appliqué(s), {failed.Count} en échec :\n\n{string.Join("\n", failed.Select(f => "• " + f.Message))}{restart}");
+            var summaryText = ApplySummary.Of(results, skipped, restart);
+            if (failed.Count == 0 && restart.Length == 0 && skipped == 0) Dialogs.Success(summaryText);
+            else if (failed.Count == 0) Dialogs.Info(summaryText);
+            else Dialogs.Warn(summaryText);
         }
         return results;
     }

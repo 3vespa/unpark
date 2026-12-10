@@ -75,6 +75,7 @@ public sealed class AppServices
         Engine = new SettingsEngine(Context, [PowerPlan, PortablePlan, PowerMode, CoolMode, .. Gaming, .. Privacy, .. legacy, ScheduledOptimization, .. Defaults], SettingsEngine.SystemLastBootUtc,
             id => id == LegacyDynamicAutostart.SettingId ? legacyDynamic : RefreshRate.Resolve(id) ?? Startup.Resolve(id));
         Preferences = new PreferencesStore(Paths.PreferencesFile, Log);
+        Measurements = new Unpark.Core.Measurements.MeasurementStore(Paths.MeasurementsFile, Log);
         LastDiagnostic = new DiagnosticStore(Paths.DiagnosticFile, Log);
         AdvancedHistory = new Unpark.Core.Diagnostics.Advanced.AdvancedHistoryStore(Paths.AdvancedHistoryFile, Log);
         Share = new Unpark.Core.Sharing.ShareClient(AppInfo.Version);
@@ -156,6 +157,9 @@ public sealed class AppServices
     public WindowsDiagnostics Diagnostics { get; }
     public RefreshRateChanger RefreshRate { get; }
     public PreferencesStore Preferences { get; }
+    /// <summary>Mesures avant / après un mode (page Optimiser).</summary>
+    public Unpark.Core.Measurements.MeasurementStore Measurements { get; }
+    public Unpark.Core.Measurements.ISnapshotSource SnapshotSource { get; } = new Unpark.Core.Measurements.WindowsSnapshotSource();
     /// <summary>Dernier diagnostic, réaffiché au lancement suivant.</summary>
     public DiagnosticStore LastDiagnostic { get; }
     /// <summary>Historique local des diagnostics avancés (comparaison avant / après).</summary>
@@ -185,6 +189,14 @@ public sealed class AppServices
     /// <summary>Demande d'ouvrir une page de l'appli (ex. bouton « Corriger » du diagnostic).</summary>
     public event Action<Type>? NavigateRequested;
     public void Navigate(Type pageViewModel) => NavigateRequested?.Invoke(pageViewModel);
+
+    /// <summary>Ouvre la page Réglages sur une carte (thème ou outil) : la page se construit à la navigation, puis reçoit la carte.</summary>
+    public event Action<string>? OpenTweaksRequested;
+    public void OpenTweaks(string cardKey)
+    {
+        Navigate(typeof(ViewModels.TweaksViewModel));
+        OpenTweaksRequested?.Invoke(cardKey);
+    }
 
     /// <summary>Prévient les écrans qu'un réglage a changé (bandeau de redémarrage, compteurs…).</summary>
     public event Action? StateChanged;

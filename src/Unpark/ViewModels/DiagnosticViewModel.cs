@@ -94,11 +94,12 @@ public sealed partial class DiagCheckViewModel : ObservableObject
         var s = AppServices.Current;
         switch (_check.Fix)
         {
-            case DiagFix.PowerPlan: s.Navigate(typeof(PowerPlanViewModel)); break;
-            case DiagFix.Gaming: s.Navigate(typeof(GamingViewModel)); break;
-            case DiagFix.Privacy: s.Navigate(typeof(DebloatViewModel)); break;
-            case DiagFix.Startup: s.Navigate(typeof(StartupViewModel)); break;
-            case DiagFix.Cleanup: s.Navigate(typeof(CleanupViewModel)); break;
+            // v1.5.0 : tout est sur la page Réglages, carte du thème concerné.
+            case DiagFix.PowerPlan: s.OpenTweaks(nameof(Unpark.Core.Modes.SettingTheme.Power)); break;
+            case DiagFix.Gaming: s.OpenTweaks(nameof(Unpark.Core.Modes.SettingTheme.Games)); break;
+            case DiagFix.Privacy: s.OpenTweaks(nameof(Unpark.Core.Modes.SettingTheme.Privacy)); break;
+            case DiagFix.Startup: s.OpenTweaks(TweaksViewModel.StartupKey); break;
+            case DiagFix.Cleanup: s.OpenTweaks(TweaksViewModel.CleanupKey); break;
             case DiagFix.DisplaySettings: Open("ms-settings:display-advanced"); break;
             case DiagFix.GraphicsSettings: Open("ms-settings:display-advancedgraphics"); break;
             case DiagFix.WindowsUpdate: Open("ms-settings:windowsupdate"); break;
@@ -129,7 +130,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
             s.RefreshRate.Keep(trial);
             Status = DiagStatus.Green;
             Value = $"{r.TargetHz} Hz (max {r.TargetHz} Hz) en {r.Width}×{r.Height}";
-            Explanation = $"Réglé à {r.TargetHz} Hz par Unpark. Pour revenir à {trial.PreviousHz} Hz : Accueil → Tout annuler.";
+            Explanation = $"Réglé à {r.TargetHz} Hz par Unpark. Pour revenir à {trial.PreviousHz} Hz : Optimiser → Tout annuler.";
             Action = null;
             s.NotifyChanged();
             _changed();
@@ -193,7 +194,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
         Status = DiagStatus.Green;
         Value = action.Done ?? "Valeur de Windows remise";
         Explanation = "Remise par Unpark" + (setting.RequiresRestart ? " : redémarre le PC pour qu'elle prenne effet" : "") +
-                      ". Pour revenir à l'ancienne valeur : Accueil → Tout annuler.";
+                      ". Pour revenir à l'ancienne valeur : Optimiser → Tout annuler.";
         Action = null;
         _changed();
     }
@@ -408,6 +409,10 @@ public sealed partial class DiagnosticViewModel : PageViewModel
     public ObservableCollection<AdvancedResultViewModel> AdvancedResults { get; } = [];
     /// <summary>Tests précédents, du plus récent au plus ancien.</summary>
     public ObservableCollection<string> AdvancedHistory { get; } = [];
+
+    private InfoViewModel? _info;
+    /// <summary>Infos système (ancienne page), en bas du Diagnostic depuis la v1.5.0.</summary>
+    public InfoViewModel Info => _info ??= new InfoViewModel();
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanCopyReport))]
     private bool _hasAdvanced;

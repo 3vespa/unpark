@@ -252,7 +252,7 @@ public sealed class UnparkPowerPlan(SettingContext ctx, IPowerApi power, IComman
         throw new InvalidOperationException(
             $"Windows a refusé de créer le plan {_p.PlanName}" + (string.IsNullOrEmpty(lastError) ? "." : $" (réponse de powercfg : {lastError}).") +
             (modernStandby
-                ? " Ce PC utilise la veille moderne : Windows n'y accepte souvent que le plan Équilibré. Utilise plutôt le mode d'alimentation « Meilleures performances » proposé dans la page Plan d'alimentation."
+                ? " Ce PC utilise la veille moderne : Windows n'y accepte souvent que le plan Équilibré. Utilise plutôt le mode d'alimentation « Meilleures performances » proposé dans Réglages → Alimentation."
                 : ""));
     }
 

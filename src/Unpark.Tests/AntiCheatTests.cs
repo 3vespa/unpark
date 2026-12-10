@@ -120,7 +120,7 @@ public class AntiCheatTests : IDisposable
             Assert.True(ProtectedWrites(before).Count == 0, $"{s.Name} écrit dans une zone de sécurité");
         }
         // Le 1 clic exclut l'Intégrité de la mémoire (vérifié dans le code de la page).
-        Assert.Contains("s.Id != GamingSettings.MemoryIntegrityId", File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "OneClickViewModel.cs")));
+        Assert.Contains(GamingSettings.MemoryIntegrityId, Unpark.Core.Modes.HealthyMode.NeverIncluded); // jamais dans le mode Sain
     }
 
     // ---------- Démarrage ----------

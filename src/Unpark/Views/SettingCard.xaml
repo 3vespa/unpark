@@ -11,6 +11,20 @@
             <StackPanel Grid.Column="0" Margin="0,0,20,0">
                 <WrapPanel>
                     <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,0,12,0" />
+                    <Border CornerRadius="4" Padding="8,1" Margin="0,2,8,0" BorderThickness="1"
+                            Visibility="{Binding HasBadge, Converter={StaticResource BoolToVis}}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Recommended}" Value="True">
+                                        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding BadgeText}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                    </Border>
                     <Border Background="{StaticResource WarnBrush}" CornerRadius="4" Padding="8,1" Margin="0,2,8,0"
                             Visibility="{Binding RequiresRestart, Converter={StaticResource BoolToVis}}">
                         <TextBlock Text="Redémarrage requis" FontSize="11" FontWeight="SemiBold" Foreground="#1A1200" />
@@ -19,6 +33,8 @@
                 <TextBlock Text="{Binding Description}" Style="{StaticResource DimText}" Margin="0,4,0,0" />
                 <TextBlock Text="{Binding Note}" Style="{StaticResource BodyText}" Foreground="{StaticResource WarnBrush}" FontSize="12" Margin="0,4,0,0"
                            Visibility="{Binding Note, Converter={StaticResource NullToCollapsed}}" />
+                <TextBlock Text="{Binding Failure}" Style="{StaticResource BodyText}" Foreground="{StaticResource DangerBrush}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
+                           Visibility="{Binding Failure, Converter={StaticResource NullToCollapsed}}" />
                 <TextBlock Text="{Binding UnavailableReason}" Style="{StaticResource BodyText}" Foreground="{StaticResource InfoBrush}" FontSize="12" Margin="0,4,0,0"
                            Visibility="{Binding UnavailableReason, Converter={StaticResource NullToCollapsed}}" />
             </StackPanel>
@@ -30,6 +46,9 @@
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsApplied}" Value="True">
                                     <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsFailed}" Value="True">
+                                    <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>

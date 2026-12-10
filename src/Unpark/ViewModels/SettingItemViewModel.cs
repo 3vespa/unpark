@@ -18,6 +18,33 @@ public sealed partial class SettingItemViewModel : ObservableObject
         Refresh();
     }
 
+    /// <summary>Ligne de la page Réglages, classée par le catalogue commun (thème, recommandé ou optionnel).</summary>
+    public SettingItemViewModel(Unpark.Core.Modes.CatalogEntry entry) : this(entry.Setting, entry.Note)
+    {
+        Theme = entry.Theme;
+        Recommended = entry.Recommended;
+        Group = (entry.Setting as Unpark.Core.Privacy.IPrivacyItem)?.Group;
+        HasBadge = true;
+    }
+
+    /// <summary>Pastille « Recommandé » / « Optionnel » : seulement sur la page Réglages (lignes classées par le catalogue).</summary>
+    public bool HasBadge { get; }
+
+    public Unpark.Core.Modes.SettingTheme Theme { get; }
+    public bool Recommended { get; }
+    public string BadgeText => Recommended ? "Recommandé" : "Optionnel";
+    public string ThemeTitle => Unpark.Core.Modes.SettingCatalog.Title(Theme);
+    /// <summary>Sous-groupe (Confidentialité : « Général », « Autorisations des applis »…), ou null.</summary>
+    public string? Group { get; }
+
+    /// <summary>Le texte cherché apparaît-il dans le nom, la description ou le thème ?</summary>
+    public bool Matches(string query) =>
+        query.Length == 0
+        || Name.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+        || Description.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+        || ThemeTitle.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+        || (Group?.Contains(query, StringComparison.CurrentCultureIgnoreCase) ?? false);
+
     public ISetting Setting { get; }
     public string Name => Setting.Name;
     public string Description => Setting.Description;
@@ -31,6 +58,11 @@ public sealed partial class SettingItemViewModel : ObservableObject
     partial void OnUnavailableReasonChanged(string? value) => OnPropertyChanged(nameof(IsAvailable));
 
     [ObservableProperty] private string _statusText = "";
+    /// <summary>Dernier essai en échec (Windows a refusé, ou la relecture n'a pas trouvé la valeur) : affiché en rouge, jamais « Appliqué ».</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFailed))]
+    private string? _failure;
+    public bool IsFailed => Failure is not null;
     [ObservableProperty] private bool _isApplied;
     [ObservableProperty] private bool _hasBackup;
 
@@ -50,7 +82,8 @@ public sealed partial class SettingItemViewModel : ObservableObject
             var state = await Task.Run(() => (
                 Applied: Setting.IsApplied(),
                 Backup: S.Backup.Get(Setting.Id) is not null,
-                Reason: (Setting as IConditionalSetting)?.UnavailableReason()));
+                Reason: (Setting as IConditionalSetting)?.UnavailableReason(),
+                Failure: S.Engine.LastFailure(Setting.Id)));
             if (version != _refreshVersion) return; // une lecture plus récente est en cours
             IsApplied = state.Applied;
             HasBackup = state.Backup;
@@ -60,6 +93,8 @@ public sealed partial class SettingItemViewModel : ObservableObject
                 : "Pas appliqué";
             UnavailableReason = state.Reason;
             if (UnavailableReason is not null && !HasBackup) StatusText = "Indisponible sur ce PC";
+            Failure = state.Applied ? null : state.Failure;
+            if (Failure is not null) StatusText = "Échoué : non appliqué";
         }
         catch (Exception e)
         {

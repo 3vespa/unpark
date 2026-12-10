@@ -64,7 +64,7 @@ public static class WindowsDefaults
         // v1.4.5 : Windows Search (automatique dans Windows) signalé aussi en manuel : l'index n'est plus tenu à jour.
         Service("wsearch", "WSearch", "Windows Search (indexation)", 2,
             "Désactivé ou en manuel : la recherche du menu Démarrer, de l'Explorateur et d'Outlook devient lente ou incomplète. " +
-            "Aucun gain de FPS (pour éviter l'indexation pendant le jeu, exclus plutôt tes dossiers de jeux : page Gaming).",
+            "Aucun gain de FPS (pour éviter l'indexation pendant le jeu, exclus plutôt tes dossiers de jeux : Réglages → Jeux et performances).",
             flagged: start => start is ServiceDisabled or ServiceManual),
 
         new(IdPrefix + "prefetch", "Prefetch (préchargement des programmes)",

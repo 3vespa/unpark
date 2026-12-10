@@ -75,11 +75,26 @@ public sealed class V145ExtrasTests : IDisposable
     {
         var settings = GamingSettings.Create(Ctx, _ui, 22631);
         Assert.Contains(settings, s => s.Id == GamingSettings.AccessibilityShortcutsId);
-        var oneClick = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "OneClickViewModel.cs"));
-        Assert.DoesNotContain("AccessibilityShortcutsId", oneClick); // pas dans la liste des optionnels : coché
+        Assert.True(Classify(GamingSettings.AccessibilityShortcutsId).Recommended); // recommandé : dans le mode Sain
         var mouse = settings.Single(s => s.Id == GamingSettings.MouseId);
         Assert.Contains("entrée brute (Valorant, CS2", mouse.Description);
-        Assert.Contains("GamingSettings.MouseId => \"Optionnel", oneClick); // déjà optionnelle, décochée
+        Assert.False(Classify(GamingSettings.MouseId).Recommended); // optionnelle
+        Assert.StartsWith("Optionnel", Classify(GamingSettings.MouseId).Note);
+    }
+
+
+    private static Unpark.Core.Modes.CatalogEntry Classify(string id, bool hags = false) =>
+        Unpark.Core.Modes.SettingCatalog.Describe(new CatalogStub(id), "power.unpark", hags)!;
+
+    private sealed class CatalogStub(string id) : Unpark.Core.Settings.ISetting
+    {
+        public string Id => id;
+        public string Name => id;
+        public string Description => "";
+        public bool RequiresRestart => false;
+        public bool IsApplied() => false;
+        public void Apply() { }
+        public void Revert() { }
     }
 
     // ---------- Diagnostic : Game Bar ----------

@@ -37,8 +37,6 @@ public sealed partial class DebloatViewModel : PageViewModel
     public DebloatViewModel() : base("Debloat", "")
     {
         LoadHistory();
-        _privacyInit = InitPrivacyAsync();
-        S.StateChanged += RefreshPrivacy;
     }
 
     public ObservableCollection<DebloatRowViewModel> Rows { get; } = [];
@@ -81,113 +79,6 @@ public sealed partial class DebloatViewModel : PageViewModel
         {
             IsLoading = false;
         }
-    }
-
-    // ---------- Confidentialité, et « Désactiver sans désinstaller » ----------
-
-    public ObservableCollection<OneClickItemViewModel> PrivacyItems { get; } = [];
-    /// <summary>Fonctions coupées par une stratégie officielle, sans rien désinstaller (Widgets, Edge en arrière-plan…).</summary>
-    public ObservableCollection<OneClickItemViewModel> DisableItems { get; } = [];
-    private readonly Task _privacyInit;
-    [ObservableProperty] private string _privacySummary = "";
-    [ObservableProperty] private string _disableSummary = "";
-    [ObservableProperty] private bool _hasDisableItems;
-
-    /// <summary>
-    /// Réglages disponibles sur ce PC : ceux d'une fonction absente (Edge, Recall, autre version de Windows) ou imposés par une stratégie
-    /// d'organisation sont écartés. L'envoi P2P des mises à jour est ajouté à la Confidentialité.
-    /// </summary>
-    private async Task InitPrivacyAsync()
-    {
-        try
-        {
-            var delivery = S.Gaming.Single(x => x.Id == Unpark.Core.Network.NetworkSettings.DeliveryOptimizationId);
-            var available = await Task.Run(() => S.Privacy.Append(delivery)
-                .Where(x => x is not Unpark.Core.Gaming.IConditionalSetting c || c.UnavailableReason() is null)
-                .ToList());
-            foreach (var setting in available)
-            {
-                // Réglages de registre et tâches planifiées de télémétrie : même présentation (groupe, coché par défaut, remarque).
-                if (setting is not Unpark.Core.Privacy.IPrivacyItem def)
-                    PrivacyItems.Add(new OneClickItemViewModel(setting, false, Unpark.Core.Network.DeliveryOptimizationSetting.ManagedNote) { Group = "Optimisation de la distribution" });
-                else
-                    (def.Section == Unpark.Core.Privacy.PrivacySection.DisableWithoutUninstall ? DisableItems : PrivacyItems)
-                        .Add(new OneClickItemViewModel(setting, def.DefaultChecked, def.Note) { Group = def.Group });
-            }
-        }
-        catch (Exception e)
-        {
-            S.Log.Error("Confidentialité : lecture des réglages impossible", e);
-        }
-        HasDisableItems = DisableItems.Count > 0;
-        RefreshPrivacy();
-    }
-
-    private void RefreshPrivacy()
-    {
-        foreach (var item in PrivacyItems.Concat(DisableItems)) item.Refresh();
-        var changed = PrivacyItems.Count(i => S.Backup.Get(i.Setting.Id) is not null);
-        PrivacySummary = changed == 0 ? "Aucun réglage de confidentialité modifié par Unpark."
-            : $"{changed} réglage(s) de confidentialité modifié(s) par Unpark : « Annuler la confidentialité » ou « Tout annuler » remet l'état d'origine.";
-        var disabled = DisableItems.Count(i => S.Backup.Get(i.Setting.Id) is not null);
-        DisableSummary = disabled == 0 ? "Aucune fonction désactivée par Unpark."
-            : $"{disabled} fonction(s) désactivée(s) par Unpark : « Réactiver » ou « Tout annuler » remet l'état d'origine.";
-    }
-
-    [RelayCommand]
-    private Task ApplyPrivacyAsync() => ApplySectionAsync(PrivacyItems, "réglage(s) de confidentialité", "C'est de la vie privée : aucun effet sur les FPS.");
-
-    [RelayCommand]
-    private Task ApplyDisableAsync() => ApplySectionAsync(DisableItems, "fonction(s) à désactiver",
-        "Stratégies officielles de Windows et d'Edge : rien n'est désinstallé.");
-
-    private async Task ApplySectionAsync(ObservableCollection<OneClickItemViewModel> items, string what, string reminder)
-    {
-        await _privacyInit;
-        foreach (var item in items) await item.RefreshAsync();
-        var todo = items.Where(i => i.IsChecked && !i.AlreadyApplied).Select(i => i.Setting).ToList();
-        if (todo.Count == 0)
-        {
-            Dialogs.Info("Tout ce qui est coché est déjà en place.");
-            return;
-        }
-        if (!Dialogs.Confirm($"Unpark va appliquer {todo.Count} {what} :\n\n{string.Join("\n", todo.Select(t => "• " + t.Name))}\n\n" +
-                             $"{reminder} Tout reste annulable. Continuer ?"))
-            return;
-        await SafetyFlow.ApplyManyAsync(todo);
-        await RefreshPrivacyNowAsync();
-    }
-
-    /// <summary>Relecture de l'état de chaque ligne juste après une application ou une annulation.</summary>
-    private async Task RefreshPrivacyNowAsync()
-    {
-        await Task.WhenAll(PrivacyItems.Concat(DisableItems).Select(i => i.RefreshAsync()));
-        RefreshPrivacy();
-    }
-
-    /// <summary>Annule seulement les réglages de cette section (« Tout annuler » sur l'Accueil annule tout).</summary>
-    [RelayCommand]
-    private Task RevertPrivacyAsync() => RevertSectionAsync(PrivacyItems, "réglage(s) de confidentialité");
-
-    [RelayCommand]
-    private Task RevertDisableAsync() => RevertSectionAsync(DisableItems, "fonction(s) désactivée(s)");
-
-    private async Task RevertSectionAsync(ObservableCollection<OneClickItemViewModel> items, string what)
-    {
-        await _privacyInit;
-        var done = items.Select(i => i.Setting).Where(x => S.Backup.Get(x.Id) is not null).ToList();
-        if (done.Count == 0)
-        {
-            Dialogs.Info("Rien à annuler dans cette section.");
-            return;
-        }
-        if (!Dialogs.Confirm($"Remettre ces {done.Count} {what} comme avant ?")) return;
-        var results = await S.RunBusyAsync("Annulation…", () => done.Select(x => S.Engine.Revert(x)).ToList());
-        S.NotifyChanged();
-        await RefreshPrivacyNowAsync();
-        var failed = results.Where(r => !r.Success).ToList();
-        if (failed.Count == 0) Dialogs.Info($"{results.Count} {what} remis comme avant.");
-        else Dialogs.Warn($"{results.Count - failed.Count} remis, {failed.Count} en échec :\n\n{string.Join("\n", failed.Select(f => "• " + f.Message))}");
     }
 
     [RelayCommand]

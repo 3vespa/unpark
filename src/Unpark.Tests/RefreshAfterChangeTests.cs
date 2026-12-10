@@ -54,13 +54,13 @@ public class RefreshAfterChangeTests : IDisposable
         var card = Read("Unpark", "ViewModels", "SettingItemViewModel.cs");
         Assert.Matches(@"await SafetyFlow\.ApplyAsync\(Setting\);\s*await RefreshAsync\(\);", card);   // Gaming, réseau, Vrai arrêt, indexation
         Assert.Matches(@"await SafetyFlow\.RevertAsync\(Setting\);\s*await RefreshAsync\(\);", card);
-        var privacy = Read("Unpark", "ViewModels", "DebloatViewModel.cs");
-        Assert.Equal(2, Regex.Matches(privacy, @"await RefreshPrivacyNowAsync\(\);").Count); // appliquer et annuler
-        var oneClick = Read("Unpark", "ViewModels", "OneClickViewModel.cs");
-        Assert.Equal(2, Regex.Matches(oneClick, @"await Task\.WhenAll\(Items\.Select\(i => i\.RefreshAsync\(\)\)\);").Count);
-        var gaming = Read("Unpark", "ViewModels", "GamingViewModel.cs");
-        Assert.Contains("await Task.WhenAll(Items.Select(i => i.RefreshAsync()));", gaming);
-        foreach (var page in new[] { "GamingViewModel.cs", "DebloatViewModel.cs", "OneClickViewModel.cs", "DiagnosticViewModel.cs" })
+        // v1.5.0 : Optimiser et Réglages relisent chaque ligne après « Appliquer le mode Sain » / « Appliquer les recommandés ».
+        var optimize = Read("Unpark", "ViewModels", "OptimizeViewModel.cs");
+        Assert.Matches(@"await SafetyFlow\.ApplyManyAsync\([^;]*\);\s*await RefreshAsync\(\);", optimize);
+        var tweaks = Read("Unpark", "ViewModels", "TweaksViewModel.cs");
+        Assert.Matches(@"await SafetyFlow\.ApplyManyAsync\([^;]*\);\s*await RefreshAsync\(\);", tweaks);
+        Assert.Contains("await Task.WhenAll(_all.Select(i => i.RefreshAsync()));", tweaks);
+        foreach (var page in new[] { "OptimizeViewModel.cs", "TweaksViewModel.cs", "DiagnosticViewModel.cs" })
             Assert.Contains("S.StateChanged +=", Read("Unpark", "ViewModels", page));
     }
 

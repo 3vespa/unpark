@@ -366,13 +366,10 @@ public class NetworkTests : IDisposable
     [Fact]
     public void Envoi_P2P_decoche_dans_le_1_clic_avec_l_explication()
     {
-        var oneClick = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "OneClickViewModel.cs"));
-        Assert.Matches(@"s\.Id is not \([^)]*NetworkSettings\.DeliveryOptimizationId[^)]*\)", oneClick);
-        Assert.Contains("NetworkSettings.DeliveryOptimizationId => DeliveryOptimizationSetting.ManagedNote", oneClick);
+        var entry = Classify(NetworkSettings.DeliveryOptimizationId);
+        Assert.False(entry.Recommended); // ni dans le mode Sain, ni dans « Appliquer les recommandés »
+        Assert.Equal(DeliveryOptimizationSetting.ManagedNote, entry.Note);
         Assert.Contains("gérés par votre organisation", DeliveryOptimizationSetting.ManagedNote);
-        var gaming = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "GamingViewModel.cs"));
-        var recommended = gaming[gaming.IndexOf("private async Task ApplyAllAsync", StringComparison.Ordinal)..];
-        Assert.DoesNotContain("DeliveryOptimizationId", recommended); // pas dans « Tout appliquer (recommandés) » non plus
     }
 
     [Fact]
@@ -447,5 +444,19 @@ public class NetworkTests : IDisposable
         // Identifiants de sauvegarde : ne jamais les renommer.
         Assert.Equal(["network.nicpowersaving", "network.wifiroaming", "network.deliveryoptimization"],
             NetworkSettings.Create(Ctx, _net).Select(s => s.Id));
+    }
+
+    private static Unpark.Core.Modes.CatalogEntry Classify(string id, bool hags = false) =>
+        Unpark.Core.Modes.SettingCatalog.Describe(new CatalogStub(id), "power.unpark", hags)!;
+
+    private sealed class CatalogStub(string id) : Unpark.Core.Settings.ISetting
+    {
+        public string Id => id;
+        public string Name => id;
+        public string Description => "";
+        public bool RequiresRestart => false;
+        public bool IsApplied() => false;
+        public void Apply() { }
+        public void Revert() { }
     }
 }

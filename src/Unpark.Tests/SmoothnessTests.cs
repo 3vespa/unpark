@@ -246,9 +246,22 @@ public class SmoothnessTests : IDisposable
     {
         var services = File.ReadAllText(Path.Combine(Src(), "Unpark", "Services", "AppServices.cs"));
         Assert.Matches(@"Gaming = \[[^\]]*gameFolders[^\]]*\]", services);
-        var oneClick = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "OneClickViewModel.cs"));
-        Assert.Matches(@"s\.Id is not \([^)]*GameFoldersIndexingSetting\.SettingId[^)]*\)", oneClick);
-        Assert.Matches(@"s\.Id is not \([^)]*GamingSettings\.MouseId", oneClick); // souris décochée par défaut
+        Assert.False(Classify(GameFoldersIndexingSetting.SettingId).Recommended);
+        Assert.False(Classify(GamingSettings.MouseId).Recommended); // souris optionnelle
         Assert.Equal("gaming.searchindex", GameFoldersIndexingSetting.SettingId); // clé de sauvegarde : ne jamais la renommer
+    }
+
+    private static Unpark.Core.Modes.CatalogEntry Classify(string id, bool hags = false) =>
+        Unpark.Core.Modes.SettingCatalog.Describe(new CatalogStub(id), "power.unpark", hags)!;
+
+    private sealed class CatalogStub(string id) : Unpark.Core.Settings.ISetting
+    {
+        public string Id => id;
+        public string Name => id;
+        public string Description => "";
+        public bool RequiresRestart => false;
+        public bool IsApplied() => false;
+        public void Apply() { }
+        public void Revert() { }
     }
 }

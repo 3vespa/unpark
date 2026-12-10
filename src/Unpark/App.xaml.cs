@@ -180,7 +180,7 @@ public partial class App : Application
             Shutdown(2);
             return;
         }
-        ShowError($"Une erreur inattendue est survenue :\n\n{e.Exception.Message}\n\nLes détails sont dans le journal (Accueil → Ouvrir les journaux).");
+        ShowError($"Une erreur inattendue est survenue :\n\n{e.Exception.Message}\n\nLes détails sont dans le journal (Paramètres → Ouvrir les journaux).");
         // Erreur avant l'ouverture de la fenêtre : rien à montrer, on se ferme proprement (sinon le processus resterait invisible).
         if (MainWindow is not { IsLoaded: true }) Shutdown(1);
     }

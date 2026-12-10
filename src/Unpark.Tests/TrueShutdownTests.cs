@@ -120,8 +120,7 @@ public class TrueShutdownTests : IDisposable
         foreach (var words in new[] { "éteint vraiment", "démarrage suivant repart de zéro", "hiberfil.sys", "Go libérés", "portable", "Aucun gain de FPS" })
             Assert.Contains(words, d);
         var src = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Here())!, ".."));
-        var oneClick = File.ReadAllText(Path.Combine(src, "Unpark", "ViewModels", "OneClickViewModel.cs"));
-        Assert.Matches(@"s\.Id is not \([^)]*TrueShutdownSetting\.SettingId\)", oneClick);
+        Assert.False(Classify(TrueShutdownSetting.SettingId).Recommended); // optionnel : jamais dans le mode Sain
         Assert.Contains("trueShutdown]", File.ReadAllText(Path.Combine(src, "Unpark", "Services", "AppServices.cs"))); // catalogue Gaming : « Tout annuler »
         Assert.Equal("power.trueshutdown", TrueShutdownSetting.SettingId);
     }
@@ -139,5 +138,19 @@ public class TrueShutdownTests : IDisposable
         var full = Assert.Single(DiagnosticAnalyzer.Shutdown(w with { Hibernation = false, FastStartup = false, HiberfilBytes = null }));
         Assert.Equal((DiagStatus.Green, "Arrêt complet (veille prolongée désactivée)"), (full.Status, full.Value));
         Assert.Empty(DiagnosticAnalyzer.Shutdown(w with { FastStartup = null }));
+    }
+
+    private static Unpark.Core.Modes.CatalogEntry Classify(string id, bool hags = false) =>
+        Unpark.Core.Modes.SettingCatalog.Describe(new CatalogStub(id), "power.unpark", hags)!;
+
+    private sealed class CatalogStub(string id) : Unpark.Core.Settings.ISetting
+    {
+        public string Id => id;
+        public string Name => id;
+        public string Description => "";
+        public bool RequiresRestart => false;
+        public bool IsApplied() => false;
+        public void Apply() { }
+        public void Revert() { }
     }
 }

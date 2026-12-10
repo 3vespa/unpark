@@ -1,0 +1,128 @@
+<UserControl x:Class="Unpark.Views.TweaksView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:Unpark.Views">
+    <UserControl.Resources>
+        <!-- Carte cliquable d'un thème -->
+        <Style x:Key="ThemeCardButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusVisual}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                                CornerRadius="{StaticResource RadiusCard}" Padding="20" Margin="0,0,12,12" MinHeight="140">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource CardHoverBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- Pastille de filtre (Tous / Recommandés / Optionnels) -->
+        <Style x:Key="Chip" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                                CornerRadius="12" Padding="12,4">
+                            <TextBlock x:Name="Txt" Text="{TemplateBinding Content}" FontSize="12" Foreground="{StaticResource TextBrush}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="Txt" Property="Foreground" Value="{StaticResource AccentTextBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <StackPanel>
+        <TextBlock Text="Réglages" Style="{StaticResource TitleText}" />
+        <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0" TextWrapping="Wrap"
+                   Text="Tous les réglages d'Unpark, un par un, rangés par thème. Chaque réglage est sauvegardé avant d'être changé, relu après, et « Tout annuler » remet tout comme avant. Rien n'est désinstallé ici." />
+
+        <!-- Recherche et filtre -->
+        <DockPanel Margin="0,20,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                <RadioButton Content="Tous" Style="{StaticResource Chip}" GroupName="TweakFilter" IsChecked="{Binding FilterAll}" />
+                <RadioButton Content="Recommandés" Style="{StaticResource Chip}" GroupName="TweakFilter" IsChecked="{Binding FilterRecommended}" />
+                <RadioButton Content="Optionnels" Style="{StaticResource Chip}" GroupName="TweakFilter" IsChecked="{Binding FilterOptional}" />
+            </StackPanel>
+            <Grid>
+                <TextBox x:Name="Search" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged, Delay=200}" FontSize="14" Padding="36,8,8,8"
+                         Background="{StaticResource CardBrush}" Foreground="{StaticResource TextBrush}" BorderBrush="{StaticResource BorderBrush}"
+                         CaretBrush="{StaticResource TextBrush}" AutomationProperties.Name="Chercher un réglage" />
+                <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" Foreground="{StaticResource TextDimBrush}" IsHitTestVisible="False"
+                           VerticalAlignment="Center" Margin="12,0,0,0" />
+                <TextBlock Text="Chercher un réglage (ex. : souris, Edge, Copilot, télémétrie)" IsHitTestVisible="False"
+                           VerticalAlignment="Center" Margin="36,0,0,0">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource DimText}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Text, ElementName=Search}" Value="">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
+        </DockPanel>
+
+        <!-- Cartes des thèmes -->
+        <ItemsControl ItemsSource="{Binding Cards}" Margin="0,24,0,0" Visibility="{Binding ShowCards, Converter={StaticResource BoolToVis}}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Columns="3" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Button Style="{StaticResource ThemeCardButton}" AutomationProperties.Name="{Binding Title}"
+                            Command="{Binding DataContext.OpenThemeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" FontSize="26" Foreground="{StaticResource AccentBrush}" />
+                            <TextBlock Text="{Binding Title}" Style="{StaticResource CardTitleText}" Margin="0,12,0,0" />
+                            <TextBlock Text="{Binding Summary}" Style="{StaticResource DimText}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" />
+                            <TextBlock Text="{Binding CountText}" Style="{StaticResource CaptionText}" Foreground="{StaticResource AccentBrush}" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Button>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Carte ouverte, ou résultats de recherche -->
+        <StackPanel Visibility="{Binding ShowDetail, Converter={StaticResource BoolToVis}}" Margin="0,24,0,0">
+            <DockPanel>
+                <Button DockPanel.Dock="Left" Content="&#xE72B;  Tous les thèmes" Command="{Binding BackCommand}" Margin="0,0,16,0" VerticalAlignment="Center" />
+                <Button DockPanel.Dock="Right" Content="Appliquer les recommandés" Style="{StaticResource AccentButton}" Command="{Binding ApplyRecommendedCommand}"
+                        Visibility="{Binding CanApplyRecommended, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center" />
+                <StackPanel>
+                    <TextBlock Text="{Binding DetailTitle}" Style="{StaticResource SectionText}" />
+                    <TextBlock Text="{Binding DetailSummary}" Style="{StaticResource DimText}" FontSize="12" TextWrapping="Wrap" />
+                </StackPanel>
+            </DockPanel>
+            <ContentControl Content="{Binding Tool}" Focusable="False" Margin="0,24,0,0" Visibility="{Binding Tool, Converter={StaticResource NullToCollapsed}}" />
+            <TextBlock Text="{Binding EmptyText}" Style="{StaticResource DimText}" Margin="0,24,0,0" Visibility="{Binding EmptyText, Converter={StaticResource NullToCollapsed}}" />
+            <ItemsControl ItemsSource="{Binding Visible}" Margin="0,16,0,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <v:SettingCard />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

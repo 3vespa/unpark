@@ -194,5 +194,9 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <!-- Infos système -->
+        <Border Style="{StaticResource Card}" Margin="0,32,0,0">
+            <ContentControl Content="{Binding Info}" Focusable="False" />
+        </Border>
     </StackPanel>
 </UserControl>

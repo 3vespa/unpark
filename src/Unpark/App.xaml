@@ -16,9 +16,6 @@
             <DataTemplate DataType="{x:Type vm:PowerPlanViewModel}">
                 <v:PowerPlanView />
             </DataTemplate>
-            <DataTemplate DataType="{x:Type vm:GamingViewModel}">
-                <v:GamingView />
-            </DataTemplate>
             <DataTemplate DataType="{x:Type vm:StartupViewModel}">
                 <v:StartupView />
             </DataTemplate>
@@ -34,8 +31,14 @@
             <DataTemplate DataType="{x:Type vm:DiagnosticViewModel}">
                 <v:DiagnosticView />
             </DataTemplate>
-            <DataTemplate DataType="{x:Type vm:OneClickViewModel}">
-                <v:OneClickView />
+            <DataTemplate DataType="{x:Type vm:OptimizeViewModel}">
+                <v:OptimizeView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:TweaksViewModel}">
+                <v:TweaksView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:ReportsViewModel}">
+                <v:ReportsView />
             </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>

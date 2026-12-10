@@ -411,11 +411,11 @@ public static class DiagnosticAnalyzer
                 // Veille moderne : Windows n'y accepte souvent que le plan Équilibré ; le levier, c'est le mode d'alimentation.
                 ? new("Plan d'alimentation", DiagStatus.Info, plan,
                     "Ce PC utilise la veille moderne : Windows n'y accepte souvent que le plan Équilibré. Pour plus de performances, " +
-                    "la page Plan d'alimentation règle le mode d'alimentation de Windows sur « Meilleures performances ».", DiagFix.PowerPlan)
+                    "la carte Alimentation (page Réglages) règle le mode d'alimentation de Windows sur « Meilleures performances ».", DiagFix.PowerPlan)
             : w.IsLaptop
                 // Portable : Équilibré peut être le bon choix (veille moderne + mode « Meilleures performances ») : simple information.
                 ? new("Plan d'alimentation", DiagStatus.Info, plan,
-                    "Sur un portable, la page Plan d'alimentation propose Unpark Portable (compromis performances / chaleur), ou le mode " +
+                    "Sur un portable, la carte Alimentation (page Réglages) propose Unpark Portable (compromis performances / chaleur), ou le mode " +
                     "« Meilleures performances » de Windows si ton PC n'accepte que le plan Équilibré.", DiagFix.PowerPlan)
                 : new("Plan d'alimentation", DiagStatus.Orange, plan,
                     "Plan économe : le processeur peut mettre plus de temps à monter en fréquence. Gain faible à modéré (surtout sur les 1 % low) avec Unpark Performance.", DiagFix.PowerPlan));
@@ -424,7 +424,7 @@ public static class DiagnosticAnalyzer
             checks.Add(ms
                 ? new("Veille moderne (S0 faible consommation)", DiagStatus.Info, "Oui",
                     "Ce PC utilise la veille moderne : Windows n'y accepte souvent que le plan d'alimentation Équilibré. Unpark n'y force aucun plan " +
-                    "et utilise le mode d'alimentation de Windows « Meilleures performances » (page Plan d'alimentation).", DiagFix.PowerPlan)
+                    "et utilise le mode d'alimentation de Windows « Meilleures performances » (Réglages → Alimentation).", DiagFix.PowerPlan)
                 : new("Veille moderne (S0 faible consommation)", DiagStatus.Info, "Non (veille classique)",
                     "Les plans d'alimentation personnalisés (comme ceux d'Unpark) sont acceptés par Windows."));
 
@@ -575,7 +575,7 @@ public static class DiagnosticAnalyzer
         if (fast)
             return [new(title, DiagStatus.Info, "Démarrage rapide actif" + file,
                 "« Arrêter » ne ferme pas complètement Windows : il met son cœur en veille prolongée et le reprend au démarrage suivant. " +
-                "« Vrai arrêt du PC » (page Gaming) le rend complet : démarrage propre, utile après une mise à jour de pilote" +
+                "« Vrai arrêt du PC » (Réglages → Alimentation) le rend complet : démarrage propre, utile après une mise à jour de pilote" +
                 (w.IsLaptop ? "." : ", et sur un PC fixe hiberfil.sys est supprimé.") + " Aucun effet sur les FPS ; annulable.", DiagFix.Gaming)];
         return [new(title, DiagStatus.Green, hibernation ? "Arrêt complet (veille prolongée disponible)" + file : "Arrêt complet (veille prolongée désactivée)",
             "« Arrêter » éteint vraiment Windows : chaque démarrage repart de zéro.")];

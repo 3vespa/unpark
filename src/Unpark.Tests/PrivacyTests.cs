@@ -121,8 +121,7 @@ public class PrivacyTests : IDisposable
     {
         foreach (var d in PrivacySettings.Definitions)
             Assert.DoesNotMatch(@"(?i)\bFPS\b|performances?|plus rapide|latence", d.Name + " " + d.Description + " " + d.Note);
-        var view = File.ReadAllText(Path.Combine(Src(), "Unpark", "Views", "DebloatView.xaml"));
-        Assert.Contains("C'est de la vie privée : aucun effet sur les FPS.", view);
+        Assert.Contains("C'est de la vie privée : aucun effet sur les FPS.", Unpark.Core.Modes.SettingCatalog.Summary(Unpark.Core.Modes.SettingTheme.Privacy));
     }
 
     [Fact]
@@ -151,9 +150,9 @@ public class PrivacyTests : IDisposable
     {
         var services = File.ReadAllText(Path.Combine(Src(), "Unpark", "Services", "AppServices.cs"));
         Assert.Contains(".. Privacy,", services); // catalogue du moteur : « Tout annuler »
-        var vm = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "DebloatViewModel.cs"));
-        Assert.Contains("new OneClickItemViewModel(setting, def.DefaultChecked, def.Note)", vm);
-        Assert.Contains("new OneClickItemViewModel(setting, false, Unpark.Core.Network.DeliveryOptimizationSetting.ManagedNote)", vm); // envoi P2P décoché
+        // Page Réglages : carte « Confidentialité », recommandé = coché par défaut avant ; envoi P2P optionnel.
+        var tweaks = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "TweaksViewModel.cs"));
+        Assert.Contains("SettingCatalog.Build(S.Engine.Catalog", tweaks);
         var main = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "MainViewModel.cs"));
         Assert.DoesNotContain("Confidentialité", main); // aucun nouveau menu
     }
@@ -265,11 +264,10 @@ public class PrivacyTests : IDisposable
     [Fact]
     public void Section_Desactiver_sans_desinstaller_dans_la_page_Debloat()
     {
-        var view = File.ReadAllText(Path.Combine(Src(), "Unpark", "Views", "DebloatView.xaml"));
-        Assert.Contains("Désactiver sans désinstaller", view);
-        Assert.Contains("{Binding DisableItems}", view);
-        var vm = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "DebloatViewModel.cs"));
-        Assert.Contains("PrivacySection.DisableWithoutUninstall ? DisableItems : PrivacyItems", vm);
+        // v1.5.0 : carte « Applis Microsoft » de la page Réglages.
+        Assert.Contains("Désactiver sans désinstaller", Unpark.Core.Modes.SettingCatalog.Summary(Unpark.Core.Modes.SettingTheme.MicrosoftApps));
+        var widgets = PrivacySettings.Create(Ctx, PrivacyEnvironment.All).Single(s => s.Id == "debloat.widgets");
+        Assert.Equal(Unpark.Core.Modes.SettingTheme.MicrosoftApps, Unpark.Core.Modes.SettingCatalog.Describe(widgets, null, false)!.Theme);
         var services = File.ReadAllText(Path.Combine(Src(), "Unpark", "Services", "AppServices.cs"));
         Assert.Contains("PrivacySettings.Create(Context, PrivacyEnvironment.Detect(", services);
     }

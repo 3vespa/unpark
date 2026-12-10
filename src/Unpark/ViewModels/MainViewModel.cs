@@ -15,15 +15,13 @@ public sealed partial class MainViewModel : ObservableObject
         // Titre et icône tout de suite ; chaque page n'est construite qu'à sa première ouverture (démarrage plus rapide).
         Pages =
         [
-            Page<HomeViewModel>("Accueil", "\uE80F"),
+            // v1.5.0 : cinq entrées. Plan d'alimentation, Gaming, Démarrage, Nettoyage et la vie privée sont des cartes de « Réglages » ;
+            // Infos système est dans le Diagnostic ; l'ancien Accueil devient « Paramètres ».
+            Page<OptimizeViewModel>("Optimiser", "\uE768"),
+            Page<TweaksViewModel>("Réglages", "\uE9E9"),
             Page<DiagnosticViewModel>("Diagnostic", "\uE9D9"),
-            Page<OneClickViewModel>("Gaming en 1 clic", "\uE768"),
-            Page<PowerPlanViewModel>("Plan d'alimentation", "\uE945"),
-            Page<GamingViewModel>("Gaming", "\uE7FC"),
-            Page<StartupViewModel>("Démarrage", "\uE7E8"),
-            Page<CleanupViewModel>("Nettoyage", "\uE74D"),
-            Page<DebloatViewModel>("Debloat", "\uE71D"),
-            Page<InfoViewModel>("Infos système", "\uE946"),
+            Page<ReportsViewModel>("Rapports", "\uE8A5"),
+            Page<HomeViewModel>("Paramètres", "\uE713"),
         ];
         _selectedPage = Pages[0];
         _currentPage = Pages[0].Value;

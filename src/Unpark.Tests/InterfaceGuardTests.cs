@@ -33,8 +33,8 @@ public class InterfaceGuardTests
         string[] approved =
         [
             "Rapport copié", "Résumé copié", "{plan.Profile.PlanName} est installé et actif", "Plan « {name} » réactivé",
-            "Plan {plan.Profile.PlanName} supprimé", "{results.Count} réglage(s) appliqué(s).", "Tout est annulé",
-            "{results.Count} appli(s) retirée(s).", "Espace gagné", "ResultText", "result.Message", "Envoi supprimé d'unpark.fr",
+            "Plan {plan.Profile.PlanName} supprimé", "summaryText", "Tout est annulé",
+            "{results.Count} appli(s) retirée(s).", "ResultText", "result.Message", "Envoi supprimé d'unpark.fr",
         ];
         var calls = Files("*.cs")
             .Where(f => !f.EndsWith("Dialogs.cs"))
@@ -53,8 +53,9 @@ public class InterfaceGuardTests
     public void Succes_avec_redemarrage_ou_erreurs_restent_des_fenetres()
     {
         var safety = File.ReadAllText(Path.Combine(Ui(), "Services", "SafetyFlow.cs"));
-        Assert.Contains("failed.Count == 0 && restart.Length == 0) Dialogs.Success(", safety);
-        Assert.Contains("Dialogs.Info($\"{results.Count} réglage(s) appliqué(s).{restart}\")", safety);
+        Assert.Contains("failed.Count == 0 && restart.Length == 0 && skipped == 0) Dialogs.Success(summaryText);", safety);
+        Assert.Contains("else if (failed.Count == 0) Dialogs.Info(summaryText);", safety);
+        Assert.Contains("else Dialogs.Warn(summaryText);", safety);
         var cleanup = File.ReadAllText(Path.Combine(Ui(), "ViewModels", "CleanupViewModel.cs"));
         Assert.Contains("if (errors.Count == 0) Dialogs.Success(ResultText);", cleanup);
         Assert.Contains("else Dialogs.Info(ResultText);", cleanup);

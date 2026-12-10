@@ -2,7 +2,8 @@ using Unpark.Core.Logging;
 
 namespace Unpark.Core.Settings;
 
-public sealed record OperationResult(bool Success, string Message, bool RestartRequired = false);
+/// <param name="SettingId">Réglage concerné (null : résultat sans réglage précis).</param>
+public sealed record OperationResult(bool Success, string Message, bool RestartRequired = false, string? SettingId = null);
 
 /// <summary>
 /// Applique / annule les réglages avec journal, gestion d'erreur et suivi des redémarrages.
@@ -19,7 +20,29 @@ public sealed class SettingsEngine(
 
     public IReadOnlyCollection<ISetting> Catalog => _catalog.Values;
 
-    public OperationResult Apply(ISetting setting)
+    // Dernier échec de chaque réglage (v1.5.0) : la ligne du réglage affiche « Échoué », jamais « Appliqué », jusqu'au prochain succès.
+    private readonly Dictionary<string, string> _failures = [];
+    private readonly object _failuresLock = new();
+
+    /// <summary>Raison du dernier échec d'application de ce réglage, ou null (jamais essayé, ou réussi depuis).</summary>
+    public string? LastFailure(string settingId)
+    {
+        lock (_failuresLock) return _failures.GetValueOrDefault(settingId);
+    }
+
+    private OperationResult Track(ISetting setting, OperationResult result)
+    {
+        lock (_failuresLock)
+        {
+            if (result.Success) _failures.Remove(setting.Id);
+            else _failures[setting.Id] = result.Message;
+        }
+        return result with { SettingId = setting.Id };
+    }
+
+    public OperationResult Apply(ISetting setting) => Track(setting, ApplyCore(setting));
+
+    private OperationResult ApplyCore(ISetting setting)
     {
         Log.Info($"Appliquer : {setting.Name} ({setting.Id})");
         try
@@ -71,6 +94,13 @@ public sealed class SettingsEngine(
     }
 
     public OperationResult Revert(ISetting setting)
+    {
+        var result = RevertCore(setting);
+        if (result.Success) lock (_failuresLock) _failures.Remove(setting.Id);
+        return result with { SettingId = setting.Id };
+    }
+
+    private OperationResult RevertCore(ISetting setting)
     {
         Log.Info($"Annuler : {setting.Name} ({setting.Id})");
         try
