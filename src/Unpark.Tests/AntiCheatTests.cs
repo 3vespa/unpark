@@ -207,10 +207,16 @@ public class AntiCheatTests : IDisposable
     [Fact]
     public void Aucune_commande_qui_touche_a_la_securite_de_Windows()
     {
-        Assert.Empty(Offenders(@"bcdedit|testsigning|nointegritychecks|hypervisorlaunchtype|Set-MpPreference|Add-MpPreference|DisableAntiSpyware|DisableRealtimeMonitoring|Disable-WindowsOptionalFeature|\bdism(\.exe)?\b|Clear-Tpm|Disable-TpmAutoProvisioning|Confirm-SecureBootUEFI|manage-bde|reagentc"));
-        // Seuls programmes lancés : powercfg (plan d'alimentation) et defrag (entretien des disques), plus shutdown/explorer côté interface.
-        var runs = AppSources("*.cs").SelectMany(f => Regex.Matches(File.ReadAllText(f), @"\.Run\(""([^""]+)""").Select(m => m.Groups[1].Value)).Distinct().ToList();
-        Assert.Equal(["powercfg.exe"], runs);
+        Assert.Empty(Offenders(@"bcdedit|testsigning|nointegritychecks|hypervisorlaunchtype|Set-MpPreference|Add-MpPreference|DisableAntiSpyware|DisableRealtimeMonitoring|Disable-WindowsOptionalFeature|Clear-Tpm|Disable-TpmAutoProvisioning|Confirm-SecureBootUEFI|manage-bde|reagentc"));
+        // DISM : seulement dans MaximalSettings.cs, et seulement pour le stockage réservé (option orange du mode Maximal, commande documentée).
+        Assert.Empty(Offenders(@"\bdism(\.exe)?\b", "*.cs", "MaximalSettings.cs"));
+        var maximal = File.ReadAllText(AppSources("*.cs").Single(f => Path.GetFileName(f) == "MaximalSettings.cs"));
+        var dismArgs = Regex.Matches(maximal, @"\.Run\(""DISM\.exe"",\s*(\$?""[^""]+""|GetArgs)").Select(m => m.Groups[1].Value).Distinct().Order().ToList();
+        Assert.Equal(["$\"/Online /English /Set-ReservedStorageState /State:{state}\"", "GetArgs"], dismArgs);
+        Assert.Contains("public const string GetArgs = \"/Online /English /Get-ReservedStorageState\";", maximal);
+        // Seuls programmes lancés : powercfg (plan d'alimentation) et DISM (stockage réservé), plus shutdown/explorer côté interface.
+        var runs = AppSources("*.cs").SelectMany(f => Regex.Matches(File.ReadAllText(f), @"\.Run\(""([^""]+)""").Select(m => m.Groups[1].Value)).Distinct().Order().ToList();
+        Assert.Equal(["DISM.exe", "powercfg.exe"], runs);
     }
 
     [Fact]
@@ -220,7 +226,8 @@ public class AntiCheatTests : IDisposable
         Assert.Empty(Offenders(@"ServiceController", "*.cs", "WindowsCleanupSystem.cs"));
         // Type de démarrage : seulement ServiceConfig.cs (« Remettre par défaut » du Diagnostic, valeur de Windows de services
         // désactivés par un autre optimiseur, voir WindowsDefaultsTests : jamais « désactivé » écrit par Unpark).
-        Assert.Empty(Offenders(@"StartType|ChangeServiceConfig|ServiceStartMode", "*.cs", "ServiceConfig.cs", "WindowsDefaults.cs"));
+        // v1.6.0 : et le mode Maximal (MaximalSettings.cs), sur un choix explicite, par le même gestionnaire de services (ServiceStartRegistry).
+        Assert.Empty(Offenders(@"StartType|ChangeServiceConfig|ServiceStartMode", "*.cs", "ServiceConfig.cs", "WindowsDefaults.cs", "MaximalSettings.cs"));
     }
 
     [Fact]

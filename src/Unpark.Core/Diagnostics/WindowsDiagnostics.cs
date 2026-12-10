@@ -24,7 +24,8 @@ namespace Unpark.Core.Diagnostics;
 [SupportedOSPlatform("windows")]
 public sealed class WindowsDiagnostics(
     IRegistry registry, IPowerApi power, StartupService startup, ICommandRunner commands, IActionLog log, INetworkApi network,
-    Unpark.Core.Gaming.ISearchIndexApi searchIndex, IServiceConfigApi services, Unpark.Core.Privacy.IScheduledTaskApi? tasks = null)
+    Unpark.Core.Gaming.ISearchIndexApi searchIndex, IServiceConfigApi services, Unpark.Core.Privacy.IScheduledTaskApi? tasks = null,
+    Func<string, bool>? appliedByMaximal = null)
 {
     private const string PingTarget = NetworkLatency.PingTarget;
     private static readonly TimeSpan CpuSample = TimeSpan.FromSeconds(30);
@@ -291,7 +292,7 @@ public sealed class WindowsDiagnostics(
             {
                 var withServices = new ServiceStartRegistry(registry, services); // services lus par QueryServiceConfig
                 return (IReadOnlyList<ChangedDefault>)WindowsDefaults.Changed(withServices)
-                    .Select(id => new ChangedDefault(id, WindowsDefaults.Find(id)!.Describe(withServices))).ToList();
+                    .Select(id => new ChangedDefault(id, WindowsDefaults.Find(id)!.Describe(withServices), appliedByMaximal?.Invoke(id) == true)).ToList();
             }));
     }
 

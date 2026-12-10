@@ -145,6 +145,7 @@ public static class PowerSettings
         new("Gestion d'alimentation PCI Express (ASPM)", SubPciExpress, "SUB_PCIEXPRESS",
             new("ee12f906-d277-404b-b6da-e5fa1a576df5"), "ASPM", 0, "Désactivée", Kind: PowerValueKind.Aspm),
         // Activée, comme Bitsum et comme Windows par défaut : un périphérique USB inutilisé peut se mettre en veille.
+        // v1.6.0 : désactivée par l'option orange du mode Maximal, elle est gardée (UnparkPowerPlan.KeepValue), seulement dans ce cas.
         new("Suspension sélective USB", SubUsb, null,
             new("48e6b7a6-50f5-4782-a5d4-53bb8f07e226"), null, 1, "Activée", Kind: PowerValueKind.OnOff),
         new("Wi-Fi : mode d'économie d'énergie", SubWireless, null,

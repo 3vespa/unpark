@@ -33,7 +33,8 @@ public static class SettingCatalog
         SettingTheme.Power => "Plan d'alimentation, mode de performances, arrêt complet.",
         SettingTheme.Privacy => "Ce que Windows collecte, publicités, suggestions, tâches de télémétrie. C'est de la vie privée : aucun effet sur les FPS.",
         SettingTheme.MicrosoftApps => "Widgets, Edge en arrière-plan, Copilot… Désactiver sans désinstaller : stratégies officielles, rien n'est retiré.",
-        _ => "Réglages système modifiés par un autre optimiseur, remis à la valeur de Windows.",
+        _ => "Services de Windows (préchargement des applis, indexation de la recherche, impression…) et réglages système (Prefetch, maintenance automatique, réseau, jeux en fenêtré) " +
+             "changés par un autre optimiseur : remis à la valeur de Windows. Unpark ne désactive aucun service ici.",
     };
 
     /// <summary>Icône (Segoe MDL2 Assets) de chaque carte.</summary>
@@ -59,12 +60,17 @@ public static class SettingCatalog
     /// Réglages présentés par Unpark (page Réglages, mode Recommandé). Écartés : les réglages retirés gardés seulement pour « Tout annuler »
     /// (effets visuels, mode dynamique), l'Optimisation planifiée (réparation du Diagnostic, jamais un réglage à cocher) et tout identifiant inconnu.
     /// </summary>
-    public static IReadOnlyList<CatalogEntry> Build(IEnumerable<ISetting> settings, string? recommendedPowerId, bool hagsRecommended) =>
-        settings.Select(s => Describe(s, recommendedPowerId, hagsRecommended)).OfType<CatalogEntry>().ToList();
+    /// <param name="device">
+    /// Forme du PC : les réglages d'alimentation qui ne le concernent pas (plan d'un autre type de PC, Mode frais sur un PC fixe) sont écartés
+    /// de la page Réglages, du mode Recommandé et du mode Maximal (<see cref="DeviceForm.NotConcerned"/>). « Tout annuler » les défait toujours.
+    /// </param>
+    public static IReadOnlyList<CatalogEntry> Build(IEnumerable<ISetting> settings, string? recommendedPowerId, bool hagsRecommended, DeviceForm? device = null) =>
+        settings.Select(s => Describe(s, recommendedPowerId, hagsRecommended, device)).OfType<CatalogEntry>().ToList();
 
-    public static CatalogEntry? Describe(ISetting s, string? recommendedPowerId, bool hagsRecommended)
+    public static CatalogEntry? Describe(ISetting s, string? recommendedPowerId, bool hagsRecommended, DeviceForm? device = null)
     {
         if (s.Id == GamingSettings.VisualFxId) return null;
+        if (device?.NotConcerned(s.Id) is not null) return null;
         if (s.Id == Network.NetworkSettings.DeliveryOptimizationId)
             return new(s, SettingTheme.Privacy, false, Network.DeliveryOptimizationSetting.ManagedNote);
         if (s is IPrivacyItem p)

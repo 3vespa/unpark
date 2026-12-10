@@ -132,7 +132,7 @@ public sealed class WindowsDefaultsTests : IDisposable
         Assert.Equal(8, _reg.Get(new(RegHive.LocalMachine, Games, "GPU Priority"))!.Number);
         Assert.DoesNotContain(_ctx.Backup.Get(WindowsDefaults.IdPrefix + "mmcss-jeux")!.Originals.Keys, k => k.Contains("GPU Priority"));
 
-        Assert.All(engine.RevertAll(), r => Assert.True(r.Success, r.Message));
+        Assert.All(engine.RevertEachLine(_ctx.Backup), r => Assert.True(r.Success, r.Message));
         foreach (var (path, value) in before) Assert.True(value.SameAs(_view.Get(path)), $"{path} pas remis");
         Assert.Equal(8, _reg.Get(new(RegHive.LocalMachine, Games, "GPU Priority"))!.Number);
         Assert.False(_ctx.Backup.HasAnyEntry);
@@ -147,7 +147,7 @@ public sealed class WindowsDefaultsTests : IDisposable
         var engine = new SettingsEngine(_ctx, [maintenance], () => DateTime.MinValue);
         Assert.True(engine.Apply(maintenance).Success);
         Assert.True(maintenance.IsApplied());
-        engine.RevertAll();
+        engine.RevertEachLine(_ctx.Backup);
         Assert.Equal(1, _reg.Get(Maintenance)!.Number);
     }
 
@@ -177,7 +177,7 @@ public sealed class WindowsDefaultsTests : IDisposable
         Assert.Null(_reg.Get(Start("DPS"))); // rien d'écrit dans le registre
         // Même clé de sauvegarde qu'en v1.4.2 : « Tout annuler » remet « désactivé » par le gestionnaire de services.
         Assert.Contains(@"reg:HKLM\SYSTEM\CurrentControlSet\Services\DPS\Start", _ctx.Backup.Get(dps.Id)!.Originals.Keys);
-        Assert.All(engine.RevertAll(), r => Assert.True(r.Success, r.Message));
+        Assert.All(engine.RevertEachLine(_ctx.Backup), r => Assert.True(r.Success, r.Message));
         Assert.Equal(4, _svc.Start["DPS"]);
         Assert.Null(_reg.Get(Start("DPS")));
     }
@@ -188,7 +188,7 @@ public sealed class WindowsDefaultsTests : IDisposable
         _svc.Start["SysMain"] = 2;
         _ctx.Backup.RecordOriginal(WindowsDefaults.IdPrefix + "service-sysmain", "Valeur de Windows : SysMain", Start("SysMain").BackupKey, BackupValue.Of(RegValue.DWord(4)));
         var engine = new SettingsEngine(_ctx, WindowsDefaults.Create(_ctx, _svc), () => DateTime.MinValue);
-        Assert.All(engine.RevertAll(), r => Assert.True(r.Success, r.Message));
+        Assert.All(engine.RevertEachLine(_ctx.Backup), r => Assert.True(r.Success, r.Message));
         Assert.Equal(4, _svc.Start["SysMain"]);
     }
 
@@ -216,7 +216,9 @@ public sealed class WindowsDefaultsTests : IDisposable
         var offenders = new[] { "Unpark", "Unpark.Core" }
             .SelectMany(p => Directory.EnumerateFiles(Path.Combine(Src(), p), "*.cs", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
-            .Where(f => Path.GetFileName(f) != "WindowsDefaults.cs" && pattern.IsMatch(File.ReadAllText(f)))
+            // v1.6.0 (règle 3 du 10/12/2026) : le mode Maximal peut désactiver le Spouleur (sans imprimante) et SysMain (option orange),
+            // sur un choix explicite, par le gestionnaire de services ; le Diagnostic affiche alors « appliqué par le mode Maximal ».
+            .Where(f => Path.GetFileName(f) is not ("WindowsDefaults.cs" or "MaximalSettings.cs" or "MaximalMode.cs") && pattern.IsMatch(File.ReadAllText(f)))
             .Select(Path.GetFileName).ToList();
         Assert.Empty(offenders);
     }
@@ -277,7 +279,7 @@ public sealed class WindowsDefaultsTests : IDisposable
         foreach (var id in changed) Assert.True(engine.Apply(settings.Single(s => s.Id == id)).Success, id);
         Assert.Equal(2, _svc.Start["WSearch"]); // par le gestionnaire de services
         Assert.Equal(3, _reg.Get(Prefetch)!.Number);
-        Assert.All(engine.RevertAll(), r => Assert.True(r.Success));
+        Assert.All(engine.RevertEachLine(_ctx.Backup), r => Assert.True(r.Success));
         Assert.Equal(start, _svc.Start["WSearch"]);
         Assert.Equal(0, _reg.Get(Prefetch)!.Number);
     }
@@ -314,7 +316,7 @@ public sealed class WindowsDefaultsTests : IDisposable
         Assert.Equal(WindowsDefaults.SvcHostSplitWindows, _reg.Get(SvcHost)!.Number);
         Assert.Empty(WindowsDefaults.Changed(_view));
 
-        Assert.All(engine.RevertAll(), r => Assert.True(r.Success));
+        Assert.All(engine.RevertEachLine(_ctx.Backup), r => Assert.True(r.Success));
         Assert.Equal(before.OrderBy(k => k.Key.ToString()), _reg.Values.OrderBy(k => k.Key.ToString()));
     }
 }

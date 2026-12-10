@@ -85,3 +85,13 @@ public sealed class TempDir : IDisposable
         try { Directory.Delete(Path, recursive: true); } catch { }
     }
 }
+
+public static class EngineTestExtensions
+{
+    /// <summary>
+    /// « Annuler » sur chaque ligne, du plus récent au plus ancien. Depuis le 10/12/2026, « Tout annuler » garde les valeurs de Windows
+    /// remises par le Diagnostic ; le bouton de la ligne, lui, remet encore exactement l'état d'avant : c'est ce que vérifient ces tests.
+    /// </summary>
+    public static IReadOnlyList<Unpark.Core.Settings.OperationResult> RevertEachLine(this Unpark.Core.Settings.SettingsEngine engine, Unpark.Core.Backup.BackupStore backup) =>
+        backup.Entries.Reverse().Select(e => engine.Revert(engine.Catalog.Single(s => s.Id == e.SettingId))).ToList();
+}

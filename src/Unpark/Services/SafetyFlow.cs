@@ -14,6 +14,13 @@ public static class SafetyFlow
     private static bool _offeredThisSession;
     private static AppServices S => AppServices.Current;
 
+    /// <summary>Point de restauration déjà traité par un autre parcours (mode Maximal) : ne pas le proposer une seconde fois.</summary>
+    public static void RestorePointHandled()
+    {
+        _offeredThisSession = true;
+        S.Backup.MarkRestorePointOffered();
+    }
+
     /// <summary>Avant une modification : propose le point de restauration si aucun réglage Unpark n'est actif. false = abandon.</summary>
     public static async Task<bool> BeforeFirstChangeAsync()
     {
@@ -78,21 +85,30 @@ public static class SafetyFlow
     }
 
     /// <summary>Réglage indisponible sur ce PC, ou avertissement refusé : false = ne rien faire.</summary>
-    private static async Task<bool> CanApplyAsync(ISetting setting)
+    /// <summary>null : le réglage peut être appliqué ; sinon, pourquoi il est écarté (noté dans le journal et le récapitulatif).</summary>
+    private static async Task<string?> SkipReasonAsync(ISetting setting, bool showReason)
     {
         // Disponibilité lue hors du fil de l'interface ; les fenêtres, elles, restent sur le fil de l'interface.
-        var reason = setting is IConditionalSetting c ? await Task.Run(c.UnavailableReason) : null;
+        string? reason;
+        try { reason = setting is IConditionalSetting c ? await Task.Run(c.UnavailableReason) : null; }
+        catch (Exception e) { reason = "état illisible : " + e.Message; }
         if (reason is not null)
         {
-            Dialogs.Info($"« {setting.Name} » : {reason}");
-            return false;
+            S.Log.Warn($"Écarté : {setting.Name} ({setting.Id}) — indisponible : {reason}");
+            if (showReason) Dialogs.Info($"« {setting.Name} » : {reason}");
+            return "indisponible : " + reason;
         }
-        return setting is not IWarnedSetting w || Dialogs.Confirm(w.Warning, danger: true);
+        if (setting is IWarnedSetting w && !Dialogs.Confirm(w.Warning, danger: true))
+        {
+            S.Log.Info($"Écarté : {setting.Name} ({setting.Id}) — avertissement refusé");
+            return "avertissement refusé";
+        }
+        return null;
     }
 
     public static async Task ApplyAsync(ISetting setting)
     {
-        if (!await CanApplyAsync(setting)) return;
+        if (await SkipReasonAsync(setting, showReason: true) is not null) return;
         if (!await BeforeFirstChangeAsync()) return;
         var result = await S.RunBusyAsync($"Application : {setting.Name}…", () => S.Engine.Apply(setting));
         S.NotifyChanged();
@@ -103,11 +119,20 @@ public static class SafetyFlow
     public static async Task<IReadOnlyList<OperationResult>> ApplyManyAsync(IReadOnlyList<ISetting> settings, bool showSummary = true)
     {
         var allowed = new List<ISetting>();
+        var skipped = new List<string>();
         foreach (var s in settings)
-            if (await CanApplyAsync(s)) allowed.Add(s); // un par un, dans le même ordre (une fenêtre à la fois)
-        var skipped = settings.Count - allowed.Count;
+        {
+            // Un par un, dans le même ordre ; la raison va dans le récapitulatif (pas une fenêtre par élément).
+            if (await SkipReasonAsync(s, showReason: false) is { } why) skipped.Add($"{s.Name} : {why}");
+            else allowed.Add(s);
+        }
         settings = allowed;
-        if (settings.Count == 0 || !await BeforeFirstChangeAsync()) return [];
+        if (settings.Count == 0)
+        {
+            if (skipped.Count > 0 && showSummary) Dialogs.Warn(ApplySummary.Of([], skipped));
+            return [];
+        }
+        if (!await BeforeFirstChangeAsync()) return [];
         var results = await S.RunBusyAsync($"Application de {settings.Count} réglage(s)…",
             () => settings.Select(s => S.Engine.Apply(s)).ToList());
         S.NotifyChanged();
@@ -116,8 +141,8 @@ public static class SafetyFlow
             var failed = results.Where(r => !r.Success).ToList();
             var restart = results.Any(r => r.Success && r.RestartRequired) ? "\n\nRedémarre le PC pour terminer." : "";
             var summaryText = ApplySummary.Of(results, skipped, restart);
-            if (failed.Count == 0 && restart.Length == 0 && skipped == 0) Dialogs.Success(summaryText);
-            else if (failed.Count == 0) Dialogs.Info(summaryText);
+            if (failed.Count == 0 && restart.Length == 0 && skipped.Count == 0) Dialogs.Success(summaryText);
+            else if (failed.Count == 0 && skipped.Count == 0) Dialogs.Info(summaryText);
             else Dialogs.Warn(summaryText);
         }
         return results;
@@ -138,13 +163,13 @@ public static class SafetyFlow
             Dialogs.Info("Rien à annuler : aucun réglage n'a été modifié par Unpark.");
             return;
         }
-        var list = string.Join("\n", entries.Select(e => "• " + e.SettingName));
-        if (!Dialogs.Confirm($"Remettre l'état d'origine pour :\n\n{list}\n\nContinuer ?")) return;
+        if (!Dialogs.Confirm(RevertAllText.Confirm(entries))) return;
 
         var results = await S.RunBusyAsync("Annulation de tous les réglages…", () => S.Engine.RevertAll());
         S.NotifyChanged();
         var failed = results.Where(r => !r.Success).ToList();
         var restart = results.Any(r => r.RestartRequired) ? "\n\nRedémarre le PC pour terminer." : "";
+        restart = KeptText(entries) + restart;
         if (failed.Count == 0 && restart.Length == 0) Dialogs.Success($"Tout est annulé : état d'origine remis ({results.Count} réglage(s)).");
         else if (failed.Count == 0) Dialogs.Info($"Tout est annulé : état d'origine remis ({results.Count} réglage(s)).{restart}");
         else Dialogs.Warn($"{results.Count - failed.Count} réglage(s) annulé(s), {failed.Count} en échec :\n\n{string.Join("\n", failed.Select(f => "• " + f.Message))}\n\nDétails dans le journal.{restart}");
@@ -154,6 +179,12 @@ public static class SafetyFlow
     /// « Unpark.exe --tout-annuler », lancé par le désinstalleur après sa propre question (pas de seconde confirmation),
     /// sans fenêtre principale. Code de sortie : 0 = tout est remis (ou rien à remettre), 1 = au moins un échec.
     /// </summary>
+    /// <summary>Valeurs de Windows remises par le Diagnostic : gardées par « Tout annuler » (choix de l'utilisateur, 10/12/2026).</summary>
+    private static string KeptText(IReadOnlyList<Unpark.Core.Backup.BackupEntry> entries) =>
+        entries.Count(RevertAllText.IsDefaultRepair) is var n and > 0
+            ? $"\n\n{n} valeur(s) de Windows remise(s) par le Diagnostic gardée(s) : elles ne reviennent pas comme un autre outil les avait laissées."
+            : "";
+
     public static int RevertAllForUninstaller()
     {
         var entries = S.Backup.Entries;
@@ -168,7 +199,7 @@ public static class SafetyFlow
         var restart = results.Any(r => r.RestartRequired) ? "\n\nRedémarre le PC pour terminer." : "";
         if (failed.Count == 0)
         {
-            Dialogs.Info($"Réglages Windows remis comme avant Unpark ({results.Count} réglage(s)).{restart}");
+            Dialogs.Info($"Réglages Windows remis comme avant Unpark ({results.Count} réglage(s)).{KeptText(entries)}{restart}");
             return 0;
         }
         Dialogs.Warn($"{results.Count - failed.Count} réglage(s) remis, {failed.Count} en échec :\n\n{string.Join("\n", failed.Select(f => "• " + f.Message))}\n\n" +

@@ -269,7 +269,8 @@ public class PrivacyTests : IDisposable
         var widgets = PrivacySettings.Create(Ctx, PrivacyEnvironment.All).Single(s => s.Id == "debloat.widgets");
         Assert.Equal(Unpark.Core.Modes.SettingTheme.MicrosoftApps, Unpark.Core.Modes.SettingCatalog.Describe(widgets, null, false)!.Theme);
         var services = File.ReadAllText(Path.Combine(Src(), "Unpark", "Services", "AppServices.cs"));
-        Assert.Contains("PrivacySettings.Create(Context, PrivacyEnvironment.Detect(", services);
+        Assert.Contains("var privacyEnv = PrivacyEnvironment.Detect(", services);
+        Assert.Contains("PrivacySettings.Create(Context, privacyEnv, tasks)", services);
     }
 
     // ---------- v1.4.5 : réglages complémentaires, valeurs d'un Windows neuf, tâches de télémétrie ----------

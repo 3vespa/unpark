@@ -85,7 +85,8 @@ public sealed partial class SettingItemViewModel : ObservableObject
                 Reason: (Setting as IConditionalSetting)?.UnavailableReason(),
                 Failure: S.Engine.LastFailure(Setting.Id)));
             if (version != _refreshVersion) return; // une lecture plus récente est en cours
-            IsApplied = state.Applied;
+            // Dernier essai en échec : jamais « Appliqué », même si l'état relu semble bon.
+            IsApplied = state.Applied && state.Failure is null;
             HasBackup = state.Backup;
             StatusText = IsApplied && HasBackup ? "Appliqué par Unpark"
                 : IsApplied ? "Déjà réglé ainsi sur ce PC"
@@ -93,8 +94,8 @@ public sealed partial class SettingItemViewModel : ObservableObject
                 : "Pas appliqué";
             UnavailableReason = state.Reason;
             if (UnavailableReason is not null && !HasBackup) StatusText = "Indisponible sur ce PC";
-            Failure = state.Applied ? null : state.Failure;
-            if (Failure is not null) StatusText = "Échoué : non appliqué";
+            Failure = state.Failure;
+            if (Failure is not null) StatusText = "Échoué : non appliqué — " + Failure;
         }
         catch (Exception e)
         {

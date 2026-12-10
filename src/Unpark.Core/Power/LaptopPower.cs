@@ -17,12 +17,48 @@ public enum PowerChoice
 }
 
 /// <summary>Forme du PC, lue une fois (WMI, batterie, veille moderne, logiciels du constructeur).</summary>
-public sealed record DeviceForm(bool IsLaptop, bool ModernStandby, IReadOnlyList<string> OemSoftware)
+/// <param name="Chassis">Types de boîtier SMBIOS lus (Win32_SystemEnclosure.ChassisTypes), pour expliquer la détection.</param>
+/// <param name="HasBattery">Batterie détectée (null : non lue).</param>
+public sealed record DeviceForm(bool IsLaptop, bool ModernStandby, IReadOnlyList<string> OemSoftware,
+    IReadOnlyList<int>? Chassis = null, bool? HasBattery = null)
 {
     public static DeviceForm Desktop { get; } = new(false, false, []);
 
     /// <summary>Veille moderne d'abord (Windows n'y accepte souvent que le plan Équilibré, portable comme fixe), puis portable ou fixe.</summary>
     public PowerChoice Choice => ModernStandby ? PowerChoice.PowerMode : IsLaptop ? PowerChoice.PortablePlan : PowerChoice.Performance;
+
+    /// <summary>Ce qu'Unpark a détecté, en clair (Infos système).</summary>
+    public string Summary => $"{(IsLaptop ? "PC portable" : "PC fixe")}, {(ModernStandby ? "avec" : "sans")} veille moderne";
+
+    /// <summary>Sur quoi la détection se base (Infos système et journal).</summary>
+    public string Basis
+    {
+        get
+        {
+            var chassis = Chassis is { Count: > 0 } c ? string.Join(", ", c.Select(t => $"{t} ({DeviceDetection.ChassisName(t)})")) : "non lu";
+            var battery = HasBattery switch { true => "oui", false => "non", null => "non lue" };
+            return $"Boîtier SMBIOS : {chassis} ; batterie : {battery} ; veille moderne (Windows) : {(ModernStandby ? "oui" : "non")}";
+        }
+    }
+
+    /// <summary>
+    /// Réglage d'alimentation qui ne concerne pas ce PC (raison affichable), null sinon. Un seul plan par PC : Unpark Performance sur un
+    /// PC fixe sans veille moderne, Unpark Portable sur un portable sans veille moderne, mode « Meilleures performances » en veille moderne.
+    /// Mode frais : portables seulement. Les autres réglages concernent tous les PC.
+    /// </summary>
+    public string? NotConcerned(string settingId) => settingId switch
+    {
+        UnparkPowerPlan.SettingId when Choice != PowerChoice.Performance =>
+            ModernStandby ? "Non concerné : PC en veille moderne (le mode d'alimentation de Windows le remplace)" : "Non concerné : PC fixe uniquement",
+        PortablePlanId when Choice != PowerChoice.PortablePlan =>
+            ModernStandby ? "Non concerné : PC en veille moderne (le mode d'alimentation de Windows le remplace)" : "Non concerné : PC portable uniquement",
+        PowerModeSetting.SettingId when Choice != PowerChoice.PowerMode => "Non concerné : PC en veille moderne uniquement",
+        CoolModeSetting.SettingId when !IsLaptop => "Non concerné : PC portable uniquement",
+        _ => null,
+    };
+
+    /// <summary>Identifiant du plan Unpark Portable (<see cref="PowerSettings.PortableProfile"/>).</summary>
+    public const string PortablePlanId = "power.portable";
 }
 
 public static class DeviceDetection
@@ -45,6 +81,16 @@ public static class DeviceDetection
     /// Portable si le boîtier le dit. Boîtier de PC fixe : jamais portable, même avec une batterie (onduleur USB).
     /// Boîtier inconnu (1 « autre », 2 « inconnu », absent) : on se fie à la présence d'une batterie.
     /// </summary>
+    /// <summary>Nom d'un type de boîtier SMBIOS (Infos système).</summary>
+    public static string ChassisName(int type) => type switch
+    {
+        1 => "autre", 2 => "inconnu", 3 => "bureau", 4 => "bureau extra-plat", 5 => "boîte à pizza", 6 => "mini-tour", 7 => "tour",
+        8 => "portable", 9 => "laptop", 10 => "notebook", 11 => "appareil de poche", 12 => "station d'accueil", 13 => "tout-en-un",
+        14 => "sous-notebook", 15 => "compact", 16 => "lunch box", 17 => "châssis principal", 18 => "extension", 21 => "périphérique",
+        23 => "serveur en rack", 24 => "boîtier d'extension", 30 => "tablette", 31 => "convertible", 32 => "détachable",
+        34 => "système embarqué", 35 => "mini-PC", 36 => "clé PC", _ => "autre type",
+    };
+
     public static bool IsLaptop(IReadOnlyList<int> chassisTypes, bool hasBattery)
     {
         if (chassisTypes.Any(PortableChassis.Contains)) return true;
@@ -58,11 +104,13 @@ public static class DeviceDetection
         bool Safe(Func<bool> read) { try { return read(); } catch { return false; } }
         IReadOnlyList<int> chassis;
         try { chassis = power.GetChassisTypes(); } catch { chassis = []; }
-        var laptop = IsLaptop(chassis, Safe(power.HasBattery));
+        bool? battery;
+        try { battery = power.HasBattery(); } catch { battery = null; }
+        var laptop = IsLaptop(chassis, battery == true);
         // Veille moderne lue sur tous les PC : des PC fixes (mini-PC, tout-en-un, certaines cartes mères) l'utilisent aussi.
         var modernStandby = Safe(power.IsModernStandby);
-        if (!laptop) return modernStandby ? new DeviceForm(false, true, []) : DeviceForm.Desktop;
-        return new DeviceForm(true, modernStandby, OemPowerSoftware.Detect(registry, packageNames));
+        if (!laptop) return new DeviceForm(false, modernStandby, [], chassis, battery);
+        return new DeviceForm(true, modernStandby, OemPowerSoftware.Detect(registry, packageNames), chassis, battery);
     }
 }
 

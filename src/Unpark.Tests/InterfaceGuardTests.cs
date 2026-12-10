@@ -53,8 +53,8 @@ public class InterfaceGuardTests
     public void Succes_avec_redemarrage_ou_erreurs_restent_des_fenetres()
     {
         var safety = File.ReadAllText(Path.Combine(Ui(), "Services", "SafetyFlow.cs"));
-        Assert.Contains("failed.Count == 0 && restart.Length == 0 && skipped == 0) Dialogs.Success(summaryText);", safety);
-        Assert.Contains("else if (failed.Count == 0) Dialogs.Info(summaryText);", safety);
+        Assert.Contains("failed.Count == 0 && restart.Length == 0 && skipped.Count == 0) Dialogs.Success(summaryText);", safety);
+        Assert.Contains("else if (failed.Count == 0 && skipped.Count == 0) Dialogs.Info(summaryText);", safety);
         Assert.Contains("else Dialogs.Warn(summaryText);", safety);
         var cleanup = File.ReadAllText(Path.Combine(Ui(), "ViewModels", "CleanupViewModel.cs"));
         Assert.Contains("if (errors.Count == 0) Dialogs.Success(ResultText);", cleanup);

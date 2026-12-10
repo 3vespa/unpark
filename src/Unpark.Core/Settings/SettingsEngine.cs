@@ -12,8 +12,10 @@ public sealed record OperationResult(bool Success, string Message, bool RestartR
 /// (jamais un faux succès), et ce qui a été écrit est annulé.
 /// </summary>
 /// <param name="resolver">Retrouve un réglage créé à la volée (ex. un programme au démarrage) à partir de son identifiant.</param>
+/// <param name="failuresFile">Fichier où garder les échecs entre deux lancements (null : en mémoire seulement, comme dans les tests).</param>
 public sealed class SettingsEngine(
-    SettingContext ctx, IEnumerable<ISetting> catalog, Func<DateTime> lastBootUtc, Func<string, ISetting?>? resolver = null)
+    SettingContext ctx, IEnumerable<ISetting> catalog, Func<DateTime> lastBootUtc, Func<string, ISetting?>? resolver = null,
+    string? failuresFile = null)
 {
     private readonly Dictionary<string, ISetting> _catalog = catalog.ToDictionary(s => s.Id);
     private IActionLog Log => ctx.Log;
@@ -21,8 +23,35 @@ public sealed class SettingsEngine(
     public IReadOnlyCollection<ISetting> Catalog => _catalog.Values;
 
     // Dernier échec de chaque réglage (v1.5.0) : la ligne du réglage affiche « Échoué », jamais « Appliqué », jusqu'au prochain succès.
-    private readonly Dictionary<string, string> _failures = [];
+    // Gardé dans failuresFile (v1.6.0) : après un redémarrage, la ligne dit encore pourquoi le réglage n'a pas été appliqué.
+    private readonly Dictionary<string, string> _failures = LoadFailures(failuresFile, ctx.Log);
     private readonly object _failuresLock = new();
+
+    private static Dictionary<string, string> LoadFailures(string? file, IActionLog log)
+    {
+        if (file is null || !File.Exists(file)) return [];
+        try { return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file)) ?? []; }
+        catch (Exception e)
+        {
+            log.Warn($"Liste des échecs illisible ({file}) : ignorée — {e.Message}");
+            return [];
+        }
+    }
+
+    /// <summary>Appelé sous _failuresLock.</summary>
+    private void SaveFailures()
+    {
+        if (failuresFile is null) return;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(failuresFile)!);
+            if (_failures.Count == 0) { File.Delete(failuresFile); return; }
+            var tmp = failuresFile + ".tmp";
+            File.WriteAllText(tmp, System.Text.Json.JsonSerializer.Serialize(_failures));
+            File.Move(tmp, failuresFile, overwrite: true);
+        }
+        catch (Exception e) { Log.Warn($"Liste des échecs non enregistrée ({failuresFile}) : {e.Message}"); }
+    }
 
     /// <summary>Raison du dernier échec d'application de ce réglage, ou null (jamais essayé, ou réussi depuis).</summary>
     public string? LastFailure(string settingId)
@@ -34,8 +63,9 @@ public sealed class SettingsEngine(
     {
         lock (_failuresLock)
         {
-            if (result.Success) _failures.Remove(setting.Id);
-            else _failures[setting.Id] = result.Message;
+            var changed = result.Success ? _failures.Remove(setting.Id) : _failures.GetValueOrDefault(setting.Id) != result.Message;
+            if (!result.Success) _failures[setting.Id] = result.Message;
+            if (changed) SaveFailures();
         }
         return result with { SettingId = setting.Id };
     }
@@ -96,7 +126,7 @@ public sealed class SettingsEngine(
     public OperationResult Revert(ISetting setting)
     {
         var result = RevertCore(setting);
-        if (result.Success) lock (_failuresLock) _failures.Remove(setting.Id);
+        if (result.Success) lock (_failuresLock) if (_failures.Remove(setting.Id)) SaveFailures();
         return result with { SettingId = setting.Id };
     }
 
@@ -124,6 +154,17 @@ public sealed class SettingsEngine(
         var results = new List<OperationResult>();
         foreach (var entry in ctx.Backup.Entries.Reverse())
         {
+            // Exception à « l'état exact d'avant » (choix de l'utilisateur, 10/12/2026) : une valeur de Windows remise par le Diagnostic
+            // (« Remettre par défaut », après un autre optimiseur) est gardée. « Tout annuler » ne remet jamais l'état laissé par l'autre
+            // outil ; seule la sauvegarde est oubliée. Le bouton « Annuler » de sa ligne, lui, le remet encore.
+            if (RevertAllText.IsDefaultRepair(entry))
+            {
+                ctx.Backup.RemoveEntry(entry.SettingId);
+                lock (_failuresLock) if (_failures.Remove(entry.SettingId)) SaveFailures();
+                Log.Info($"Gardé : {entry.SettingName} ({entry.SettingId}) — valeur de Windows conservée, sauvegarde oubliée");
+                results.Add(new(true, $"« {entry.SettingName} » : valeur de Windows gardée.", SettingId: entry.SettingId));
+                continue;
+            }
             if (_catalog.TryGetValue(entry.SettingId, out var setting) || (setting = Resolve(entry.SettingId)) is not null)
             {
                 results.Add(Revert(setting));

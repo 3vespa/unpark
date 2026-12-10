@@ -120,7 +120,7 @@ public sealed class V150ModesTests : IDisposable
         Assert.Equal("test.silent", result.SettingId);
         Assert.NotNull(engine.LastFailure("test.silent"));
         var summary = ApplySummary.Of([result, new OperationResult(true, "ok")], skipped: 2);
-        Assert.StartsWith("1 réglage(s) appliqué(s) et vérifié(s), 1 en échec (non appliqué(s), rien n'a été modifié), 2 ignoré(s)", summary);
+        Assert.StartsWith("1 réglage(s) appliqué(s) et vérifié(s), 1 en échec (non appliqué(s), rien n'a été modifié), 2 non appliqué(s) car écarté(s)", summary);
         Assert.Contains("Silencieux", summary);
 
         s.Works = true;

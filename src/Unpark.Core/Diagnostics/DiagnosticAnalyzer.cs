@@ -602,15 +602,25 @@ public static class DiagnosticAnalyzer
     /// Modifications déconseillées faites par un autre optimiseur ou un Windows modifié (jamais par Unpark) : une ligne orange par
     /// modification, avec « Remettre par défaut ». Aucune : une ligne verte.
     /// </summary>
+    public const string MaximalExplanation =
+        "Appliqué par le mode Maximal d'Unpark, à ta demande : ce n'est pas la modification d'un autre outil. " +
+        "Pour revenir à la valeur d'avant : page Optimiser, bouton « Annuler » sur sa ligne du mode Maximal, ou « Tout annuler ».";
+
     public static IReadOnlyList<DiagCheck> ForeignChanges(WindowsData? w)
     {
         if (w?.ChangedDefaults is not { } changed) return [];
         // Réglages sans effet mesurable (Nagle…) : simple information grise, jamais comptée comme un problème.
+        // v1.6.0 : changé par le mode Maximal d'Unpark (choix de l'utilisateur, annulable) : information, sans « Remettre par défaut ».
         var lines = changed.Select(c => WindowsDefaults.Find(c.Id) is { } d
-                ? new DiagCheck(d.Title, d.NoEffect ? DiagStatus.Info : DiagStatus.Orange, c.Value, d.Explanation) { Action = new RestoreDefaultAction(d.Id) }
+                ? c.ByMaximal
+                    ? new DiagCheck(d.Title, DiagStatus.Info, $"{c.Value}, appliqué par le mode Maximal", MaximalExplanation)
+                    : new DiagCheck(d.Title, d.NoEffect ? DiagStatus.Info : DiagStatus.Orange, c.Value, d.Explanation) { Action = new RestoreDefaultAction(d.Id) }
                 : null)
             .OfType<DiagCheck>().ToList();
-        if (lines.All(l => l.Status == DiagStatus.Info))
+        if (lines.All(l => l.Status == DiagStatus.Info) && changed.Any(c => c.ByMaximal))
+            lines.Insert(0, new("Réglages système de Windows", DiagStatus.Green, "Aucune modification d'un autre outil",
+                "Aucune modification déconseillée d'un autre optimiseur. Les lignes « appliqué par le mode Maximal » sont tes choix, annulables."));
+        else if (lines.All(l => l.Status == DiagStatus.Info))
             lines.Insert(0, new("Réglages système de Windows", DiagStatus.Green, "Valeurs de Windows",
                 "Aucune modification déconseillée d'un autre optimiseur : services de diagnostic, d'impression, de préchargement des applis, de gestion radio " +
                 "et de recherche actifs, Prefetch et maintenance automatique actifs, priorités du planificateur multimédia et délais d'arrêt de Windows."));

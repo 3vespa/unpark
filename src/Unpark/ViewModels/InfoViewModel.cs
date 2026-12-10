@@ -36,6 +36,9 @@ public sealed partial class InfoViewModel : PageViewModel
             var r = _report;
             Lines.Clear();
             Lines.Add(new("Windows", r.Windows.ToString()));
+            // Forme du PC détectée et ce sur quoi Unpark se base : elle décide des réglages d'alimentation proposés.
+            var form = await S.DeviceFormAsync();
+            Lines.Add(new("Type de PC", $"{form.Summary}\n{form.Basis}"));
             if (r.Cpu is { } c) Lines.Add(new("Processeur", $"{c.Name}\n{c.Cores} cœurs, {c.Threads} threads, {c.MaxMhz} MHz"));
             foreach (var g in r.Gpus)
                 Lines.Add(new("Carte graphique", $"{g.Name}{(g.VramBytes is { } v ? $" — {Format.Bytes(v)}" : "")}\nPilote {g.Driver}"));

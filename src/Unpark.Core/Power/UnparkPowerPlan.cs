@@ -52,6 +52,14 @@ public sealed class UnparkPowerPlan(SettingContext ctx, IPowerApi power, IComman
     private Guid U => _p.Scheme;
 
     /// <summary>
+    /// Valeur posée par un autre réglage d'Unpark encore actif (option du mode Maximal, avec sa propre sauvegarde) : comptée comme en place
+    /// et jamais écrasée. Sans ce réglage actif, la valeur du plan est remise (ex. veille USB à 0 d'une ancienne version).
+    /// </summary>
+    public Func<PowerSettingDef, uint, bool>? KeepValue { get; set; }
+
+    private bool Accepts(PowerSettingDef d, uint value) => d.Accepts(value) || KeepValue?.Invoke(d, value) == true;
+
+    /// <summary>
     /// Plan présent sur le PC. La liste des plans ne suffit pas : en veille moderne, Windows peut y cacher les plans autres
     /// qu'Équilibré ; le nom du plan, lui, se lit toujours s'il existe.
     /// </summary>
@@ -60,7 +68,7 @@ public sealed class UnparkPowerPlan(SettingContext ctx, IPowerApi power, IComman
     /// <summary>Le plan Unpark est installé, actif, et tous ses réglages sont en place.</summary>
     public bool IsApplied() =>
         power.GetActiveScheme() == U &&
-        _p.Settings.All(d => power.ReadAc(U, d.SubGroup, d.Setting) is not { } v || d.Accepts(v));
+        _p.Settings.All(d => power.ReadAc(U, d.SubGroup, d.Setting) is not { } v || Accepts(d, v));
 
     public PowerPlanStatus GetStatus()
     {
@@ -126,9 +134,9 @@ public sealed class UnparkPowerPlan(SettingContext ctx, IPowerApi power, IComman
             }
 
             // Valeur choisie volontairement par ailleurs (ex. 99 % du Mode frais) : jamais écrasée, ni sur secteur ni sur batterie.
-            if (power.ReadAc(U, def.SubGroup, def.Setting) is { } currentAc && currentAc != def.Value && def.Accepts(currentAc))
+            if (power.ReadAc(U, def.SubGroup, def.Setting) is { } currentAc && currentAc != def.Value && Accepts(def, currentAc))
             {
-                ctx.Log.Info($"[{Name}] « {def.Label} » laissé à {def.Format(currentAc)} (Mode frais)");
+                ctx.Log.Info($"[{Name}] « {def.Label} » laissé à {def.Format(currentAc)} (choix gardé : Mode frais ou mode Maximal)");
                 continue;
             }
 

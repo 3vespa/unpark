@@ -117,7 +117,7 @@ public sealed class V145ExtrasTests : IDisposable
         var engine = new SettingsEngine(Ctx, settings, () => DateTime.UtcNow);
         Assert.True(engine.Apply(settings.Single(s => s.Id == WindowsDefaults.GameBarId)).Success);
         Assert.Equal(0, _reg.Get(path)!.Number);
-        Assert.All(engine.RevertAll(), r => Assert.True(r.Success));
+        Assert.All(engine.RevertEachLine(Ctx.Backup), r => Assert.True(r.Success));
         Assert.Equal(1, _reg.Get(path)!.Number);
     }
 
@@ -140,7 +140,7 @@ public sealed class V145ExtrasTests : IDisposable
         Assert.True(engine.Apply(setting).Success);
         Assert.Equal(1, _reg.Get(path)!.Number);
         Assert.Equal("S-1-5-20", _reg.Values.Keys.Single(k => k.Name == "DownloadMode").UserSid); // profil du service réseau, jamais celui de l'utilisateur
-        Assert.All(engine.RevertAll(), r => Assert.True(r.Success));
+        Assert.All(engine.RevertEachLine(Ctx.Backup), r => Assert.True(r.Success));
         Assert.Equal(3, _reg.Get(path)!.Number);
         Assert.Single(_reg.Values);
     }

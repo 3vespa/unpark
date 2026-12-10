@@ -18,7 +18,10 @@ public sealed partial class TweakCardViewModel(string key, string title, string 
     private PageViewModel? _tool;
     /// <summary>Page outil affichée dans la carte ouverte (construite à la première ouverture), ou null.</summary>
     public PageViewModel? Tool => tool is null ? null : _tool ??= tool();
-    [ObservableProperty] private string _countText = "";
+    /// <summary>Carte d'un outil (Démarrage, Nettoyage) : « Outil » à la place du compteur de réglages.</summary>
+    public bool IsTool => tool is not null;
+    [ObservableProperty] private string _countText = tool is not null ? ToolLabel : "";
+    public const string ToolLabel = "Outil";
 }
 
 /// <summary>
@@ -110,7 +113,8 @@ public sealed partial class TweaksViewModel : PageViewModel
             var power = await S.RecommendedPowerAsync();
             var hags = await S.HagsAdviceAsync();
             // Réglages d'une fonction absente (Edge, Recall, autre version de Windows) : écartés, comme avant sur la page Debloat.
-            var entries = await Task.Run(() => SettingCatalog.Build(S.Engine.Catalog, power.Id, hags.Recommended)
+            var device = await S.DeviceFormAsync();
+            var entries = await Task.Run(() => SettingCatalog.Build(S.Engine.Catalog, power.Id, hags.Recommended, device)
                 .Where(e => e.Theme != SettingTheme.Power || e.Setting.Id == TrueShutdownSetting.SettingId) // plans : carte Alimentation (outil)
                 .Where(e => e.Setting is not IConditionalSetting c || c.UnavailableReason() is null || S.Backup.Get(e.Setting.Id) is not null)
                 .ToList());
@@ -135,7 +139,8 @@ public sealed partial class TweaksViewModel : PageViewModel
         foreach (var card in Cards)
         {
             var items = _all.Where(i => i.Theme.ToString() == card.Key).ToList();
-            card.CountText = items.Count == 0 ? "" : $"{items.Count(i => i.IsApplied)} sur {items.Count} en place";
+            card.CountText = card.IsTool ? TweakCardViewModel.ToolLabel
+                : items.Count == 0 ? "" : $"{items.Count(i => i.IsApplied)} sur {items.Count} en place";
         }
     }
 

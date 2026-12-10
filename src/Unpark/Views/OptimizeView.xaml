@@ -31,20 +31,22 @@
                     </WrapPanel>
                 </StackPanel>
             </Border>
-            <!-- Mode Maximal : annoncé -->
-            <Border Style="{StaticResource Card}" Margin="8,0,0,0" Opacity="0.6">
+            <!-- Mode Maximal (v1.6.0, partie annulable) -->
+            <Border Style="{StaticResource Card}" BorderBrush="{StaticResource WarnBrush}" BorderThickness="2" Margin="8,0,0,0">
                 <StackPanel>
                     <WrapPanel>
                         <TextBlock Text="&#xE945;" FontFamily="{StaticResource IconFont}" FontSize="20" Foreground="{StaticResource WarnBrush}" Margin="0,2,12,0" />
-                        <TextBlock Text="Mode Maximal" Style="{StaticResource SectionText}" Margin="0,0,12,0" />
-                        <Border Background="{StaticResource BorderBrush}" CornerRadius="4" Padding="8,1" VerticalAlignment="Center">
-                            <TextBlock Text="Bientôt (v1.6.0)" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
-                        </Border>
+                        <TextBlock Text="Mode Maximal" Style="{StaticResource SectionText}" />
                     </WrapPanel>
                     <TextBlock Style="{StaticResource BodyText}" Margin="0,12,0,0" TextWrapping="Wrap"
-                               Text="Tout le mode Recommandé, puis une liste à cocher qui va plus loin : services inutiles sur ce PC, options avancées, retrait d'applis." />
+                               Text="Tout le mode Recommandé, puis une liste à cocher qui va plus loin : options d'Unpark, services Windows qui tournent pour rien, confort, alimentation du PC fixe." />
                     <TextBlock Style="{StaticResource DimText}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
-                               Text="Chaque élément aura son niveau de risque et son explication. Certains ne seront pas annulables : ils seront marqués « Définitif »." />
+                               Text="Chaque élément a son niveau de risque et son explication. Un avertissement à accepter et un point de restauration avant. Tout reste annulable avec « Tout annuler » : les désinstallations arriveront en v1.7.0." />
+                    <TextBlock Text="{Binding MaximalSummaryText}" Style="{StaticResource BodyText}" FontWeight="SemiBold" Margin="0,12,0,0" TextWrapping="Wrap" />
+                    <WrapPanel Margin="0,16,0,0">
+                        <Button Content="Appliquer le mode Maximal" Style="{StaticResource DangerButton}" Command="{Binding ApplyMaximalCommand}" Margin="0,0,12,8" />
+                        <Button Content="{Binding MaximalListButtonText}" Command="{Binding ToggleMaximalListCommand}" Margin="0,0,0,8" />
+                    </WrapPanel>
                 </StackPanel>
             </Border>
         </UniformGrid>
@@ -78,6 +80,90 @@
                                 </StackPanel>
                             </DockPanel>
                         </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+
+        <!-- Liste du mode Maximal : chaque élément coché explicitement -->
+        <StackPanel Visibility="{Binding ShowMaximalList, Converter={StaticResource BoolToVis}}" Margin="0,16,0,0">
+            <TextBlock Style="{StaticResource DimText}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"
+                       Text="Coche ce que tu veux. Vert : sans risque. Orange : peut casser une fonction, lis l'explication. Rouge : risqué, à cocher seulement si tu sais ce que tu fais. Les éléments orange et rouges ne sont jamais cochés d'office." />
+            <ItemsControl ItemsSource="{Binding MaximalItems}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel>
+                            <TextBlock Text="{Binding GroupTitle}" Style="{StaticResource SectionText}" Margin="0,16,0,8"
+                                       Visibility="{Binding FirstInGroup, Converter={StaticResource BoolToVis}}" />
+                            <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,8">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center" MaxWidth="260">
+                                        <TextBlock Text="{Binding StateText}" FontSize="12" TextWrapping="Wrap" TextAlignment="Right">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{StaticResource TextDimBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding AlreadyApplied}" Value="True">
+                                                            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsFailed}" Value="True">
+                                                            <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsNotConcerned}" Value="True">
+                                                            <Setter Property="Foreground" Value="{StaticResource TextDimBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <Button Content="Annuler" Command="{Binding RevertCommand}" HorizontalAlignment="Right" Margin="0,8,0,0"
+                                                Visibility="{Binding AppliedByUnpark, Converter={StaticResource BoolToVis}}" />
+                                    </StackPanel>
+                                    <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsChosen}" IsEnabled="{Binding IsAvailable}" VerticalAlignment="Top" Margin="0,2,12,0"
+                                              AutomationProperties.Name="{Binding Name}" />
+                                    <StackPanel>
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsNotConcerned}" Value="True">
+                                                        <Setter Property="Opacity" Value="0.55" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <WrapPanel>
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource BodyText}" FontWeight="SemiBold" Margin="0,0,8,4" />
+                                            <Border CornerRadius="4" Padding="8,1" Margin="0,0,8,4" VerticalAlignment="Center">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding RiskKey}" Value="Breaks">
+                                                                <Setter Property="Background" Value="{StaticResource WarnBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding RiskKey}" Value="Risky">
+                                                                <Setter Property="Background" Value="{StaticResource DangerBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding RiskText}" FontSize="11" FontWeight="SemiBold" Foreground="#0B1A12" />
+                                            </Border>
+                                            <Border CornerRadius="4" Padding="8,1" Margin="0,0,8,4" VerticalAlignment="Center" Background="{StaticResource DangerBrush}"
+                                                    Visibility="{Binding Definitive, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="{Binding DefinitiveLabel}" FontSize="11" FontWeight="SemiBold" Foreground="#0B1A12" />
+                                            </Border>
+                                            <Border CornerRadius="4" Padding="8,1" Margin="0,0,8,4" VerticalAlignment="Center" BorderThickness="1" BorderBrush="{StaticResource WarnBrush}"
+                                                    Visibility="{Binding HasUserDiag, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="{Binding UserDiagText}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource WarnBrush}" />
+                                            </Border>
+                                        </WrapPanel>
+                                        <TextBlock Text="{Binding Effect}" Style="{StaticResource DimText}" FontSize="12" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Breaks}" Style="{StaticResource DimText}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>

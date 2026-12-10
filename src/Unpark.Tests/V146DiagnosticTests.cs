@@ -111,7 +111,7 @@ public sealed class V146DiagnosticTests : IDisposable
         var engine = new SettingsEngine(Ctx, settings, () => DateTime.UtcNow);
         Assert.True(engine.Apply(settings.Single(s => s.Id == WindowsDefaults.WindowedGamesId)).Success);
         Assert.Equal("VRROptimizeEnable=1;", _reg.Get(path)!.Text); // le choix VRR est gardé
-        Assert.All(engine.RevertAll(), r => Assert.True(r.Success));
+        Assert.All(engine.RevertEachLine(Ctx.Backup), r => Assert.True(r.Success));
         Assert.Equal("VRROptimizeEnable=1;SwapEffectUpgradeEnable=0;", _reg.Get(path)!.Text);
         Assert.DoesNotContain(WindowsDefaults.WindowedGamesId, WindowsDefaults.Changed(_reg)); // pas de ligne en double
     }

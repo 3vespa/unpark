@@ -66,7 +66,8 @@ public sealed record WindowsData(
     bool WindowedOptimizationsForcedOff = false);
 
 /// <summary>Valeur de Windows changée par un autre optimiseur ou un Windows modifié (voir WindowsDefaults) : identifiant et valeur lue.</summary>
-public sealed record ChangedDefault(string Id, string Value);
+/// <param name="ByMaximal">Changé par le mode Maximal d'Unpark (sauvegarde présente) : information, pas une modification d'un autre outil.</param>
+public sealed record ChangedDefault(string Id, string Value, bool ByMaximal = false);
 
 /// <summary>Choix « Paramètres → Affichage → Graphiques » pour un exe situé dans un dossier de jeux (1 = économie d'énergie, 2 = hautes performances).</summary>
 public sealed record GameGpuPreference(string Exe, int Preference);

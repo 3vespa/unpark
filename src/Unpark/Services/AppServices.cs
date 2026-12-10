@@ -42,7 +42,11 @@ public sealed class AppServices
         Commands = new ProcessCommandRunner();
         var userAppx = Users.Differs ? Users.Target.Sid : null;
         Power = new WindowsPowerApi();
-        PowerPlan = new UnparkPowerPlan(Context, Power, Commands);
+        PowerPlan = new UnparkPowerPlan(Context, Power, Commands)
+        {
+            // v1.6.0 : veille USB désactivée par le mode Maximal, gardée tant que l'option est appliquée.
+            KeepValue = (def, value) => Unpark.Core.Modes.MaximalSettings.KeepPowerValue(def, value, Backup),
+        };
         // Portables : plan Unpark Portable, ou mode d'alimentation de Windows en veille moderne ; Mode frais en option.
         PortablePlan = new UnparkPowerPlan(Context, Power, Commands, PowerSettings.PortableProfile);
         PowerMode = new PowerModeSetting(Context, Power);
@@ -67,13 +71,19 @@ public sealed class AppServices
         RefreshRate = new RefreshRateChanger(Context, new WindowsDisplayModeApi());
         // Confidentialité et « Désactiver sans désinstaller » : réglages proposés seulement si la fonction existe (Edge, Recall, Windows 10 ou 11).
         var tasks = new WindowsScheduledTaskApi();
-        Privacy = PrivacySettings.Create(Context, PrivacyEnvironment.Detect(Registry, WindowsVersionInfo.Read(Registry).Build, System.IO.Directory.Exists), tasks);
+        var privacyEnv = PrivacyEnvironment.Detect(Registry, WindowsVersionInfo.Read(Registry).Build, System.IO.Directory.Exists);
+        Privacy = PrivacySettings.Create(Context, privacyEnv, tasks);
         // Valeurs de Windows changées par d'autres optimiseurs : remises seulement à la demande depuis le Diagnostic.
         // Types de démarrage des services : lus et remis par le gestionnaire de services de Windows (voir ServiceConfig.cs).
         var services = new WindowsServiceConfigApi();
         Defaults = WindowsDefaults.Create(Context, services);
-        Engine = new SettingsEngine(Context, [PowerPlan, PortablePlan, PowerMode, CoolMode, .. Gaming, .. Privacy, .. legacy, ScheduledOptimization, .. Defaults], SettingsEngine.SystemLastBootUtc,
-            id => id == LegacyDynamicAutostart.SettingId ? legacyDynamic : RefreshRate.Resolve(id) ?? Startup.Resolve(id));
+        // Mode Maximal (v1.6.0) : services par le gestionnaire de services, éléments repris de WinUtil, Brave, plan d'alimentation (PC fixe).
+        Maximal = Unpark.Core.Modes.MaximalSettings.Create(Context, services, Power, Commands,
+            new Unpark.Core.Modes.MaximalEnvironment(WindowsVersionInfo.Read(Registry).Build, () => DeviceFormAsync().GetAwaiter().GetResult().IsLaptop,
+                privacyEnv.EdgeInstalled, () => DeviceFormAsync().GetAwaiter().GetResult().ModernStandby), systemUi);
+        Engine = new SettingsEngine(Context, [PowerPlan, PortablePlan, PowerMode, CoolMode, .. Gaming, .. Privacy, .. legacy, ScheduledOptimization, .. Defaults, .. Maximal], SettingsEngine.SystemLastBootUtc,
+            id => id == LegacyDynamicAutostart.SettingId ? legacyDynamic : RefreshRate.Resolve(id) ?? Startup.Resolve(id),
+            Paths.FailuresFile);
         Preferences = new PreferencesStore(Paths.PreferencesFile, Log);
         LastDiagnostic = new DiagnosticStore(Paths.DiagnosticFile, Log);
         AdvancedHistory = new Unpark.Core.Diagnostics.Advanced.AdvancedHistoryStore(Paths.AdvancedHistoryFile, Log);
@@ -82,7 +92,8 @@ public sealed class AppServices
         Updates = new UpdateService(new HttpUpdateClient(AppInfo.Version), Log, Paths.UpdatesDir, AppInfo.Version);
         UpdateInstaller = new UpdateInstaller(Log);
         SystemInfo = new SystemInfoService(new WmiHardwareInfoApi(), Registry, Power, Startup);
-        Diagnostics = new WindowsDiagnostics(Registry, Power, Startup, Commands, Log, Network, SearchIndex, services, tasks);
+        Diagnostics = new WindowsDiagnostics(Registry, Power, Startup, Commands, Log, Network, SearchIndex, services, tasks,
+            appliedByMaximal: id => Unpark.Core.Modes.MaximalMode.AppliedByMaximal(id, settingId => Backup.Get(settingId) is not null));
         _hags = new Lazy<Task<HagsAdvice>>(() => Task.Run(() =>
         {
             try { return HagsAdvice.For(new WmiHardwareInfoApi().Gpus().Select(g => g.Name)); }
@@ -95,8 +106,8 @@ public sealed class AppServices
             try { packages = new WindowsAppxApi(userAppx, Commands).ListForCurrentUser().Select(p => p.Name).ToList(); }
             catch { packages = []; }
             var form = DeviceDetection.Read(Power, Registry, packages);
-            Log.Info($"Forme du PC : {(form.IsLaptop ? "portable" : "PC fixe")}" +
-                     (form.IsLaptop ? $", veille moderne : {(form.ModernStandby ? "oui" : "non")}, logiciel constructeur : {(form.OemSoftware.Count > 0 ? string.Join(", ", form.OemSoftware) : "aucun")}" : ""));
+            Log.Info($"Forme du PC : {form.Summary} ({form.Basis})" +
+                     (form.IsLaptop ? $", logiciel constructeur : {(form.OemSoftware.Count > 0 ? string.Join(", ", form.OemSoftware) : "aucun")}" : ""));
             return form;
         }));
     }
@@ -144,6 +155,19 @@ public sealed class AppServices
     public INetworkApi Network { get; }
     /// <summary>Confidentialité (page Debloat) : vie privée, pas de gain de FPS.</summary>
     public IReadOnlyList<ISetting> Privacy { get; }
+    /// <summary>Éléments propres au mode Maximal (page Optimiser) : jamais dans le mode Recommandé ni dans la page Réglages.</summary>
+    public IReadOnlyList<ISetting> Maximal { get; }
+
+    /// <summary>Applis au démarrage pour la liste du mode Maximal (lues à chaque ouverture de la page), avec leur éditeur.</summary>
+    public IReadOnlyList<ISetting> MaximalStartupItems() => Unpark.Core.Modes.MaximalStartup.Items(Context, Startup, FilePublisher);
+
+    /// <summary>Éditeur d'un programme, lu dans les informations de version du fichier (null si absent ou illisible).</summary>
+    private static string? FilePublisher(string path)
+    {
+        if (!System.IO.File.Exists(path)) return null;
+        var company = System.Diagnostics.FileVersionInfo.GetVersionInfo(path).CompanyName?.Trim();
+        return string.IsNullOrEmpty(company) ? null : company;
+    }
     /// <summary>Remise des valeurs de Windows changées par d'autres optimiseurs (boutons du Diagnostic).</summary>
     public IReadOnlyList<ISetting> Defaults { get; }
     public ISearchIndexApi SearchIndex { get; }
