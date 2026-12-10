@@ -160,11 +160,9 @@ public class PowerFormatTests
         Assert.Equal("20 min", all.First(d => d.Alias == "DISKIDLE").Format(1200));
         Assert.Equal("Économies maximales", all.First(d => d.Alias == "ASPM").Format(2));
         PowerSettingDef ById(string guid) => all.First(d => d.Setting == new Guid(guid));
-        Assert.Equal("1 intervalle", ById("2ddd5a84-5a71-437e-912a-db0b8c788732").Format(1));
-        Assert.Equal("20 intervalles", ById("dfd10d17-d5eb-45dd-877a-9a34ddd15c82").Format(20));
+        Assert.Equal("1 intervalle", PowerSettings.Every.First(d => d.Setting == new Guid("2ddd5a84-5a71-437e-912a-db0b8c788732")).Format(1)); // plan Portable
+        Assert.Equal("20 intervalles", PowerSettings.Every.First(d => d.Setting == new Guid("2ddd5a84-5a71-437e-912a-db0b8c788732")).Format(20));
         Assert.Equal("15 ms", ById("4d2b0152-7d5c-498b-88e2-34345392a2c5").Format(15));
-        Assert.Equal("Tous les cœurs possibles", ById("c7be0679-2817-4d69-9d02-519a537ed0c6").Format(2));
-        Assert.Equal("Nombre idéal de cœurs", ById("71021b41-c749-4d21-be74-a00f335d582b").Format(0));
         Assert.Equal("Activée", ById("5d76a2ca-e8c0-402f-a133-2158492d58ad").Format(0));
         Assert.Equal("Performances maximales", ById("12bbebe6-58d6-4636-95bb-3217ef867c1a").Format(0));
         Assert.Equal("Activée", ById("48e6b7a6-50f5-4782-a5d4-53bb8f07e226").Format(1));
@@ -187,17 +185,15 @@ public class BitsumAlignmentTests : IDisposable
 
     private static readonly Guid SubProcessor = new("54533251-82be-4824-96c1-47b60b740d00");
 
-    /// <summary>Réglages de performance de Bitsum : (sous-groupe, réglage) → valeur sur secteur.</summary>
+    /// <summary>
+    /// Réglages de performance de Bitsum gardés par Unpark : (sous-groupe, réglage) → valeur sur secteur.
+    /// v1.5.0 : sans les cinq réglages fins du stationnement (aucun effet avec 100 % de cœurs actifs minimum).
+    /// </summary>
     public static readonly TheoryData<string, string, uint, string> Bitsum = new()
     {
         { "54533251-82be-4824-96c1-47b60b740d00", "0cc5b647-c1df-4637-891a-dec35c318583", 100, "CPMINCORES" },
         { "54533251-82be-4824-96c1-47b60b740d00", "0cc5b647-c1df-4637-891a-dec35c318584", 100, "CPMINCORES1" },
         { "54533251-82be-4824-96c1-47b60b740d00", "ea062031-0e34-4ff1-9b6d-eb1059334028", 100, "CPMAXCORES" },
-        { "54533251-82be-4824-96c1-47b60b740d00", "2430ab6f-a520-44a2-9601-f7f23b5134b1", 97, "CPCONCURRENCY" },
-        { "54533251-82be-4824-96c1-47b60b740d00", "2ddd5a84-5a71-437e-912a-db0b8c788732", 1, "CPINCREASETIME" },
-        { "54533251-82be-4824-96c1-47b60b740d00", "dfd10d17-d5eb-45dd-877a-9a34ddd15c82", 20, "CPDECREASETIME" },
-        { "54533251-82be-4824-96c1-47b60b740d00", "c7be0679-2817-4d69-9d02-519a537ed0c6", 2, "CPINCREASEPOL" },
-        { "54533251-82be-4824-96c1-47b60b740d00", "71021b41-c749-4d21-be74-a00f335d582b", 0, "CPDECREASEPOL" },
         { "54533251-82be-4824-96c1-47b60b740d00", "4d2b0152-7d5c-498b-88e2-34345392a2c5", 15, "PERFCHECK" },
         { "54533251-82be-4824-96c1-47b60b740d00", "5d76a2ca-e8c0-402f-a133-2158492d58ad", 0, "IDLEDISABLE" },
         { "54533251-82be-4824-96c1-47b60b740d00", "893dee8e-2bef-41e0-89c6-b55d0929964c", 100, "PROCTHROTTLEMIN" },
@@ -226,6 +222,16 @@ public class BitsumAlignmentTests : IDisposable
 
         Plan(_pc).Apply();
         Assert.Equal(value, _pc.ReadAc(PowerSettings.Unpark, def.SubGroup, def.Setting));
+    }
+
+    [Fact]
+    public void Reglages_fins_du_stationnement_retires_car_sans_effet_avec_100_pourcent_de_coeurs()
+    {
+        string[] parking = ["2430ab6f-a520-44a2-9601-f7f23b5134b1", "2ddd5a84-5a71-437e-912a-db0b8c788732", "dfd10d17-d5eb-45dd-877a-9a34ddd15c82",
+                            "c7be0679-2817-4d69-9d02-519a537ed0c6", "71021b41-c749-4d21-be74-a00f335d582b"];
+        Assert.DoesNotContain(PowerSettings.All, d => parking.Contains(d.Setting.ToString()));
+        Assert.Equal(100u, PowerSettings.All.Single(d => d.Alias == "CPMINCORES").Value); // c'est ce qui les rend inutiles
+        Assert.Contains(PowerSettings.Portable, d => d.Setting == new Guid(parking[1])); // Portable (50 %) garde son délai de réveil
     }
 
     [Fact]

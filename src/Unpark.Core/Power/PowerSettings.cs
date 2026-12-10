@@ -121,16 +121,9 @@ public static class PowerSettings
             new("0cc5b647-c1df-4637-891a-dec35c318584"), null, 100, "100 %", HiddenByDefault: true, Optional: true),
         new("Cœurs actifs maximum", SubProcessor, "SUB_PROCESSOR",
             new("ea062031-0e34-4ff1-9b6d-eb1059334028"), null, 100, "100 %"),
-        new("Stationnement : seuil de simultanéité", SubProcessor, "SUB_PROCESSOR",
-            new("2430ab6f-a520-44a2-9601-f7f23b5134b1"), null, 97, "97 %"),
-        new("Stationnement : délai avant de réveiller des cœurs", SubProcessor, "SUB_PROCESSOR",
-            new("2ddd5a84-5a71-437e-912a-db0b8c788732"), null, 1, "1 intervalle", Kind: PowerValueKind.Intervals),
-        new("Stationnement : délai avant de stationner des cœurs", SubProcessor, "SUB_PROCESSOR",
-            new("dfd10d17-d5eb-45dd-877a-9a34ddd15c82"), null, 20, "20 intervalles", Kind: PowerValueKind.Intervals),
-        new("Stationnement : cœurs réveillés à la fois", SubProcessor, "SUB_PROCESSOR",
-            new("c7be0679-2817-4d69-9d02-519a537ed0c6"), null, 2, "Tous les cœurs possibles", Kind: PowerValueKind.ParkingPolicy),
-        new("Stationnement : cœurs stationnés à la fois", SubProcessor, "SUB_PROCESSOR",
-            new("71021b41-c749-4d21-be74-a00f335d582b"), null, 0, "Nombre idéal de cœurs", Kind: PowerValueKind.ParkingPolicy),
+        // v1.5.0 : les cinq réglages fins du stationnement repris de Bitsum (seuil de simultanéité, délais de réveil et de mise
+        // en pause, cœurs réveillés ou stationnés à la fois) sont retirés : avec 100 % de cœurs actifs minimum, Windows ne
+        // stationne aucun cœur, donc ces valeurs n'ont aucun effet. Le plan Portable garde son délai de réveil (stationnement à 50 %).
         new("Intervalle de contrôle des performances", SubProcessor, "SUB_PROCESSOR",
             new("4d2b0152-7d5c-498b-88e2-34345392a2c5"), null, 15, "15 ms", Kind: PowerValueKind.Milliseconds),
         new("Inactivité du processeur (états de repos)", SubProcessor, "SUB_PROCESSOR",
