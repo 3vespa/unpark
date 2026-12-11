@@ -246,10 +246,30 @@ public sealed class CleanupService(ICleanupSystem system, IActionLog log, Cleanu
 
         var minAge = t.Kind == CleanupKind.Folder ? TempMinAge : TimeSpan.Zero;
         var limit = _utcNow() - minAge;
-        return Walk(new DirectoryInfo(t.Folder)).Where(f => f.LastWriteTimeUtc <= limit);
+        var kept = t.Kind == CleanupKind.Folder ? KeptFolders(t.Folder) : [];
+        return Walk(new DirectoryInfo(t.Folder), kept).Where(f => f.LastWriteTimeUtc <= limit);
     }
 
-    private static IEnumerable<FileInfo> Walk(DirectoryInfo dir)
+    /// <summary>Dossier où les applis .NET en un seul fichier (Unpark compris) extraient leurs DLL natives : %TEMP%\.net par défaut.</summary>
+    public const string DotNetBundleFolder = ".net";
+
+    /// <summary>
+    /// Dossiers jamais vidés dans un dossier temporaire : les DLL natives extraites par les applis .NET en un seul fichier, Unpark compris
+    /// (WPF : wpfgfx, PenImc, D3DCompiler…). Les supprimer pendant que l'appli tourne la fait planter quand elle charge une DLL plus tard
+    /// (« Dll was not found » à la fermeture d'Unpark après le nettoyage, 11/12/2026). Emplacement par défaut, et celui de
+    /// DOTNET_BUNDLE_EXTRACT_BASE_DIR s'il est défini.
+    /// </summary>
+    internal static HashSet<string> KeptFolders(string root, string? extractBaseDir = null)
+    {
+        extractBaseDir ??= Environment.GetEnvironmentVariable("DOTNET_BUNDLE_EXTRACT_BASE_DIR");
+        var kept = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Normalize(Path.Combine(root, DotNetBundleFolder)) };
+        if (!string.IsNullOrWhiteSpace(extractBaseDir)) kept.Add(Normalize(extractBaseDir));
+        return kept;
+    }
+
+    private static string Normalize(string path) => Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+    private static IEnumerable<FileInfo> Walk(DirectoryInfo dir, IReadOnlySet<string> kept)
     {
         var options = new EnumerationOptions
         {
@@ -265,8 +285,8 @@ public sealed class CleanupService(ICleanupSystem system, IActionLog log, Cleanu
         {
             if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint) || entry.LinkTarget is not null) continue; // lien : jamais suivi
             if (entry is FileInfo file) yield return file;
-            else if (entry is DirectoryInfo sub)
-                foreach (var f in Walk(sub)) yield return f;
+            else if (entry is DirectoryInfo sub && !kept.Contains(Normalize(sub.FullName)))
+                foreach (var f in Walk(sub, kept)) yield return f;
         }
     }
 

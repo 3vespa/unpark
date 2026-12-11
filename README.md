@@ -305,7 +305,7 @@ Ces garanties sont vérifiées par des tests automatiques à chaque compilation 
 | Mode Recommandé | Aucun | N'inclut jamais l'Intégrité de la mémoire ni aucun service |
 | Démarrage | À surveiller (désactiver l'icône d'un anti-triche ou de Sécurité Windows) | **Corrigé** : ces programmes sont protégés |
 | Debloat | À surveiller (une appli inconnue pouvait être un jeu du Store) | **Corrigé** : applis inconnues jamais proposées, éditeurs de jeux et d'anti-triche protégés |
-| Nettoyage (temporaires, cache Windows Update, corbeille) | Aucun | Fichiers en cours d'utilisation et de moins de 2 h épargnés ; Windows Update seulement mis en pause, puis relancé |
+| Nettoyage (temporaires, cache Windows Update, corbeille) | Aucun | Fichiers en cours d'utilisation et de moins de 2 h épargnés, dossier `.net` des applis en un seul fichier jamais vidé (v1.6.1) ; Windows Update seulement mis en pause, puis relancé |
 | Optimisation des lecteurs (TRIM / défragmentation) | Aucun | Outil de Windows (`defrag.exe`) |
 | Fréquence de l'écran (Diagnostic) | Aucun | — |
 | Diagnostic | Aucun (lecture seule) | **Durci** : les processus des anti-triche ne sont jamais ouverts. Réseau : événements de Windows lus sans ouvrir de processus, anti-triche jamais listés |

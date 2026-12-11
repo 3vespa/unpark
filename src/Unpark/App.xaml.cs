@@ -174,7 +174,12 @@ public partial class App : Application
     private void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         e.Handled = true;
-        try { AppServices.Current?.Log.Error("Erreur inattendue", e.Exception); } catch { /* le journal ne doit pas empêcher le message */ }
+        try
+        {
+            AppServices.Current?.Log.Error("Erreur inattendue", e.Exception);
+            AppServices.Current?.Log.Info($"Détail de l'erreur : {e.Exception}");
+        }
+        catch { /* le journal ne doit pas empêcher le message */ }
         if (IsSelfTest)
         {
             Shutdown(2);
@@ -189,7 +194,13 @@ public partial class App : Application
     private static void OnFatalException(object sender, UnhandledExceptionEventArgs e)
     {
         var ex = e.ExceptionObject as Exception;
-        try { AppServices.Current?.Log.Error("Erreur fatale", ex); } catch { }
+        try
+        {
+            AppServices.Current?.Log.Error("Erreur fatale", ex);
+            // Pile complète : sans elle, une erreur comme « Dll was not found » ne dit ni quelle DLL ni qui l'a demandée.
+            AppServices.Current?.Log.Info($"Détail de l'erreur fatale : {ex}");
+        }
+        catch { }
         if (!IsSelfTest)
             NativeErrorMessage($"Unpark doit s'arrêter à cause d'une erreur inattendue :\n\n{ex?.Message}\n\nLes détails sont dans le journal : %AppData%\\Unpark\\logs.");
     }

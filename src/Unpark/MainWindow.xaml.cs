@@ -52,6 +52,15 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
+        // Opération en cours (nettoyage, application de réglages…) : ne pas couper le processus au milieu. Le nettoyage du cache de
+        // Windows Update, par exemple, arrête le service le temps de vider le dossier et le relance à la fin.
+        if (AppServices.Current.IsBusy && DriveOptimizationViewModel.Running is null)
+        {
+            AppServices.Current.Log.Info("Fermeture demandée pendant une opération en cours : refusée, Unpark attend la fin");
+            Dialogs.Info("Une opération est en cours. Attends qu'elle se termine (quelques secondes), puis ferme Unpark.");
+            e.Cancel = true;
+            return;
+        }
         // Optimisation de lecteur en cours : prévenir avant de l'arrêter.
         if (DriveOptimizationViewModel.Running is { } running)
         {

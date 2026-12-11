@@ -50,6 +50,18 @@ public class InterfaceGuardTests
     }
 
     [Fact]
+    public void Fermeture_pendant_une_operation_attend_et_erreur_fatale_avec_sa_pile()
+    {
+        // 11/12/2026 : « Dll was not found » à la fermeture après le nettoyage, sans pile dans le journal.
+        var window = File.ReadAllText(Path.Combine(Ui(), "MainWindow.xaml.cs"));
+        Assert.Contains("if (AppServices.Current.IsBusy && DriveOptimizationViewModel.Running is null)", window);
+        Assert.Contains("e.Cancel = true;", window);
+        var app = File.ReadAllText(Path.Combine(Ui(), "App.xaml.cs"));
+        Assert.Contains("Détail de l'erreur fatale : {ex}", app);
+        Assert.Contains("Détail de l'erreur : {e.Exception}", app);
+    }
+
+    [Fact]
     public void Succes_avec_redemarrage_ou_erreurs_restent_des_fenetres()
     {
         var safety = File.ReadAllText(Path.Combine(Ui(), "Services", "SafetyFlow.cs"));

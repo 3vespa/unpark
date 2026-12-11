@@ -137,4 +137,31 @@ public class CleanupTests : IDisposable
     [InlineData(12_288, "12 Ko")]
     [InlineData(1_288_490_189, "1,2 Go")]
     public void Tailles_en_francais(long bytes, string expected) => Assert.Equal(expected, Format.Bytes(bytes));
+    [Fact]
+    public void Dossier_net_des_applis_en_un_seul_fichier_jamais_vide()
+    {
+        // 11/12/2026 : le nettoyage de %TEMP% supprimait les DLL natives extraites par Unpark (fichier unique, WPF) dans %TEMP%\.net ;
+        // à la fermeture, WPF en chargeait une : « Dll was not found » et plantage.
+        var penImc = Write(@"temp/.net/Unpark/AbCdEf123/PenImc_cor3.dll", 800, TimeSpan.FromDays(3));
+        var gfx = Write(@"temp/.net/AutreAppli/xyz/wpfgfx_cor3.dll", 900, TimeSpan.FromDays(3));
+        var old = Write("temp/old.tmp", 1000, TimeSpan.FromDays(3));
+        var service = Service();
+        Assert.Equal(1000, service.Scan().Single(s => s.Target.Id == "temp-user").Bytes); // pas compté comme gagnable
+        var result = service.Clean(["temp-user"]).Single();
+        Assert.Equal(1, result.Deleted);
+        Assert.False(File.Exists(old));
+        Assert.True(File.Exists(penImc));
+        Assert.True(File.Exists(gfx));
+    }
+
+    [Fact]
+    public void Dossier_d_extraction_choisi_par_DOTNET_BUNDLE_EXTRACT_BASE_DIR_garde_aussi()
+    {
+        var root = Path.Combine(_dir.Path, "temp");
+        var custom = Path.Combine(root, "extraction");
+        var kept = CleanupService.KeptFolders(root, custom);
+        Assert.Contains(Path.Combine(root, ".net"), kept);
+        Assert.Contains(custom, kept);
+        Assert.Single(CleanupService.KeptFolders(root, "")); // non défini : seulement %TEMP%\.net
+    }
 }
