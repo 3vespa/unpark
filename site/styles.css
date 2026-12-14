@@ -215,10 +215,10 @@ ol.steps li { margin-bottom: 8px; }
   .report-config dd { margin-bottom: 10px; }
 }
 
-/* Menu : « Rapports » reste visible sur téléphone ; sous 420 px, le logo seul (sans le mot Unpark) laisse la place. */
+/* Menu : « SwapDriver » et « Aide » restent visibles sur téléphone (« Rapports » est caché) ; sous 420 px, le logo seul (sans le mot Unpark) laisse la place. */
 @media (max-width: 680px) {
   .nav nav { gap: 12px; }
-  .nav nav a.nav-reports, .nav nav a.nav-help { display: inline; }
+  .nav nav a.nav-swapdriver, .nav nav a.nav-help { display: inline; }
 }
 @media (max-width: 420px) {
   .brand span { display: none; }
@@ -260,10 +260,16 @@ ol.steps li { margin-bottom: 8px; }
 
 /* Page /swapdriver : l'appli compagnon d'Unpark, annoncée sans date. */
 .companion { text-align: center; padding: 88px 0 96px; }
-.companion h1 { font-size: clamp(34px, 5.5vw, 56px); line-height: 1.15; margin: 0 0 14px; }
+.companion h1 { font-size: clamp(44px, 7vw, 72px); line-height: 1.05; margin: 0 0 8px; }
+.companion-sub { font-size: clamp(20px, 2.8vw, 26px); font-weight: 600; color: var(--green); margin: 0 0 10px; }
 .companion .lead { margin-bottom: 22px; }
 .soon { display: inline-block; margin: 0 0 40px; padding: 6px 16px; border-radius: 999px; border: 1px solid rgba(61, 220, 151, .45); background: rgba(61, 220, 151, .1); color: var(--green); font-weight: 600; font-size: 15px; }
 .companion .grid { text-align: left; margin-top: 0; }
-.companion .card h3 { margin-top: 0; }
+.companion .card h3 { margin-top: 14px; }
+.card-icon { display: block; color: var(--green); }
 .companion .card p { margin: 0; color: var(--dim); font-size: 15.5px; }
-.companion-note { color: var(--dim); max-width: 680px; margin: 36px auto 0; }
+.companion-note { color: var(--dim); max-width: 680px; margin: 44px auto 0; }
+.companion .btn-discord { margin-top: 14px; }
+.back-link { margin: 28px 0 0; font-size: 15px; }
+.back-link a { color: var(--dim); }
+.back-link a:hover { color: var(--text); }
