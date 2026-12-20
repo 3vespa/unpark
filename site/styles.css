@@ -274,3 +274,13 @@ ol.steps li { margin-bottom: 8px; }
 .back-link { margin: 28px 0 0; font-size: 15px; }
 .back-link a { color: var(--dim); }
 .back-link a:hover { color: var(--text); }
+
+/* Encart Park OS sur l'accueil */
+.parkos-teaser { display: flex; align-items: center; gap: 32px; padding: 32px; }
+.parkos-teaser-logo { flex: none; }
+.parkos-teaser h2 { font-size: clamp(24px, 3vw, 30px); margin: 0 0 12px; }
+.parkos-teaser .soon { margin: 0 0 12px; font-size: 14px; padding: 4px 12px; }
+.parkos-teaser p:not(.soon) { color: var(--dim); margin: 0 0 20px; }
+@media (max-width: 680px) {
+  .parkos-teaser { flex-direction: column; text-align: center; gap: 20px; padding: 24px 20px; }
+}
