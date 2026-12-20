@@ -14,7 +14,8 @@ public sealed partial class DebloatRowViewModel(DebloatCandidate app) : Observab
     public string PackageName => App.Package.Name;
     public string PolicyText => App.Policy == AppPolicy.Recommended ? "Recommandé" : "Optionnel";
     public bool Recommended => App.Policy == AppPolicy.Recommended;
-    [ObservableProperty] private bool _isChecked = app.DefaultChecked;
+    /// <summary>Toujours décochée au départ, même « Recommandé » (v1.6.2) : un retrait non annulable doit être un choix volontaire.</summary>
+    [ObservableProperty] private bool _isChecked;
 }
 
 public sealed partial class RemovedAppRowViewModel(RemovedApp app) : ObservableObject
@@ -65,9 +66,9 @@ public sealed partial class DebloatViewModel : PageViewModel
             IsLoading = true;
             var candidates = await Task.Run(S.Debloat.Candidates);
             Rows.Clear();
-            foreach (var c in candidates) Rows.Add(new DebloatRowViewModel(c));
+            foreach (var c in candidates) Track(new DebloatRowViewModel(c));
             Loaded = true;
-            Summary = $"{Rows.Count} appli(s) proposée(s), dont {Rows.Count(r => r.Recommended)} recommandée(s) (cochées). " +
+            Summary = $"{Rows.Count} appli(s) proposée(s), dont {Rows.Count(r => r.Recommended)} recommandée(s). Rien n'est coché d'office : coche celles à retirer. " +
                       "Le Store, la Calculatrice, Photos, le Terminal, les applis Xbox et les composants système ne sont jamais proposés.";
         }
         catch (Exception e)
@@ -81,26 +82,45 @@ public sealed partial class DebloatViewModel : PageViewModel
         }
     }
 
-    [RelayCommand]
-    private async Task RemoveAsync()
-    {
-        var selected = Rows.Where(r => r.IsChecked).ToList();
-        if (selected.Count == 0)
-        {
-            Dialogs.Info("Coche au moins une appli à retirer.");
-            return;
-        }
-        var list = string.Join("\n", selected.Select(r => "• " + r.Name));
-        if (!Dialogs.Confirm($"Retirer ces applis pour ton compte Windows ?\n\n{list}\n\n" +
-                             "Pas d'« Annuler » automatique : une appli retirée se réinstalle depuis le Microsoft Store (liens gardés plus bas dans cette page).", danger: true))
-            return;
-        if (!await SafetyFlow.BeforeFirstChangeAsync()) return;
+    // ---- v1.6.2 : les applis cochées passent par « Appliquer la sélection » du mode Maximal (MaximalFlow) ----
 
-        var results = await S.RunBusyAsync($"Retrait de {selected.Count} appli(s)…", () => S.Debloat.Remove(selected.Select(r => r.App)));
-        var failed = results.Where(r => !r.Success).ToList();
-        if (failed.Count == 0) Dialogs.Success($"{results.Count} appli(s) retirée(s).");
-        else Dialogs.Warn($"{results.Count - failed.Count} appli(s) retirée(s), {failed.Count} en échec :\n\n" +
-                          string.Join("\n", failed.Select(f => $"• {f.App.DisplayName} : {f.Error}")));
+    /// <summary>Applis cochées (liste lue), à retirer avec le reste de la sélection du Maximal.</summary>
+    public IReadOnlyList<DebloatCandidate> SelectedApps => Loaded ? [.. Rows.Where(r => r.IsChecked).Select(r => r.App)] : [];
+    /// <summary>Une case cochée ou décochée, ou la liste relue : le compteur « Appliquer la sélection (N) » se met à jour.</summary>
+    public event Action? SelectionChanged;
+
+    partial void OnLoadedChanged(bool value) => SelectionChanged?.Invoke();
+
+    private void Track(DebloatRowViewModel row)
+    {
+        row.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(DebloatRowViewModel.IsChecked)) SelectionChanged?.Invoke(); };
+        Rows.Add(row);
+    }
+
+    /// <summary>État des cases à l'ouverture de la fenêtre de choix (liste lue ou non, cases cochées).</summary>
+    public sealed record ChecksAtOpening(bool Loaded, string Summary, IReadOnlyDictionary<DebloatRowViewModel, bool> Checks);
+
+    public ChecksAtOpening SaveChecks() => new(Loaded, Summary, Rows.ToDictionary(r => r, r => r.IsChecked));
+
+    /// <summary>« Annuler » : remet la liste comme à l'ouverture (non lue si elle ne l'était pas, sinon les mêmes cases).</summary>
+    public void RestoreChecks(ChecksAtOpening snap)
+    {
+        if (!snap.Loaded)
+        {
+            Rows.Clear();
+            Loaded = false;
+            Summary = snap.Summary;
+        }
+        else
+            foreach (var row in Rows)
+                if (snap.Checks.TryGetValue(row, out var was)) row.IsChecked = was;
+        SelectionChanged?.Invoke();
+    }
+
+    /// <summary>Après un retrait : historique (« Réinstaller (Store) ») et liste relus. Rien de retiré (confirmation refusée) : cases gardées.</summary>
+    public async Task AfterRemovalAsync()
+    {
+        if (S.Debloat.History().Count == History.Count) return;
         LoadHistory();
         await LoadAsync();
     }

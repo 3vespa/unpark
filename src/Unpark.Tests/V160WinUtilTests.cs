@@ -537,7 +537,7 @@ public sealed class V160WinUtilTests : IDisposable
         // les écartés au moment d'appliquer sont notés aussi ; la ligne en échec dit pourquoi.
         var vm = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "OptimizeViewModel.cs"));
         Assert.Contains("i.IsChosen && !i.IsAvailable && !i.AlreadyApplied", vm);
-        Assert.Contains("MaximalFlow.ApplyAsync(healthy, chosen, omitted)", vm);
+        Assert.Contains("MaximalFlow.ApplyAsync(healthy, chosen, omitted, apps)", vm);
         Assert.Contains("Mode Maximal : indisponible sur ce PC", vm);
         Assert.Contains("\"Échoué : non appliqué — \" + state.failure", vm);
         var flow = File.ReadAllText(Path.Combine(Src(), "Unpark", "Services", "MaximalFlow.cs"));

@@ -3,16 +3,15 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel>
         <WrapPanel>
-            <TextBlock Text="Retirer des applis Microsoft" Style="{StaticResource SectionText}" Margin="0,0,12,0" />
+            <TextBlock Text="Applis Microsoft à retirer" Style="{StaticResource SectionText}" Margin="0,0,12,0" />
             <Border Background="{StaticResource WarnBrush}" CornerRadius="4" Padding="8,1" VerticalAlignment="Center">
                 <TextBlock Text="Pas annulable par « Tout annuler »" FontSize="11" FontWeight="SemiBold" Foreground="#1A1200" />
             </Border>
         </WrapPanel>
         <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0" TextWrapping="Wrap"
-                   Text="Hors du mode Recommandé : ce retrait ne fait pas partie de « Tout annuler » (il rejoindra le mode Maximal). Rangement : quasi aucun effet sur les FPS, car ces applis ne tournent pas (sauf quelques-unes en fond, comme Widgets ou Teams). Retrait pour ton compte Windows seulement ; réinstallation possible depuis le Microsoft Store." />
+                   Text="Clique sur « Lister les applis » et coche celles à retirer : elles seront retirées avec le reste, au clic sur « Appliquer la sélection ». C'est surtout du rangement : presque aucun effet sur les FPS, car ces applis ne tournent pas (sauf quelques-unes en fond, comme Widgets ou Teams). Retrait pour ton compte Windows seulement. « Tout annuler » ne les remet pas : réinstalle-les depuis le Microsoft Store (boutons plus bas)." />
         <WrapPanel Margin="0,20,0,0">
-            <Button Content="Lister les applis" Command="{Binding LoadCommand}" Margin="0,0,12,0" IsEnabled="{Binding IsIdle}" />
-            <Button Content="Retirer la sélection" Style="{StaticResource AccentButton}" Command="{Binding RemoveCommand}" IsEnabled="{Binding Loaded}" />
+            <Button Content="Lister les applis" Command="{Binding LoadCommand}" IsEnabled="{Binding IsIdle}" />
         </WrapPanel>
         <!-- Lecture en cours : indicateur discret dans la page, le reste de l'appli reste utilisable -->
         <StackPanel Margin="0,16,0,0" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}">

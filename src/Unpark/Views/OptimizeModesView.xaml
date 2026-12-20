@@ -1,0 +1,47 @@
+<UserControl x:Class="Unpark.Views.OptimizeModesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--
+      Zone des modes de la page « Optimiser » (DataContext : OptimizeViewModel). Seule cette zone changera sur un PC Park OS
+      (marqueur HKLM\SOFTWARE\ParkOS, PLAN Park OS §20) : un bouton « Optimiser » unique à la place des deux cartes.
+    -->
+    <UniformGrid Columns="2">
+        <!-- Mode Recommandé : un seul gros bouton, le détail en petit lien -->
+        <Border Style="{StaticResource Card}" BorderBrush="{StaticResource AccentBrush}" BorderThickness="2" Margin="0,0,8,0">
+            <StackPanel>
+                <WrapPanel>
+                    <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="20" Foreground="{StaticResource AccentBrush}" Margin="0,2,12,0" />
+                    <TextBlock Text="Mode Recommandé" Style="{StaticResource SectionText}" />
+                </WrapPanel>
+                <TextBlock Style="{StaticResource BodyText}" Margin="0,12,0,0" TextWrapping="Wrap"
+                           Text="Le bon choix pour presque tout le monde. Unpark règle en un clic l'alimentation, le jeu, le réseau et la confidentialité." />
+                <TextBlock Style="{StaticResource DimText}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
+                           Text="Sans risque : rien n'est désinstallé, aucun service n'est coupé, et « Tout annuler » remet tout comme avant." />
+                <TextBlock Text="{Binding SummaryText}" Style="{StaticResource BodyText}" FontWeight="SemiBold" Margin="0,12,0,0" TextWrapping="Wrap" />
+                <Button Content="Appliquer le mode Recommandé" Style="{StaticResource AccentButton}" Command="{Binding ApplyHealthyCommand}"
+                        HorizontalAlignment="Stretch" FontSize="16" Padding="20,12" Margin="0,16,0,0" />
+                <TextBlock Margin="0,8,0,0" FontSize="12">
+                    <Hyperlink Command="{Binding ToggleListCommand}" Foreground="{StaticResource TextDimBrush}">
+                        <Run Text="{Binding ListButtonText, Mode=OneWay}" />
+                    </Hyperlink>
+                </TextBlock>
+            </StackPanel>
+        </Border>
+        <!-- Mode Maximal : un seul bouton, qui ouvre la fenêtre de choix (rien n'est appliqué avant « Appliquer la sélection ») -->
+        <Border Style="{StaticResource Card}" BorderBrush="{StaticResource WarnBrush}" BorderThickness="2" Margin="8,0,0,0">
+            <StackPanel>
+                <WrapPanel>
+                    <TextBlock Text="&#xE945;" FontFamily="{StaticResource IconFont}" FontSize="20" Foreground="{StaticResource WarnBrush}" Margin="0,2,12,0" />
+                    <TextBlock Text="Mode Maximal" Style="{StaticResource SectionText}" />
+                </WrapPanel>
+                <TextBlock Style="{StaticResource BodyText}" Margin="0,12,0,0" TextWrapping="Wrap"
+                           Text="Pour aller plus loin : tu choisis toi-même dans une liste (services Windows, confort, alimentation, applis Microsoft à retirer)." />
+                <TextBlock Style="{StaticResource DimText}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
+                           Text="Chaque élément a son niveau de risque et son explication. Un point de restauration est créé avant." />
+                <TextBlock Text="{Binding MaximalSummaryText}" Style="{StaticResource BodyText}" FontWeight="SemiBold" Margin="0,12,0,0" TextWrapping="Wrap" />
+                <Button Content="Choisir et appliquer…" Style="{StaticResource DangerButton}" Command="{Binding ChooseMaximalCommand}"
+                        HorizontalAlignment="Stretch" FontSize="16" Padding="20,12" Margin="0,16,0,0" />
+            </StackPanel>
+        </Border>
+    </UniformGrid>
+</UserControl>

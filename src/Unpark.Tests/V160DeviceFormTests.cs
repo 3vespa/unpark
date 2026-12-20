@@ -147,7 +147,7 @@ public sealed class V160DeviceFormTests
         Assert.Contains("MaximalMode.NotConcernedApplied(S.Engine.Catalog, device", vm);
         Assert.Contains("MaximalItems.Where(i => !i.IsNotConcerned)", vm);
         Assert.Contains("IsChosen = false;", vm);
-        var view = File.ReadAllText(Path.Combine(Src(), "Unpark", "Views", "OptimizeView.xaml"));
+        var view = File.ReadAllText(Path.Combine(Src(), "Unpark", "Views", "MaximalChoiceDialog.xaml"));
         Assert.Contains("Binding IsNotConcerned", view);
     }
 
@@ -156,7 +156,7 @@ public sealed class V160DeviceFormTests
     [Fact]
     public void Legende_du_Maximal_avec_le_rouge()
     {
-        var view = File.ReadAllText(Path.Combine(Src(), "Unpark", "Views", "OptimizeView.xaml"));
+        var view = File.ReadAllText(Path.Combine(Src(), "Unpark", "Views", "MaximalChoiceDialog.xaml"));
         Assert.Contains("Rouge : risqué, à cocher seulement si tu sais ce que tu fais.", view);
     }
 

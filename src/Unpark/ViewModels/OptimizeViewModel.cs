@@ -129,6 +129,12 @@ public sealed partial class MaximalItemViewModel(MaximalItem item, bool firstInG
 /// <summary>
 /// Page « Optimiser » : le mode Recommandé (tout ce qu'Unpark recommande, en un clic, 100 % annulable) et le mode Maximal (v1.6.0, partie
 /// annulable : options, services, éléments repris de WinUtil, alimentation du PC fixe), chaque élément coché explicitement.
+/// <para>
+/// Organisation de la page (v1.6.2) : la zone des modes (<c>OptimizeModesView</c> : cartes Recommandé et Maximal) est séparée du reste
+/// (sauvegarde illisible, détail du Recommandé, « Revenir en arrière »). Plus tard, sur un PC Park OS (marqueur HKLM\SOFTWARE\ParkOS,
+/// PLAN Park OS §20), seule cette zone sera remplacée par un bouton « Optimiser » unique ; « Tout annuler » et les commandes d'application
+/// (ApplyHealthy, ApplyMaximal) ne changent pas.
+/// </para>
 /// </summary>
 public sealed partial class OptimizeViewModel : PageViewModel
 {
@@ -144,22 +150,67 @@ public sealed partial class OptimizeViewModel : PageViewModel
     public string? BackupWarning { get; } = S.Backup.LoadWarning;
     public bool HasBackupWarning => BackupWarning is not null;
     private DebloatViewModel? _apps;
-    /// <summary>Retrait d'applis (hors du mode Recommandé, pas annulable) : construit seulement si la page s'affiche.</summary>
-    public DebloatViewModel Apps => _apps ??= new DebloatViewModel();
+    /// <summary>
+    /// Applis Microsoft à retirer (dans la fenêtre de choix du Maximal, pas annulable) : construit à la première ouverture de la fenêtre.
+    /// Les applis cochées comptent dans « Appliquer la sélection (N) » et sont retirées par le même parcours (MaximalFlow).
+    /// </summary>
+    public DebloatViewModel Apps
+    {
+        get
+        {
+            if (_apps is null)
+            {
+                _apps = new DebloatViewModel();
+                _apps.SelectionChanged += NotifySelection;
+            }
+            return _apps;
+        }
+    }
     public ObservableCollection<HealthyItemViewModel> Items { get; } = [];
     public ObservableCollection<MaximalItemViewModel> MaximalItems { get; } = [];
     [ObservableProperty] private string _maximalSummaryText = "Lecture des éléments…";
-    [ObservableProperty] private bool _showMaximalList;
-    public string MaximalListButtonText => ShowMaximalList ? "Masquer la liste" : "Choisir les éléments";
-    partial void OnShowMaximalListChanged(bool value) => OnPropertyChanged(nameof(MaximalListButtonText));
 
+    /// <summary>Éléments cochés qui seront appliqués (disponibles, pas déjà en place) et applis cochées : « Appliquer la sélection (N) ».</summary>
+    public int MaximalSelectionCount => MaximalItems.Count(i => i.IsChosen && i.IsAvailable && !i.AlreadyApplied) + (_apps?.SelectedApps.Count ?? 0);
+    public bool HasMaximalSelection => MaximalSelectionCount > 0;
+    public string ApplySelectionText => $"Appliquer la sélection ({MaximalSelectionCount})";
+
+    private void OnMaximalItemChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MaximalItemViewModel.IsChosen) or nameof(MaximalItemViewModel.IsAvailable) or nameof(MaximalItemViewModel.AlreadyApplied))
+            NotifySelection();
+    }
+
+    private void NotifySelection()
+    {
+        OnPropertyChanged(nameof(MaximalSelectionCount));
+        OnPropertyChanged(nameof(HasMaximalSelection));
+        OnPropertyChanged(nameof(ApplySelectionText));
+    }
+
+    /// <summary>
+    /// « Choisir et appliquer… » : ouvre la fenêtre de choix. Rien n'est appliqué tant que l'utilisateur n'a pas cliqué sur
+    /// « Appliquer la sélection » ; ensuite, même parcours qu'avant (ApplyMaximal : confirmation, point de restauration).
+    /// </summary>
     [RelayCommand]
-    private void ToggleMaximalList() => ShowMaximalList = !ShowMaximalList;
+    private async Task ChooseMaximalAsync()
+    {
+        // « Annuler », Échap ou fermeture : les cases redeviennent comme à l'ouverture de la fenêtre (choix de l'utilisateur, v1.6.2).
+        var chosen = MaximalItems.ToDictionary(i => i, i => i.IsChosen);
+        var apps = Apps.SaveChecks();
+        if (Dialogs.ChooseMaximal(this))
+        {
+            await ApplyMaximalAsync();
+            return;
+        }
+        foreach (var (item, was) in chosen) item.IsChosen = was;
+        Apps.RestoreChecks(apps);
+    }
     [ObservableProperty] private string _summaryText = "Lecture des réglages…";
     [ObservableProperty] private string _activeChangesText = "";
     [ObservableProperty] private bool _isLaptop;
     [ObservableProperty] private bool _showList;
-    public string ListButtonText => ShowList ? "Masquer le détail" : "Voir ce que fait le mode Recommandé";
+    public string ListButtonText => ShowList ? "Masquer le détail du mode Recommandé" : "Voir ce que fait le mode Recommandé";
     partial void OnShowListChanged(bool value) => OnPropertyChanged(nameof(ListButtonText));
 
     [RelayCommand]
@@ -185,7 +236,11 @@ public sealed partial class OptimizeViewModel : PageViewModel
                 .Concat(MaximalMode.NotConcernedApplied(S.Engine.Catalog, device, id => S.Backup.Get(id) is not null))
                 .OrderBy(i => i.Group).ToList());
             for (var i = 0; i < maximal.Count; i++)
-                MaximalItems.Add(new MaximalItemViewModel(maximal[i], i == 0 || maximal[i].Group != maximal[i - 1].Group));
+            {
+                var item = new MaximalItemViewModel(maximal[i], i == 0 || maximal[i].Group != maximal[i - 1].Group);
+                item.PropertyChanged += OnMaximalItemChanged;
+                MaximalItems.Add(item);
+            }
         }
         catch (Exception e)
         {
@@ -248,7 +303,9 @@ public sealed partial class OptimizeViewModel : PageViewModel
         // Cochés mais écartés (indisponibles) : jamais en silence, notés dans le journal et listés avant l'application.
         var omitted = MaximalItems.Where(i => i.IsChosen && !i.IsAvailable && !i.AlreadyApplied)
             .Select(i => $"{i.Item.Setting.Name} : indisponible : {i.UnavailableText}").ToList();
-        await MaximalFlow.ApplyAsync(healthy, chosen, omitted);
+        var apps = _apps?.SelectedApps ?? [];
+        await MaximalFlow.ApplyAsync(healthy, chosen, omitted, apps);
+        if (apps.Count > 0) await Apps.AfterRemovalAsync();
         await RefreshAsync();
     }
 
