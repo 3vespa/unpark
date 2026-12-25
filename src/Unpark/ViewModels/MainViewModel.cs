@@ -17,6 +17,8 @@ public sealed partial class MainViewModel : ObservableObject
         [
             // v1.5.0 : cinq entrées. Plan d'alimentation, Gaming, Démarrage, Nettoyage et la vie privée sont des cartes de « Réglages » ;
             // Infos système est dans le Diagnostic ; l'ancien Accueil devient « Paramètres ».
+            // v1.6.3 : le Bilan du PC est l'écran d'accueil (lecture seule, moins de 10 secondes).
+            Page<BilanViewModel>("Bilan", "\uE80F"),
             Page<OptimizeViewModel>("Optimiser", "\uE768"),
             Page<TweaksViewModel>("Réglages", "\uE9E9"),
             Page<DiagnosticViewModel>("Diagnostic", "\uE9D9"),

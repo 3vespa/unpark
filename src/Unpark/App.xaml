@@ -22,6 +22,9 @@
             <DataTemplate DataType="{x:Type vm:CleanupViewModel}">
                 <v:CleanupView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:BilanViewModel}">
+                <v:BilanView />
+            </DataTemplate>
             <DataTemplate DataType="{x:Type vm:BiosToolViewModel}">
                 <v:BiosToolView />
             </DataTemplate>

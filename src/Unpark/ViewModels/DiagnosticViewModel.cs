@@ -119,40 +119,12 @@ public sealed partial class DiagCheckViewModel : ObservableObject
     /// </summary>
     private void ChangeRefreshRate(RefreshRateAction r)
     {
-        var s = AppServices.Current;
-        RefreshRateTrial trial;
-        try
-        {
-            trial = s.RefreshRate.Start(r.DeviceName, r.DisplayName, r.TargetHz);
-        }
-        catch (Exception e)
-        {
-            Dialogs.Error($"Impossible de passer {r.DisplayName} à {r.TargetHz} Hz : {e.Message}\n\nRien n'a été changé.");
-            return;
-        }
-
-        if (Dialogs.KeepDisplayChange(r.DisplayName, r.TargetHz, trial.PreviousHz))
-        {
-            s.RefreshRate.Keep(trial);
-            Status = DiagStatus.Green;
-            Value = $"{r.TargetHz} Hz (max {r.TargetHz} Hz) en {r.Width}×{r.Height}";
-            Explanation = $"Réglé à {r.TargetHz} Hz par Unpark. Pour revenir à {trial.PreviousHz} Hz : Optimiser → Tout annuler.";
-            Action = null;
-            s.NotifyChanged();
-            _changed();
-            return;
-        }
-
-        try
-        {
-            s.RefreshRate.Undo(trial, "pas gardée");
-        }
-        catch (Exception e)
-        {
-            s.Log.Error("Retour à l'ancienne fréquence impossible", e);
-            Dialogs.Error($"Le retour à {trial.PreviousHz} Hz a échoué : {e.Message}\n\nChange-la à la main : Paramètres → Affichage → Affichage avancé. « Tout annuler » sait aussi la remettre.");
-        }
-        s.NotifyChanged();
+        if (!RefreshRateFlow.Run(r, out var previousHz)) return;
+        Status = DiagStatus.Green;
+        Value = $"{r.TargetHz} Hz (max {r.TargetHz} Hz) en {r.Width}×{r.Height}";
+        Explanation = $"Réglé à {r.TargetHz} Hz par Unpark. Pour revenir à {previousHz} Hz : Optimiser → Tout annuler.";
+        Action = null;
+        _changed();
     }
 
     /// <summary>

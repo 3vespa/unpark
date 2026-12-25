@@ -78,7 +78,7 @@ public sealed class WindowsDiagnostics(
 
     // ---------- RAM ----------
 
-    private RamData ReadRam()
+    internal static RamData ReadRam()
     {
         var modules = Wmi(@"root\cimv2", "SELECT Capacity, Speed, ConfiguredClockSpeed, SMBIOSMemoryType, DeviceLocator, BankLabel, PartNumber FROM Win32_PhysicalMemory")
             .Select(o => new RamModule(Long(o["Capacity"]), Int(o["Speed"]), Int(o["ConfiguredClockSpeed"]), Int(o["SMBIOSMemoryType"]),
@@ -90,11 +90,11 @@ public sealed class WindowsDiagnostics(
 
     // ---------- Écran ----------
 
-    private static IReadOnlyList<DisplayData> ReadDisplays() => new WindowsDisplayModeApi().Displays();
+    internal static IReadOnlyList<DisplayData> ReadDisplays() => new WindowsDisplayModeApi().Displays();
 
     // ---------- Carte mère (guide XMP / EXPO) ----------
 
-    private static BoardData ReadBoard()
+    internal static BoardData ReadBoard()
     {
         var board = Wmi(@"root\cimv2", "SELECT Manufacturer, Product FROM Win32_BaseBoard").FirstOrDefault();
         var system = Wmi(@"root\cimv2", "SELECT Manufacturer, Model FROM Win32_ComputerSystem").FirstOrDefault();
@@ -105,13 +105,17 @@ public sealed class WindowsDiagnostics(
 
     // ---------- Carte graphique ----------
 
-    private IReadOnlyList<GpuData> ReadGpus()
-    {
-        var gpus = Wmi(@"root\cimv2", "SELECT Name, DriverVersion, DriverDate FROM Win32_VideoController")
-            .Select(o => (Name: Str(o["Name"]), Driver: Str(o["DriverVersion"]),
-                Date: o["DriverDate"] is string d && d.Length >= 8 ? ManagementDateTimeConverter.ToDateTime(d) : (DateTime?)null))
+    /// <summary>Cartes graphiques et pilotes par WMI seulement (rapide, sans nvidia-smi) : sert aussi au Bilan du PC.</summary>
+    internal static IReadOnlyList<GpuData> ReadGpuDrivers() =>
+        Wmi(@"root\cimv2", "SELECT Name, DriverVersion, DriverDate FROM Win32_VideoController")
+            .Select(o => new GpuData(Str(o["Name"]), Str(o["DriverVersion"]),
+                o["DriverDate"] is string d && d.Length >= 8 ? ManagementDateTimeConverter.ToDateTime(d) : null, null, false))
             .Where(g => !g.Name.Contains("Remote Display", StringComparison.OrdinalIgnoreCase))
             .ToList();
+
+    private IReadOnlyList<GpuData> ReadGpus()
+    {
+        var gpus = ReadGpuDrivers().Select(g => (g.Name, Driver: g.DriverVersion, Date: g.DriverDate)).ToList();
 
         NvidiaData? nvidia = null;
         var smi = new[]
@@ -190,7 +194,7 @@ public sealed class WindowsDiagnostics(
 
     // ---------- Stockage ----------
 
-    private static IReadOnlyList<DiskData> ReadDisks()
+    internal static IReadOnlyList<DiskData> ReadDisks()
     {
         const string storage = @"root\Microsoft\Windows\Storage";
         var letters = Wmi(storage, "SELECT DiskNumber, DriveLetter FROM MSFT_Partition")
@@ -217,7 +221,7 @@ public sealed class WindowsDiagnostics(
             .ToList();
     }
 
-    private static IReadOnlyList<VolumeData> ReadVolumes() =>
+    internal static IReadOnlyList<VolumeData> ReadVolumes() =>
         DriveInfo.GetDrives()
             .Where(d => d.DriveType == DriveType.Fixed && d.IsReady)
             .Select(d => new VolumeData(d.Name.TrimEnd('\\'), d.TotalSize, d.AvailableFreeSpace))
