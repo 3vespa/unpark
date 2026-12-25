@@ -1,0 +1,13 @@
+<UserControl x:Class="Unpark.Views.BiosToolView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Style="{StaticResource Card}">
+        <StackPanel>
+            <TextBlock Style="{StaticResource BodyText}" TextWrapping="Wrap"
+                       Text="Redémarre le PC directement dans le BIOS, sans chercher la bonne touche au démarrage. Pratique pour activer XMP / EXPO." />
+            <TextBlock Style="{StaticResource DimText}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
+                       Text="Unpark ne change rien dans le BIOS : c'est toi qui choisis ce que tu y modifies. Une confirmation est demandée avant." />
+            <Button Content="{Binding ButtonText}" Command="{Binding RestartToBiosCommand}" HorizontalAlignment="Left" Margin="0,16,0,0" Padding="12,8" />
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -184,6 +184,8 @@
                                                 </Button>
                                                 <Button Content="{Binding GuideButtonText}" Command="{Binding ToggleGuideCommand}" Padding="12,8"
                                                         Visibility="{Binding HasGuide, Converter={StaticResource BoolToVis}}" />
+                                                <Button Content="{Binding BiosButtonText}" Command="{Binding RestartToBiosCommand}" Padding="12,8" Margin="0,8,0,0"
+                                                        Visibility="{Binding HasGuide, Converter={StaticResource BoolToVis}}" />
                                             </StackPanel>
                                         </Grid>
                                     </Border>

@@ -79,6 +79,12 @@ public sealed partial class DiagCheckViewModel : ObservableObject
     [RelayCommand]
     private void ToggleGuide() => IsGuideOpen = !IsGuideOpen;
 
+    /// <summary>À côté du guide XMP / EXPO : redémarrer directement dans le BIOS (confirmation demandée).</summary>
+    public string BiosButtonText => Unpark.Core.Power.BiosRestart.ButtonText;
+
+    [RelayCommand]
+    private void RestartToBios() => BiosRestartFlow.Run();
+
     [RelayCommand]
     private void Fix()
     {

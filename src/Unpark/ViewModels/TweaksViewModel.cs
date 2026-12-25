@@ -18,7 +18,7 @@ public sealed partial class TweakCardViewModel(string key, string title, string 
     private PageViewModel? _tool;
     /// <summary>Page outil affichée dans la carte ouverte (construite à la première ouverture), ou null.</summary>
     public PageViewModel? Tool => tool is null ? null : _tool ??= tool();
-    /// <summary>Carte d'un outil (Démarrage, Nettoyage) : « Outil » à la place du compteur de réglages.</summary>
+    /// <summary>Carte d'un outil (Démarrage, Nettoyage, BIOS) : « Outil » à la place du compteur de réglages.</summary>
     public bool IsTool => tool is not null;
     [ObservableProperty] private string _countText = tool is not null ? ToolLabel : "";
     public const string ToolLabel = "Outil";
@@ -32,7 +32,7 @@ public sealed partial class TweakCardViewModel(string key, string title, string 
 public sealed partial class TweaksViewModel : PageViewModel
 {
     private static AppServices S => AppServices.Current;
-    public const string StartupKey = "startup", CleanupKey = "cleanup";
+    public const string StartupKey = "startup", CleanupKey = "cleanup", BiosKey = "bios";
 
     public TweaksViewModel() : base("Réglages", "")
     {
@@ -41,6 +41,7 @@ public sealed partial class TweaksViewModel : PageViewModel
                 theme == SettingTheme.Power ? () => new PowerPlanViewModel() : null));
         Cards.Add(new TweakCardViewModel(StartupKey, "Démarrage", "Programmes lancés avec Windows : à désactiver un par un, réactivables.", "\uE7E8", () => new StartupViewModel()));
         Cards.Add(new TweakCardViewModel(CleanupKey, "Nettoyage", "Fichiers temporaires et caches : espace libéré, rien de personnel touché.", "\uE74D", () => new CleanupViewModel()));
+        Cards.Add(new TweakCardViewModel(BiosKey, "BIOS", "Redémarrer directement dans le BIOS, par exemple pour activer XMP / EXPO.", "\uE912", () => new BiosToolViewModel()));
         S.StateChanged += () => _ = RefreshAsync();
         S.OpenTweaksRequested += key => Open(key);
         _init = InitAsync();
