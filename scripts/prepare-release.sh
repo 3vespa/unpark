@@ -63,7 +63,7 @@ CHANGES="$(git log --pretty='- %s' ${PREV_TAG:+$PREV_TAG..}HEAD | grep -v '^- Me
 cat > "$NOTES" <<NOTES_EOF
 ## Unpark v$VERSION
 
-Optimisation PC gaming pour Windows 10 (22H2) et Windows 11. Un seul fichier, rien à installer.
+Ton PC bien réglé, pour Windows 10 (22H2) et Windows 11. Un seul fichier, rien à installer.
 
 ### Nouveautés
 $CHANGES

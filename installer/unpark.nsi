@@ -186,9 +186,9 @@ Section "Unpark" SecMain
 
   ; Raccourcis pour tous les utilisateurs.
   SetShellVarContext all
-  CreateShortcut "$SMPROGRAMS\Unpark.lnk" "$INSTDIR\Unpark.exe" "" "$INSTDIR\Unpark.exe" 0 SW_SHOWNORMAL "" "Optimisation PC gaming"
+  CreateShortcut "$SMPROGRAMS\Unpark.lnk" "$INSTDIR\Unpark.exe" "" "$INSTDIR\Unpark.exe" 0 SW_SHOWNORMAL "" "Ton PC bien réglé"
   ${If} $WantDesktop == ${BST_CHECKED}
-    CreateShortcut "$DESKTOP\Unpark.lnk" "$INSTDIR\Unpark.exe" "" "$INSTDIR\Unpark.exe" 0 SW_SHOWNORMAL "" "Optimisation PC gaming"
+    CreateShortcut "$DESKTOP\Unpark.lnk" "$INSTDIR\Unpark.exe" "" "$INSTDIR\Unpark.exe" 0 SW_SHOWNORMAL "" "Ton PC bien réglé"
   ${Else}
     Delete "$DESKTOP\Unpark.lnk"
   ${EndIf}

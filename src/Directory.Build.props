@@ -3,7 +3,7 @@
   <PropertyGroup>
     <Version>1.6.3</Version>
     <Product>Unpark</Product>
-    <Description>Optimisation PC gaming</Description>
+    <Description>Ton PC bien réglé</Description>
     <Company>Unpark</Company>
     <Copyright>Unpark</Copyright>
     <Nullable>enable</Nullable>
