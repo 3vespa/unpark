@@ -127,7 +127,26 @@ public sealed partial class BilanViewModel : PageViewModel
     /// <summary>Écran d'accueil : le bilan démarre dès l'ouverture d'Unpark (la première page n'est pas « naviguée »).</summary>
     public BilanViewModel() : base("Bilan", "\uE80F") => _ = RunAsync();
 
+    /// <summary>Lignes toujours visibles : ⚠️, ℹ️, « Non vérifiable » (et « Vérification… » pendant le scan).</summary>
     public ObservableCollection<BilanRowViewModel> Rows { get; } = [];
+
+    /// <summary>Lignes ✅, repliées dans « X points OK ». Une ligne corrigée reste visible jusqu'au prochain bilan.</summary>
+    public ObservableCollection<BilanRowViewModel> OkRows { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OkToggleText), nameof(HasOk))]
+    private int _okCount;
+    public bool HasOk => OkCount > 0;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OkToggleText))]
+    private bool _isOkOpen;
+    public string OkToggleText => BilanAnalyzer.OkSummary(OkCount) + (IsOkOpen ? " — masquer" : " — afficher");
+
+    [RelayCommand]
+    private void ToggleOk() => IsOkOpen = !IsOkOpen;
+
+    public string FooterText => BilanAnalyzer.FooterText;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RunCommand))]
@@ -148,6 +167,9 @@ public sealed partial class BilanViewModel : PageViewModel
         Summary = "Bilan en cours…";
         UnknownSummary = null;
         Rows.Clear();
+        OkRows.Clear();
+        OkCount = 0;
+        IsOkOpen = false;
         foreach (var title in BilanAnalyzer.Titles) Rows.Add(new BilanRowViewModel(this, title));
         var watch = Stopwatch.StartNew();
         try
@@ -163,7 +185,7 @@ public sealed partial class BilanViewModel : PageViewModel
             var data = await BilanScanner.ScanAsync(source, s.Log);
             var checks = BilanAnalyzer.Analyze(data, DateTime.Now);
             Rows.Clear();
-            foreach (var c in checks) Rows.Add(new BilanRowViewModel(this, c));
+            foreach (var c in checks) (c.Status == BilanStatus.Ok ? OkRows : Rows).Add(new BilanRowViewModel(this, c));
             Recount();
             UnknownSummary = BilanAnalyzer.UnknownSummary(checks);
             ScanInfo = $"Bilan fait à {DateTime.Now:HH:mm} en {watch.Elapsed.TotalSeconds:0.0} s · lecture seule, rien n'a été modifié.";
@@ -186,12 +208,8 @@ public sealed partial class BilanViewModel : PageViewModel
     private void Recount()
     {
         WarnCount = Rows.Count(r => r.Status == BilanStatus.Warn);
-        Summary = WarnCount switch
-        {
-            0 => "Aucun point à regarder",
-            1 => "1 point à regarder",
-            _ => $"{WarnCount} points à regarder",
-        };
+        OkCount = OkRows.Count;
+        Summary = BilanAnalyzer.Summary(WarnCount);
     }
 
     /// <summary>« Corriger » : fréquence de l'écran (confirmation 15 s) ou réglage d'Unpark (sauvegardé, relu, annulable).</summary>

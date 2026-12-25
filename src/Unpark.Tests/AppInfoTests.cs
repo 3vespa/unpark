@@ -16,6 +16,6 @@ public class AppInfoTests
     public void Nom_et_sous_titre()
     {
         Assert.Equal("Unpark", AppInfo.Name);
-        Assert.Equal("Optimisation PC gaming", AppInfo.Subtitle);
+        Assert.Equal("Ton PC bien réglé", AppInfo.Subtitle);
     }
 }

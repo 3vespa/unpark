@@ -6,7 +6,7 @@ namespace Unpark.Core;
 public static class AppInfo
 {
     public const string Name = "Unpark";
-    public const string Subtitle = "Optimisation PC gaming";
+    public const string Subtitle = "Ton PC bien réglé";
 
     /// <summary>Version courte, ex. « 0.1.0 ».</summary>
     public static string Version { get; } = ReadVersion(typeof(AppInfo).Assembly);

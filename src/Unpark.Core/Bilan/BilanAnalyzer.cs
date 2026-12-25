@@ -13,7 +13,7 @@ public static class BilanAnalyzer
     public const string RefreshTitle = "Taux de rafraîchissement";
     public const string RamTitle = "Vitesse de la RAM";
     public const string DriverTitle = "Pilote graphique";
-    public const string GamesTitle = "Jeux sur disque dur";
+    public const string GamesTitle = "Emplacement des jeux";
     public const string SpaceTitle = "Espace libre";
     public const string StartupTitle = "Applis au démarrage";
     public const string GameModeTitle = "Mode Jeu";
@@ -49,17 +49,21 @@ public static class BilanAnalyzer
         return checks;
     }
 
-    /// <summary>« 3 points à regarder », « 1 point à regarder », « Aucun point à regarder ».</summary>
-    public static string Summary(IReadOnlyList<BilanCheck> checks)
-    {
-        var warn = checks.Count(c => c.Status == BilanStatus.Warn);
-        return warn switch
+    /// <summary>« 3 points à regarder », « 1 point à regarder », « Ton PC est bien réglé ».</summary>
+    public static string Summary(IReadOnlyList<BilanCheck> checks) => Summary(checks.Count(c => c.Status == BilanStatus.Warn));
+
+    public static string Summary(int warn) =>
+        warn switch
         {
-            0 => "Aucun point à regarder",
+            0 => "Ton PC est bien réglé",
             1 => "1 point à regarder",
             _ => $"{warn} points à regarder",
         };
-    }
+
+    /// <summary>Ligne repliable qui regroupe les ✅ : « 1 point OK », « 6 points OK ».</summary>
+    public static string OkSummary(int ok) => ok == 1 ? "1 point OK" : $"{ok} points OK";
+
+    public const string FooterText = "Le Bilan ne modifie rien. Pour aller plus loin : Diagnostic.";
 
     /// <summary>« 2 vérifications impossibles sur ce PC », ou null.</summary>
     public static string? UnknownSummary(IReadOnlyList<BilanCheck> checks)
@@ -181,7 +185,7 @@ public static class BilanAnalyzer
     private static bool IsBasic(string name) =>
         name.Contains("Microsoft Basic", StringComparison.OrdinalIgnoreCase) || name.Contains("Remote Display", StringComparison.OrdinalIgnoreCase);
 
-    // ---------- 4. Jeux sur disque dur ----------
+    // ---------- 4. Emplacement des jeux ----------
 
     public static BilanCheck GamesOnHdd(IReadOnlyList<GameFolder>? games, IReadOnlyList<DiskData>? disks)
     {

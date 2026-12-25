@@ -29,7 +29,7 @@ public class BilanTests
             Assert.Equal(BilanAnalyzer.NotVerifiable, c.Value);
             Assert.Null(c.Fix);
         });
-        Assert.Equal("Aucun point à regarder", BilanAnalyzer.Summary(checks));
+        Assert.Equal("Ton PC est bien réglé", BilanAnalyzer.Summary(checks));
         Assert.Equal("9 vérifications impossibles sur ce PC", BilanAnalyzer.UnknownSummary(checks));
     }
 
@@ -41,6 +41,32 @@ public class BilanTests
         Assert.Equal("3 points à regarder", BilanAnalyzer.Summary([C(BilanStatus.Warn), C(BilanStatus.Warn), C(BilanStatus.Warn), C(BilanStatus.Unknown)]));
         Assert.Null(BilanAnalyzer.UnknownSummary([C(BilanStatus.Ok)]));
         Assert.Equal("1 vérification impossible sur ce PC", BilanAnalyzer.UnknownSummary([C(BilanStatus.Unknown)]));
+    }
+
+    [Fact]
+    public void Textes_du_bilan_apres_le_test_du_25_12()
+    {
+        Assert.Equal("Ton PC est bien réglé", BilanAnalyzer.Summary(0));
+        Assert.Equal("1 point OK", BilanAnalyzer.OkSummary(1));
+        Assert.Equal("6 points OK", BilanAnalyzer.OkSummary(6));
+        Assert.Equal("Emplacement des jeux", BilanAnalyzer.GamesTitle);
+        Assert.Equal("Le Bilan ne modifie rien. Pour aller plus loin : Diagnostic.", BilanAnalyzer.FooterText);
+        Assert.Equal("Ton PC bien réglé", Unpark.Core.AppInfo.Subtitle);
+    }
+
+    /// <summary>Les ✅ sont repliés dans « X points OK » ; ⚠️, ℹ️ et « Non vérifiable » restent toujours visibles.</summary>
+    [Fact]
+    public void Lignes_ok_repliees_les_autres_toujours_visibles() => CheckFolding();
+
+    private static void CheckFolding([CallerFilePath] string file = "")
+    {
+        var ui = Path.Combine(Path.GetDirectoryName(file)!, "..", "Unpark");
+        var view = File.ReadAllText(Path.Combine(ui, "Views", "BilanView.xaml"));
+        Assert.Contains(@"<ItemsControl ItemsSource=""{Binding Rows}"" ItemTemplate=""{StaticResource BilanRow}"" Margin=""0,12,0,0"" />", view);
+        Assert.Contains(@"<ItemsControl ItemsSource=""{Binding OkRows}"" ItemTemplate=""{StaticResource BilanRow}""" + "\n" + @"                      Visibility=""{Binding IsOkOpen, Converter={StaticResource BoolToVis}}"" />", view.Replace("\r\n", "\n"));
+        Assert.Contains(@"Text=""{Binding FooterText}""", view);
+        var vm = File.ReadAllText(Path.Combine(ui, "ViewModels", "BilanViewModel.cs"));
+        Assert.Contains("(c.Status == BilanStatus.Ok ? OkRows : Rows).Add(", vm);
     }
 
     // ---------- 1. Taux de rafraîchissement ----------
@@ -163,7 +189,7 @@ public class BilanTests
         Assert.Equal(BilanStatus.Warn, c.Status);
     }
 
-    // ---------- 4. Jeux sur disque dur ----------
+    // ---------- 4. Emplacement des jeux ----------
 
     private static readonly DiskData Ssd = new("Samsung 990", "SSD NVMe", "Healthy", ["C:"]);
     private static readonly DiskData Hdd = new("WD Blue", "HDD (disque dur)", "Healthy", ["D:"]);

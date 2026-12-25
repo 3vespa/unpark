@@ -23,6 +23,40 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+        <DataTemplate x:Key="BilanRow">
+            <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,8">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="32" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Style="{StaticResource BilanIcon}" />
+                    <StackPanel Grid.Column="1">
+                        <WrapPanel>
+                            <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,0,12,0" />
+                            <TextBlock Text="{Binding Value}" Style="{StaticResource BodyText}" Foreground="{StaticResource TextBrush}" Opacity="0.85" TextWrapping="Wrap" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding Explanation}" Style="{StaticResource DimText}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
+                        <!-- « Comment faire » déplié -->
+                        <Border Margin="0,8,0,0" Padding="12" Background="{StaticResource BgBrush}" CornerRadius="{StaticResource RadiusControl}"
+                                Visibility="{Binding IsHowToOpen, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding HowToSteps}" Style="{StaticResource BodyText}" FontSize="12" TextWrapping="Wrap" />
+                                <Button Content="{Binding HowToButtonText}" Command="{Binding HowToActionCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                        Visibility="{Binding HasHowToButton, Converter={StaticResource BoolToVis}}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+                        <Button Content="Corriger" Style="{StaticResource AccentButton}" Command="{Binding CorrectCommand}"
+                                Visibility="{Binding HasFix, Converter={StaticResource BoolToVis}}" />
+                        <Button Content="{Binding HowToToggleText}" Command="{Binding ToggleHowToCommand}" Margin="8,0,0,0"
+                                Visibility="{Binding HasHowTo, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
     </UserControl.Resources>
     <StackPanel>
         <!-- En-tête : titre, résumé « X points à regarder » et « Relancer le bilan » -->
@@ -57,47 +91,15 @@
             </StackPanel>
         </Border>
 
-        <!-- Une carte par vérification -->
-        <ItemsControl ItemsSource="{Binding Rows}" Margin="0,12,0,0">
-            <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                    <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,8">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="32" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Style="{StaticResource BilanIcon}" />
-                            <StackPanel Grid.Column="1">
-                                <WrapPanel>
-                                    <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,0,12,0" />
-                                    <TextBlock Text="{Binding Value}" Style="{StaticResource BodyText}" Foreground="{StaticResource TextBrush}" Opacity="0.85" TextWrapping="Wrap" />
-                                </WrapPanel>
-                                <TextBlock Text="{Binding Explanation}" Style="{StaticResource DimText}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
-                                <!-- « Comment faire » déplié -->
-                                <Border Margin="0,8,0,0" Padding="12" Background="{StaticResource BgBrush}" CornerRadius="{StaticResource RadiusControl}"
-                                        Visibility="{Binding IsHowToOpen, Converter={StaticResource BoolToVis}}">
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding HowToSteps}" Style="{StaticResource BodyText}" FontSize="12" TextWrapping="Wrap" />
-                                        <Button Content="{Binding HowToButtonText}" Command="{Binding HowToActionCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"
-                                                Visibility="{Binding HasHowToButton, Converter={StaticResource BoolToVis}}" />
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
-                                <Button Content="Corriger" Style="{StaticResource AccentButton}" Command="{Binding CorrectCommand}"
-                                        Visibility="{Binding HasFix, Converter={StaticResource BoolToVis}}" />
-                                <Button Content="{Binding HowToToggleText}" Command="{Binding ToggleHowToCommand}" Margin="8,0,0,0"
-                                        Visibility="{Binding HasHowTo, Converter={StaticResource BoolToVis}}" />
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <!-- Lignes à regarder, infos et « Non vérifiable » : toujours visibles -->
+        <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource BilanRow}" Margin="0,12,0,0" />
 
-        <TextBlock Style="{StaticResource DimText}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
-                   Text="Le Bilan lit seulement : aucun pilote, aucune donnée envoyée, aucun jeu ni anti-triche ouvert. « Corriger » passe par la sauvegarde habituelle : « Tout annuler » sait tout remettre. Pour aller plus loin : page Diagnostic." />
+        <!-- Lignes ✅ repliées dans « X points OK » -->
+        <Button Content="{Binding OkToggleText}" Command="{Binding ToggleOkCommand}" HorizontalAlignment="Left" Margin="0,4,0,8"
+                Visibility="{Binding HasOk, Converter={StaticResource BoolToVis}}" />
+        <ItemsControl ItemsSource="{Binding OkRows}" ItemTemplate="{StaticResource BilanRow}"
+                      Visibility="{Binding IsOkOpen, Converter={StaticResource BoolToVis}}" />
+
+        <TextBlock Text="{Binding FooterText}" Style="{StaticResource DimText}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" />
     </StackPanel>
 </UserControl>
