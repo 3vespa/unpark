@@ -34,7 +34,6 @@
       <p class="guide-crumb"><a href="/guides">Guides</a></p>
       <h1>Panneau de configuration NVIDIA</h1>
       <p class="lead">Seulement les réglages qui comptent vraiment, avec la valeur conseillée et pourquoi.</p>
-      <p class="soon">Captures bientôt</p>
       <p class="card guide-honest">Ces réglages enlèvent ce qui freine. Le gain dépend de ton PC : vérifie avec le Test de latence d'Unpark (Diagnostic) avant et après.</p>
       <p class="guide-before">Avant de commencer : installe le dernier pilote depuis <a href="https://www.nvidia.com/fr-fr/drivers/" rel="noopener">le site de NVIDIA</a>. Ouvre le Panneau de configuration NVIDIA : clic droit sur le bureau, « Afficher plus d'options », puis « Panneau de configuration NVIDIA ». Les noms peuvent varier un peu selon la version du pilote.</p>
       <ol class="guide-steps">
@@ -77,7 +76,7 @@
       <li class="card guide-step" id="nvidia-05-limite-fps">
         <h2><span class="guide-num">5</span> Limite de FPS</h2>
         <dl class="guide-facts">
-          <dt>Où</dt><dd>Paramètres 3D → Gérer les paramètres 3D → Fréquence d&#x27;images maximale</dd>
+          <dt>Où</dt><dd>Paramètres 3D → Gérer les paramètres 3D → Nombre d&#x27;images par seconde maximal</dd>
           <dt>Conseillé</dt><dd class="guide-value">3 FPS sous la fréquence de l&#x27;écran (ex. 141 pour 144 Hz), seulement avec G-SYNC.</dd>
           <dt>Pourquoi</dt><dd>Garde les FPS dans la plage de G-SYNC : pas de déchirure et pas de retard du V-Sync.</dd>
         </dl>
@@ -90,13 +89,13 @@
           <dt>Conseillé</dt><dd class="guide-value">Activé.</dd>
           <dt>Pourquoi</dt><dd>Réduit la file d&#x27;images en attente. Les jeux qui ont NVIDIA Reflex (Valorant…) l&#x27;ignorent : c&#x27;est Reflex qui compte dans ces jeux.</dd>
         </dl>
-        <figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>
+        <figure class="shot"><img src="/guides/img/nvidia-06-faible-latence.webp" alt="Gérer les paramètres 3D, onglet Paramètres globaux : Mode de faible latence réglé sur Activé." width="535" height="430" loading="lazy" decoding="async"></figure>
       </li>
       <li class="card guide-step" id="nvidia-07-alimentation">
         <h2><span class="guide-num">7</span> Gestion de l&#x27;alimentation</h2>
         <dl class="guide-facts">
           <dt>Où</dt><dd>Paramètres 3D → Gérer les paramètres 3D → onglet Paramètres de programme → ton jeu → Mode de gestion de l&#x27;alimentation</dd>
-          <dt>Conseillé</dt><dd class="guide-value">Préférer les performances maximales, jeu par jeu.</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Privilégier les performances maximales, jeu par jeu.</dd>
           <dt>Pourquoi</dt><dd>Évite que la carte baisse sa fréquence dans les jeux légers. En réglage global, la carte consommerait plus aussi sur le bureau.</dd>
         </dl>
         <figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>
@@ -104,7 +103,7 @@
       <li class="card guide-step" id="nvidia-08-cache-shader">
         <h2><span class="guide-num">8</span> Cache des shaders</h2>
         <dl class="guide-facts">
-          <dt>Où</dt><dd>Paramètres 3D → Gérer les paramètres 3D → Taille de cache du nuanceur</dd>
+          <dt>Où</dt><dd>Paramètres 3D → Gérer les paramètres 3D → Taille du cache des ombrages</dd>
           <dt>Conseillé</dt><dd class="guide-value">10 Go.</dd>
           <dt>Pourquoi</dt><dd>Moins de recompilations des shaders, donc moins de saccades après une mise à jour du jeu ou du pilote.</dd>
         </dl>

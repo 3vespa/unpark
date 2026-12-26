@@ -20,7 +20,8 @@ MAX_WIDTH = 1200
 HONEST = ("Ces réglages enlèvent ce qui freine. Le gain dépend de ton PC : vérifie avec le Test de latence d'Unpark "
           "(Diagnostic) avant et après.")
 
-# Chaque réglage : (fichier de capture sans extension, titre, où, valeur conseillée, pourquoi, texte alternatif)
+# Chaque réglage : (fichier de capture sans extension, titre, où, valeur conseillée, pourquoi, texte alternatif[, capture partagée])
+# La capture partagée (facultative) : nom d'une capture d'un autre réglage qui montre aussi celui-ci.
 GUIDES = {
     "nvidia": {
         "title": "Panneau de configuration NVIDIA",
@@ -46,22 +47,22 @@ GUIDES = {
              "Activé, seulement si tu utilises G-SYNC. Sans G-SYNC : laisse le réglage du jeu.",
              "Avec G-SYNC et une limite de FPS, elle évite les déchirures quand les FPS dépassent la fréquence de l'écran (méthode de Blur Busters).",
              "Gérer les paramètres 3D, ligne Synchronisation verticale réglée sur Activé."),
-            ("nvidia-05-limite-fps", "Limite de FPS", "Paramètres 3D → Gérer les paramètres 3D → Fréquence d'images maximale",
+            ("nvidia-05-limite-fps", "Limite de FPS", "Paramètres 3D → Gérer les paramètres 3D → Nombre d'images par seconde maximal",
              "3 FPS sous la fréquence de l'écran (ex. 141 pour 144 Hz), seulement avec G-SYNC.",
              "Garde les FPS dans la plage de G-SYNC : pas de déchirure et pas de retard du V-Sync.",
-             "Gérer les paramètres 3D, Fréquence d'images maximale réglée 3 FPS sous la fréquence de l'écran."),
+             "Gérer les paramètres 3D, Nombre d'images par seconde maximal réglé 3 FPS sous la fréquence de l'écran."),
             ("nvidia-06-faible-latence", "Mode de faible latence", "Paramètres 3D → Gérer les paramètres 3D → Mode de faible latence",
              "Activé.",
              "Réduit la file d'images en attente. Les jeux qui ont NVIDIA Reflex (Valorant…) l'ignorent : c'est Reflex qui compte dans ces jeux.",
-             "Gérer les paramètres 3D, Mode de faible latence réglé sur Activé."),
+             "Gérer les paramètres 3D, onglet Paramètres globaux : Mode de faible latence réglé sur Activé."),
             ("nvidia-07-alimentation", "Gestion de l'alimentation", "Paramètres 3D → Gérer les paramètres 3D → onglet Paramètres de programme → ton jeu → Mode de gestion de l'alimentation",
-             "Préférer les performances maximales, jeu par jeu.",
+             "Privilégier les performances maximales, jeu par jeu.",
              "Évite que la carte baisse sa fréquence dans les jeux légers. En réglage global, la carte consommerait plus aussi sur le bureau.",
-             "Onglet Paramètres de programme avec un jeu choisi et le mode de gestion de l'alimentation sur Préférer les performances maximales."),
-            ("nvidia-08-cache-shader", "Cache des shaders", "Paramètres 3D → Gérer les paramètres 3D → Taille de cache du nuanceur",
+             "Onglet Paramètres de programme avec un jeu choisi et le mode de gestion de l'alimentation sur Privilégier les performances maximales."),
+            ("nvidia-08-cache-shader", "Cache des shaders", "Paramètres 3D → Gérer les paramètres 3D → Taille du cache des ombrages",
              "10 Go.",
              "Moins de recompilations des shaders, donc moins de saccades après une mise à jour du jeu ou du pilote.",
-             "Gérer les paramètres 3D, Taille de cache du nuanceur réglée sur 10 Go."),
+             "Gérer les paramètres 3D, Taille du cache des ombrages réglée sur 10 Go."),
         ],
     },
     "amd": {
@@ -119,27 +120,27 @@ GUIDES = {
             ("valorant-03-limite-fps", "Limite de FPS", "Vidéo → Général → Limiter les FPS toujours",
              "Avec G-SYNC ou FreeSync : 3 FPS sous la fréquence de l'écran. Sans : une limite que ton PC tient sans chuter (souvent bien au-dessus de la fréquence de l'écran).",
              "Des FPS réguliers donnent une visée plus régulière que des FPS élevés qui varient beaucoup.",
-             "Paramètres vidéo de Valorant avec la limite de FPS activée et réglée."),
+             "Valorant, Vidéo → Général (client en anglais) : Limit Framerate Always sur On, Max FPS Always à 240, NVIDIA Reflex Low Latency sur On."),
             ("valorant-04-reflex", "NVIDIA Reflex", "Vidéo → Qualité graphique → NVIDIA Reflex Low Latency",
              "Activé. « Activé + Boost » seulement si ton processeur limite tes FPS.",
              "C'est le réglage de latence qui compte le plus dans Valorant. Il n'apparaît pas sur une carte AMD.",
-             "Qualité graphique de Valorant avec NVIDIA Reflex Low Latency activé."),
+             "Valorant, Vidéo → Général (client en anglais) : NVIDIA Reflex Low Latency sur On, sous la limite de FPS.", "valorant-03-limite-fps"),
             ("valorant-05-multithread", "Rendu multithread", "Vidéo → Qualité graphique → Rendu multithread",
              "Activé.",
              "Il répartit le travail sur plusieurs cœurs du processeur : des FPS souvent plus stables.",
-             "Qualité graphique de Valorant avec le rendu multithread activé."),
+             "Valorant, Vidéo → Qualité graphique (client en anglais) : Multithreaded Rendering sur On, en haut de la liste.", "valorant-06-qualite"),
             ("valorant-06-qualite", "Qualité", "Vidéo → Qualité graphique → Qualité des matériaux, des textures, des détails et de l'interface",
              "Bas ou Moyen.",
              "Valorant est un jeu léger : la qualité haute coûte des FPS sans t'aider à mieux voir.",
-             "Qualité graphique de Valorant avec les qualités des matériaux, textures, détails et interface sur Bas."),
+             "Valorant, Vidéo → Qualité graphique (client en anglais) : Multithreaded Rendering sur On, Material, Texture, Detail et UI Quality sur Low, VSync, Improve Clarity, Bloom, Distortion et Cast Shadows sur Off."),
             ("valorant-07-vsync", "Synchronisation verticale", "Vidéo → Qualité graphique → Synchro. verticale",
              "Désactivée.",
              "Avec G-SYNC, c'est la synchronisation verticale du pilote (guide NVIDIA, point 4) qui s'en charge, sans le retard de celle du jeu.",
-             "Qualité graphique de Valorant avec la synchronisation verticale désactivée."),
+             "Valorant, Vidéo → Qualité graphique (client en anglais) : VSync sur Off.", "valorant-06-qualite"),
             ("valorant-08-effets", "Effets visuels", "Vidéo → Qualité graphique → Améliorer la clarté, Bloom, Distorsion, Ombres projetées",
              "Désactivés.",
              "Ces effets gênent la lecture de l'action ou coûtent des FPS, sans t'aider à viser.",
-             "Qualité graphique de Valorant avec l'amélioration de la clarté, le bloom, la distorsion et les ombres projetées désactivés."),
+             "Valorant, Vidéo → Qualité graphique (client en anglais) : Improve Clarity, Bloom Quality, Distortion et Cast Shadows sur Off.", "valorant-06-qualite"),
         ],
     },
 }
@@ -193,9 +194,10 @@ def convert() -> list[str]:
     """PNG/JPG → WebP (1200 px de large au plus). Renvoie les fichiers convertis."""
     from PIL import Image  # Pillow, environnement à part (voir l'en-tête)
 
+    expected = {item[0] for g in GUIDES.values() for item in g["items"]}
     done = []
     for src in sorted(IMG.glob("*")):
-        if src.suffix.lower() not in (".png", ".jpg", ".jpeg"):
+        if src.suffix.lower() not in (".png", ".jpg", ".jpeg") or src.stem not in expected:
             continue
         dst = src.with_suffix(".webp")
         if dst.exists() and dst.stat().st_mtime >= src.stat().st_mtime:
@@ -224,15 +226,20 @@ def figure(name: str, alt: str) -> str:
     return '<figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>'
 
 
+def shot(item: tuple) -> str:
+    return item[6] if len(item) > 6 else item[0]
+
+
 def missing(key: str) -> int:
-    return sum(1 for item in GUIDES[key]["items"] if not (IMG / f"{item[0]}.webp").exists())
+    return sum(1 for item in GUIDES[key]["items"] if not (IMG / f"{shot(item)}.webp").exists())
 
 
 def guide_page(key: str) -> str:
     g = GUIDES[key]
     others = " · ".join(f'<a href="/guides/{k}">{GUIDES[k]["short"]}</a>' for k in GUIDES if k != key)
     steps = []
-    for i, (name, title, where, value, why, alt) in enumerate(g["items"], 1):
+    for i, item in enumerate(g["items"], 1):
+        name, title, where, value, why, alt = item[:6]
         steps.append(f"""      <li class="card guide-step" id="{name}">
         <h2><span class="guide-num">{i}</span> {html.escape(title)}</h2>
         <dl class="guide-facts">
@@ -240,7 +247,7 @@ def guide_page(key: str) -> str:
           <dt>Conseillé</dt><dd class="guide-value">{html.escape(value)}</dd>
           <dt>Pourquoi</dt><dd>{html.escape(why)}</dd>
         </dl>
-        {figure(name, alt)}
+        {figure(shot(item), alt)}
       </li>""")
     soon = '\n      <p class="soon">Captures bientôt</p>' if missing(key) == len(g["items"]) else ""
     sources = ""
