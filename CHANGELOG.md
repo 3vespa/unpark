@@ -2,7 +2,7 @@
 
 Les versions précédentes sont décrites dans les notes des releases GitHub (3vespa/unpark).
 
-## 1.6.4 (version de test, non publiée)
+## 1.6.4 (publiée le 26/12/2026)
 
 ### Nouveau : « Avant de jouer »
 
