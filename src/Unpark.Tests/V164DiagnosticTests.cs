@@ -112,7 +112,7 @@ public sealed class V164DiagnosticTests
         // 4,3 Mo/s sur 3 s : 12,9 Mo ; Chrome reçoit un peu (0,1 Mbit/s) : pas nommé.
         var b = Assert.Single(IdleCheck.Find(S(new() { [steam.Id] = 12_900_000, [chrome.Id] = 40_000 })));
         Assert.Equal("Téléchargement en cours (4,3 Mo/s) : Steam (4,3 Mo/s)", b.Label);
-        Assert.Contains("pause dans le lanceur", b.Advice);
+        Assert.Contains("pause dans Steam", b.Advice); // page Téléchargements de Steam
 
         // Service de Windows reconnu (Windows Update) ; svchost inconnu : « service de Windows (svchost) ».
         var w = Assert.Single(IdleCheck.Find(S(new() { [svchost.Id] = 9_000_000, [other.Id] = 3_000_000 }, new() { [svchost.Id] = "Windows Update" })));
@@ -141,6 +141,106 @@ public sealed class V164DiagnosticTests
         Assert.Equal("Windows travaille en fond (dxdiag, 56 % d'un cœur, lancé par steam)", dxdiag.Label);
         Assert.False(dxdiag.CanClose); // programme du dossier Windows : information seulement
         Assert.Equal("HandBrake (90 % d'un cœur)", Assert.Single(Find([P("HandBrake", 90, window: true) with { Parent = "explorer" }])).Label);
+    }
+
+    // ---------- Avant de jouer ----------
+
+    private const long Mo = 1024L * 1024, Go = 1024L * Mo;
+
+    private static IReadOnlyList<IdleBlocker> Bg(IEnumerable<IdleProcess> ps, string[]? games = null, double? mbps = 0,
+        ulong total = 16UL * 1024 * 1024 * 1024, ulong free = 9UL * 1024 * 1024 * 1024, Dictionary<int, long>? bytes = null) =>
+        IdleCheck.Find(new IdleSample(ps.ToList(), games ?? [], mbps, Win, bytes, 3, null, total, free), IdleMode.BeforeGaming);
+
+    [Fact]
+    public void Avant_de_jouer_pret_a_jouer_et_jeu_ouvert_jamais_bloquant()
+    {
+        Assert.Equal("Prêt à jouer", IdleCheck.BeforeGamingSummary(Bg([P("Discord", 3, window: true) with { MemoryBytes = 2 * Go }])));
+        var game = Assert.Single(Bg([new IdleProcess("VALORANT-Win64-Shipping", 7, null, true, null, false)], ["VALORANT-Win64-Shipping"]));
+        Assert.False(game.Blocking);
+        Assert.False(game.CanClose);
+        Assert.Equal(IdleCategory.Game, game.Category);
+        Assert.Equal("Prêt à jouer", IdleCheck.BeforeGamingSummary([game])); // le jeu ne compte pas comme une gêne
+    }
+
+    [Fact]
+    public void Avant_de_jouer_lanceurs_proteges_pendant_un_jeu()
+    {
+        var steam = P("steam", 15, window: true);
+        Assert.True(Assert.Single(Bg([steam])).CanClose); // sans jeu ouvert : « Fermer » possible
+        var withGame = Bg([steam, new IdleProcess("cs2", 1, null, true, null, false)], ["cs2"]);
+        Assert.False(withGame.Single(b => b.Kind == IdleKind.CpuHog).CanClose);
+    }
+
+    [Fact]
+    public void Avant_de_jouer_memoire_seuils_et_RAM_libre_basse()
+    {
+        var big = Assert.Single(Bg([P("Photoshop", 0, window: true) with { MemoryBytes = 2 * Go }]));
+        Assert.Equal((IdleKind.MemoryHog, IdleCategory.Memory, "Photoshop : 2,0 Go", true), (big.Kind, big.Category, big.Label, big.CanClose));
+        Assert.Empty(Bg([P("Spotify", 0, window: true) with { MemoryBytes = 900 * Mo }])); // RAM libre suffisante
+        var low = Bg([P("Spotify", 0, window: true) with { MemoryBytes = 900 * Mo }], free: 2UL * 1024 * 1024 * 1024);
+        Assert.Equal("Spotify : 900 Mo", Assert.Single(low).Label);
+        // Processus Windows, antivirus, pilotes, Discord, RGB : jamais proposés, même lourds.
+        Assert.Empty(Bg([P("explorer", 0, window: true, path: $@"{Win}\explorer.exe") with { MemoryBytes = 3 * Go },
+            P("avp", 0, window: true) with { MemoryBytes = 2 * Go }, P("NVIDIA app", 0, window: true) with { MemoryBytes = 2 * Go },
+            P("iCUE", 0, window: true) with { MemoryBytes = 2 * Go }, P("Discord", 0, window: true) with { MemoryBytes = 2 * Go }]));
+        // Programme sans fenêtre : pas de « Fermer », conseil de l'icône près de l'horloge.
+        var tray = Assert.Single(Bg([P("OneDrive", 0, window: false) with { MemoryBytes = 2 * Go }]));
+        Assert.False(tray.CanClose);
+        Assert.Contains("icône près de l'horloge", tray.Advice);
+        // Navigateur : mémoire et nombre de processus.
+        var chrome = Enumerable.Range(0, 6).Select(i => P("chrome", 0.1, window: i == 0) with { MemoryBytes = 400 * Mo });
+        Assert.Equal("Google Chrome (2,3 Go, 6 processus)", Assert.Single(Bg(chrome)).Label);
+    }
+
+    [Fact]
+    public void Avant_de_jouer_texte_de_la_RAM_libre_avant_apres()
+    {
+        var s = new IdleSample([], [], 0, Win, TotalMemory: 16UL * 1024 * 1024 * 1024, AvailableMemory: (ulong)(5.2 * Go));
+        Assert.Equal("RAM libre : 5,2 Go sur 16 Go", IdleCheck.MemoryText(s));
+        Assert.Equal("RAM libre : avant 3,0 Go → maintenant 5,2 Go (sur 16 Go)", IdleCheck.MemoryText(s, (ulong)(3 * Go)));
+        Assert.Null(IdleCheck.MemoryText(new IdleSample([], [], 0, Win)));
+    }
+
+    [Fact]
+    public void Avant_de_jouer_processeur_seuil_bas_installateur_et_Defender_affiche_seulement()
+    {
+        Assert.Single(Bg([P("Overwolf", 12, window: true)]));
+        Assert.Empty(Find([P("Overwolf", 12, window: true)])); // Diagnostic : seuil de 20 %
+        Assert.StartsWith("Installation ou mise à jour en cours", Assert.Single(Bg([P("GameSetup", 30, window: true)])).Label);
+        var defender = Assert.Single(Bg([P("MsMpEng", 60, service: true)]));
+        Assert.Equal((IdleKind.DefenderScan, false, false), (defender.Kind, defender.CanClose, defender.CanPause));
+        var update = Assert.Single(Bg([P("TiWorker", 2, path: $@"{Win}\WinSxS\TiWorker.exe", service: true)]));
+        Assert.Equal(IdleCheck.WindowsUpdateUri, update.PauseUri);
+    }
+
+    [Fact]
+    public void Avant_de_jouer_disque_et_pas_de_doublon_avec_un_telechargement()
+    {
+        var sync = P("Dropbox", 1, window: true) with { DiskMBps = 45 };
+        var b = Assert.Single(Bg([sync]));
+        Assert.Equal((IdleKind.DiskHeavy, IdleCategory.Disk, "Dropbox lit ou écrit beaucoup (45 Mo/s)"), (b.Kind, b.Category, b.Label));
+        var indexer = Assert.Single(Bg([P("SearchIndexer", 1, path: $@"{Win}\System32\SearchIndexer.exe", service: true) with { DiskMBps = 60 }]));
+        Assert.False(indexer.CanClose);
+        // Steam télécharge : une seule ligne (Connexion), avec « Mettre en pause » vers sa page Téléchargements.
+        var steam = P("steam", 1, window: true) with { DiskMBps = 50 };
+        var dl = Assert.Single(Bg([steam], mbps: 48, bytes: new() { [steam.Id] = 18_000_000 }));
+        Assert.Equal((IdleCategory.Network, IdleCheck.SteamDownloadsUri), (dl.Category, dl.PauseUri));
+        // OneDrive qui synchronise : nommé, conseil de pause par son icône.
+        var od = P("OneDrive", 1, window: false);
+        var sy = Assert.Single(Bg([od], mbps: 24, bytes: new() { [od.Id] = 9_000_000 }));
+        Assert.Contains("OneDrive", sy.Label);
+        Assert.Contains("synchronisation en pause", sy.Advice);
+        Assert.Null(sy.PauseUri);
+        Assert.Equal("3 choses peuvent te gêner", IdleCheck.BeforeGamingSummary([b, dl, sy]));
+    }
+
+    [Fact]
+    public void Mettre_en_pause_seulement_vers_les_pages_officielles()
+    {
+        Assert.Equal(["steam://open/downloads", "ms-settings:windowsupdate"], IdleCheck.PauseUris);
+        var vm = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "IdleCheckViewModel.cs"));
+        Assert.Contains("IdleCheck.PauseUris.Contains(uri)", vm);
+        Assert.DoesNotMatch(@"NtSuspendProcess|SuspendThread|DebugActiveProcess", vm);
     }
 
     // ---------- Test de latence ----------

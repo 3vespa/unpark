@@ -159,6 +159,14 @@ public sealed partial class BilanViewModel : PageViewModel
 
     private bool CanRun() => !IsScanning;
 
+    /// <summary>« Avant de jouer » : ce qui tourne et peut gêner la partie (lecture seule, rien n'est fermé sans un clic).</summary>
+    [RelayCommand]
+    private static void BeforeGaming()
+    {
+        S.Log.Info("Avant de jouer : ouverture");
+        Dialogs.ShowOwned(new Views.BeforeGamingDialog(new BeforeGamingViewModel()));
+    }
+
     [RelayCommand(CanExecute = nameof(CanRun))]
     private async Task RunAsync()
     {

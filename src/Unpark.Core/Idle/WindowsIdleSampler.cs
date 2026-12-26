@@ -30,8 +30,9 @@ public static class WindowsIdleSampler
 
     /// <param name="libraryExes">.exe des bibliothèques de jeux déjà lus (sinon lus ici).</param>
     /// <param name="log">Journal (commandes d'Unpark attendues ou ignorées).</param>
+    /// <param name="calm">Diagnostic : attendre la fin des commandes d'Unpark puis 3 s de calme. Avant de jouer : non (Unpark ne fait rien d'autre).</param>
     public static IdleSample Sample(IRegistry registry, IReadOnlyCollection<string>? libraryExes = null, TimeSpan? duration = null,
-        CancellationToken cancel = default, Action<string>? log = null)
+        CancellationToken cancel = default, Action<string>? log = null, bool calm = true)
     {
         var exes = libraryExes ?? RunningGames.ScanLibraries(registry, TimeSpan.FromSeconds(3));
         var self = Environment.ProcessId;
@@ -39,10 +40,10 @@ public static class WindowsIdleSampler
         // 1. Les commandes lancées par Unpark (lecture du Diagnostic) doivent être terminées, puis quelques secondes de calme :
         //    sinon Unpark mesurerait son propre travail (et celui de Windows qui lui répond).
         var wait = Stopwatch.StartNew();
-        while (IdleCheck.Descendants(Snapshot().ToDictionary(e => e.Key, e => e.Value.Parent), self).Count > 0 && wait.Elapsed < ChildrenTimeout)
+        while (calm && IdleCheck.Descendants(Snapshot().ToDictionary(e => e.Key, e => e.Value.Parent), self).Count > 0 && wait.Elapsed < ChildrenTimeout)
             cancel.WaitHandle.WaitOne(250);
         if (wait.Elapsed > TimeSpan.FromSeconds(1)) log?.Invoke($"Vérification du repos : fin des commandes d'Unpark attendue ({wait.Elapsed.TotalSeconds:0} s)");
-        cancel.WaitHandle.WaitOne(CalmDelay);
+        if (calm) cancel.WaitHandle.WaitOne(CalmDelay);
         cancel.ThrowIfCancellationRequested();
 
         var games = RunningGames.Match(RunningGames.ProcessNames(), exes);
@@ -78,12 +79,19 @@ public static class WindowsIdleSampler
                 string name;
                 try { name = p.ProcessName; } catch { continue; }
                 var closed = skip.Contains(name) || AntiCheat.IsAntiCheatProcess(name);
-                double? cpu = null;
+                double? cpu = null, disk = null;
                 string? path = null;
+                long? memory = null;
                 if (!closed && before.TryGetValue(p.Id, out var b) && after.TryGetValue(p.Id, out var a))
                 {
                     cpu = 100.0 * (a.Cpu - b.Cpu).TotalSeconds / seconds; // % d'un cœur
                     path = a.Path;
+                    if (a.Io is { } ioA && b.Io is { } ioB) disk = Math.Max(0, (double)(ioA - ioB)) / seconds / 1_000_000;
+                }
+                // Mémoire : lue dans la liste des processus de Windows (aucun processus ouvert) ; jamais pour un jeu ni un anti-triche.
+                if (!closed)
+                {
+                    try { memory = p.WorkingSet64; } catch { memory = null; }
                 }
                 bool hasWindow;
                 try { hasWindow = p.MainWindowHandle != IntPtr.Zero; } catch { hasWindow = false; }
@@ -91,12 +99,13 @@ public static class WindowsIdleSampler
                 try { session = p.SessionId; } catch { session = -1; }
                 var parent = tree.TryGetValue(p.Id, out var entry) && tree.TryGetValue(entry.Parent, out var pe) && entry.Parent != p.Id
                     ? Path.GetFileNameWithoutExtension(pe.Exe) : null;
-                processes.Add(new IdleProcess(name, p.Id, cpu, hasWindow, path, session == 0, parent));
+                processes.Add(new IdleProcess(name, p.Id, cpu, hasWindow, path, session == 0, parent, memory, disk));
             }
         }
         double? mbps = bytesBefore is { } x && bytesAfter is { } y && seconds > 0 ? Math.Max(0, (y - x) * 8 / seconds / 1_000_000) : null;
         var mine = received?.Where(kv => !ours.Contains(kv.Key) && kv.Key != self).ToDictionary(kv => kv.Key, kv => kv.Value);
-        return new IdleSample(processes, games, mbps, Environment.GetFolderPath(Environment.SpecialFolder.Windows), mine, seconds, ServicePids());
+        var (total, available) = MemoryStatus();
+        return new IdleSample(processes, games, mbps, Environment.GetFolderPath(Environment.SpecialFolder.Windows), mine, seconds, ServicePids(), total, available);
     }
 
     /// <summary>
@@ -142,9 +151,9 @@ public static class WindowsIdleSampler
     }
 
     /// <summary>Temps processeur et chemin de chaque processus (sauf jeux, anti-triche et Unpark), en information limitée.</summary>
-    private static Dictionary<int, (TimeSpan Cpu, string? Path)> Times(HashSet<string> skip, int self)
+    private static Dictionary<int, (TimeSpan Cpu, string? Path, ulong? Io)> Times(HashSet<string> skip, int self)
     {
-        var map = new Dictionary<int, (TimeSpan, string?)>();
+        var map = new Dictionary<int, (TimeSpan, string?, ulong?)>();
         foreach (var p in Process.GetProcesses())
         {
             using (p)
@@ -161,12 +170,21 @@ public static class WindowsIdleSampler
                     var buffer = new StringBuilder(1024);
                     var size = buffer.Capacity;
                     var path = QueryFullProcessImageName(handle, 0, buffer, ref size) ? buffer.ToString(0, size) : null;
-                    map[p.Id] = (cpu, path);
+                    // Lectures et écritures (disque, et une partie du réseau) : compteurs d'entrées-sorties de Windows.
+                    ulong? io = GetProcessIoCounters(handle, out var counters) ? counters.ReadTransferCount + counters.WriteTransferCount : null;
+                    map[p.Id] = (cpu, path, io);
                 }
                 finally { CloseHandle(handle); }
             }
         }
         return map;
+    }
+
+    /// <summary>Mémoire totale et disponible (GlobalMemoryStatusEx).</summary>
+    private static (ulong? Total, ulong? Available) MemoryStatus()
+    {
+        var m = new MemoryStatusEx { Length = (uint)Marshal.SizeOf<MemoryStatusEx>() };
+        return GlobalMemoryStatusEx(ref m) ? (m.TotalPhys, m.AvailPhys) : (null, null);
     }
 
     private static long? ReceivedBytes()
@@ -209,6 +227,25 @@ public static class WindowsIdleSampler
 
     [DllImport("kernel32.dll")]
     private static extern bool CloseHandle(IntPtr handle);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct IoCounters
+    {
+        public ulong ReadOperationCount, WriteOperationCount, OtherOperationCount, ReadTransferCount, WriteTransferCount, OtherTransferCount;
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern bool GetProcessIoCounters(IntPtr process, out IoCounters counters);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MemoryStatusEx
+    {
+        public uint Length, MemoryLoad;
+        public ulong TotalPhys, AvailPhys, TotalPageFile, AvailPageFile, TotalVirtual, AvailVirtual, AvailExtendedVirtual;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx buffer);
 
     private const uint SnapProcess = 0x2, ScManagerConnect = 0x1, ServiceQueryStatus = 0x4;
 

@@ -18,7 +18,33 @@ public sealed partial class IdleBlockerViewModel(IdleBlocker blocker) : Observab
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanClose), nameof(Status))]
     private bool _requested;
-    public string Status => Requested ? "Fermeture demandée : clique sur « Revérifier » quand c'est fermé." : "";
+    public string Status => Requested ? "Fermeture demandée : clique sur « Revérifier » quand c'est fermé."
+        : PauseOpened ? "Page ouverte : mets en pause, puis clique sur « Revérifier »." : "";
+
+    /// <summary>« Mettre en pause » : ouvre la page officielle (Steam, Windows Update) ; Unpark ne suspend rien lui-même.</summary>
+    public bool CanPause => blocker.CanPause;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Status))]
+    private bool _pauseOpened;
+
+    [RelayCommand]
+    private void Pause()
+    {
+        if (blocker.PauseUri is not { } uri || !IdleCheck.PauseUris.Contains(uri)) return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri) { UseShellExecute = true });
+            AppServices.Current.Log.Info($"Avant de jouer : page de pause ouverte ({uri})");
+            PauseOpened = true;
+        }
+        catch (Exception e)
+        {
+            AppServices.Current.Log.Warn($"Avant de jouer : page de pause non ouverte ({uri}) : {e.Message}");
+            Dialogs.Warn(uri == IdleCheck.SteamDownloadsUri ? "Steam ne s'est pas ouvert. Ouvre Steam, puis Bibliothèque → Téléchargements."
+                : "Windows Update ne s'est pas ouvert. Ouvre Paramètres → Windows Update.");
+        }
+    }
 
     /// <summary>Au clic seulement : demande de fermeture de la fenêtre (comme ✕), jamais d'arrêt forcé.</summary>
     [RelayCommand]
@@ -26,7 +52,7 @@ public sealed partial class IdleBlockerViewModel(IdleBlocker blocker) : Observab
     {
         if (!blocker.CanClose || blocker.CloseName is not { } name) return;
         var asked = blocker.CloseProcessIds.Count(id => Unpark.Core.Idle.WindowsIdleSampler.RequestClose(id, name));
-        AppServices.Current.Log.Info($"Vérification du repos : fermeture demandée à {name} ({asked} fenêtre(s))");
+        AppServices.Current.Log.Info($"Fermeture demandée à {name} ({asked} fenêtre(s))");
         Requested = true;
     }
 }

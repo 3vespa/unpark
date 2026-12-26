@@ -4,6 +4,19 @@ Les versions précédentes sont décrites dans les notes des releases GitHub (3v
 
 ## 1.6.4 (version de test, non publiée)
 
+### Nouveau : « Avant de jouer »
+
+Bouton **« Avant de jouer »** en haut du Bilan : en environ 4 secondes, ce qui tourne en ce moment et peut gêner ta partie. Lecture seule : rien n'est fermé sans ton clic, ligne par ligne.
+
+- **Connexion** : ce qui télécharge, avec le programme et son débit (Windows Update, Optimisation de distribution, Store, Steam, Epic, Battle.net, EA, OneDrive, Google Drive, Dropbox, torrents…).
+- **Mémoire** : la RAM libre (« avant → maintenant » après une fermeture), les programmes de plus de 1,5 Go (les 3 plus gros dès 800 Mo si la RAM libre passe sous 25 %), une machine virtuelle ou WSL allumée, un navigateur lourd.
+- **Processeur** : ce qui travaille en continu (plus de 10 % d'un cœur), un installateur ou une mise à jour en cours, Windows Update qui installe, une analyse Defender (affichée seulement, jamais arrêtée).
+- **Disque** : ce qui lit ou écrit plus de 20 Mo/s (mise à jour, indexation, synchronisation). Un programme qui télécharge n'apparaît qu'une fois, dans « Connexion ».
+- Résumé « Prêt à jouer » ou « 3 choses peuvent te gêner », et « Revérifier ».
+- « Fermer » demande seulement la fermeture, comme ✕ ; un programme sans fenêtre se ferme depuis son icône près de l'horloge. « Mettre en pause » ouvre la page officielle (Téléchargements de Steam, Paramètres → Windows Update) : Unpark ne suspend rien lui-même.
+- Jamais proposés à la fermeture : Windows et ses services, l'antivirus (Defender, Avast, AVG, Kaspersky, Norton, Bitdefender, ESET, Malwarebytes…), l'anti-triche, les logiciels des pilotes (NVIDIA, AMD, Realtek, Intel), les logiciels RGB et de périphériques, Discord, le jeu ouvert et les lanceurs pendant qu'un jeu est ouvert. Un jeu ouvert n'empêche pas la vérification : il est seulement affiché.
+- Ces protections s'appliquent aussi à la vérification du repos du Diagnostic.
+
 ### Diagnostic refait : 1 minute, complémentaire de UserDiag
 
 Un seul bouton « Lancer le diagnostic (≈ 1 min) ». Tout reste en lecture seule : rien n'est modifié, rien n'est envoyé, aucun pilote noyau, aucun jeu ni anti-triche ouvert.
