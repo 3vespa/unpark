@@ -284,3 +284,35 @@ ol.steps li { margin-bottom: 8px; }
 @media (max-width: 680px) {
   .parkos-teaser { flex-direction: column; text-align: center; gap: 20px; padding: 24px 20px; }
 }
+
+/* ---------- Guides (/guides, /guides/nvidia, /guides/amd, /guides/valorant : pages fabriquées par scripts/guides.py) ---------- */
+.guide .wrap { max-width: 860px; }
+.guide-crumb { margin: 0 0 10px; font-size: 15px; }
+.guide-crumb a { color: var(--dim); }
+.guide .soon { margin: 0 0 20px; }
+.guide-honest { color: var(--dim); font-size: 15.5px; padding: 16px 20px; margin: 0 0 18px; }
+.guide-before { color: var(--dim); margin: 0 0 24px; }
+.guide-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; }
+.guide-step { padding: 22px; scroll-margin-top: 80px; }
+.guide .guide-step h2 { display: flex; align-items: center; gap: 12px; font-size: clamp(20px, 2.6vw, 24px); margin: 0 0 14px; }
+.guide-num { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+  background: rgba(61, 220, 151, .12); border: 1px solid rgba(61, 220, 151, .45); color: var(--green); font-size: 16px; }
+.guide-facts { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0 0 16px; }
+.guide-facts dt { color: var(--dim); }
+.guide-facts dd { margin: 0; overflow-wrap: anywhere; }
+.guide-value { color: var(--green); font-weight: 600; }
+.shot { margin: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #11141b; }
+.shot img { width: 100%; height: auto; }
+.shot-empty { display: grid; place-items: center; aspect-ratio: 16 / 7; border-style: dashed; color: var(--dim); font-size: 14px; }
+.guide-sources { color: var(--dim); font-size: 14px; margin: 24px 0 0; }
+.guide-card { color: var(--text); text-decoration: none; }
+.guide-card h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.guide .guide-soon { margin: 0; padding: 2px 10px; font-size: 12.5px; font-weight: 600; }
+@media (max-width: 560px) {
+  .guide-facts { grid-template-columns: 1fr; gap: 2px; }
+  .guide-facts dd { margin-bottom: 8px; }
+  .guide-step { padding: 18px 16px; }
+}
+/* Menu : « Guides » visible sur téléphone, sauf sous 520 px où le menu serait trop large (lien aussi en pied de page). */
+@media (max-width: 680px) { .nav nav a.nav-guides { display: inline; } }
+@media (max-width: 520px) { .nav nav a.nav-guides { display: none; } }

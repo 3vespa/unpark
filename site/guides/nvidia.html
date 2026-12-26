@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guide NVIDIA : les réglages qui comptent — Unpark</title>
+  <meta name="description" content="Les réglages du Panneau de configuration NVIDIA qui comptent vraiment pour jouer : fréquence, couleurs, G-SYNC, latence.">
+  <meta name="theme-color" content="#0F1115">
+  <link rel="canonical" href="https://unpark.fr/guides/nvidia">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="/" aria-label="Unpark, accueil">
+        <img src="/logo.svg" alt="" width="32" height="32">
+        <span>Unpark</span>
+      </a>
+      <nav aria-label="Navigation">
+        <a href="/">Accueil</a>
+        <a class="nav-parkos" href="/parkos">Park OS</a>
+        <a class="nav-guides" href="/guides" aria-current="page">Guides</a>
+        <a class="nav-reports" href="/rapports">Rapports</a>
+        <a class="nav-help" href="/aide">Aide</a>
+        <a class="nav-cta" href="/#telechargement"><svg class="nav-cta-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v8M4 6.5 8 10.5l4-4M3 14h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Télécharger</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="section policy guide">
+    <div class="wrap">
+      <p class="guide-crumb"><a href="/guides">Guides</a></p>
+      <h1>Panneau de configuration NVIDIA</h1>
+      <p class="lead">Seulement les réglages qui comptent vraiment, avec la valeur conseillée et pourquoi.</p>
+      <p class="soon">Captures bientôt</p>
+      <p class="card guide-honest">Ces réglages enlèvent ce qui freine. Le gain dépend de ton PC : vérifie avec le Test de latence d'Unpark (Diagnostic) avant et après.</p>
+      <p class="guide-before">Avant de commencer : installe le dernier pilote depuis <a href="https://www.nvidia.com/fr-fr/drivers/" rel="noopener">le site de NVIDIA</a>. Ouvre le Panneau de configuration NVIDIA : clic droit sur le bureau, « Afficher plus d'options », puis « Panneau de configuration NVIDIA ». Les noms peuvent varier un peu selon la version du pilote.</p>
+      <ol class="guide-steps">
+      <li class="card guide-step" id="nvidia-01-frequence">
+        <h2><span class="guide-num">1</span> Fréquence d&#x27;actualisation</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>Affichage → Modifier la résolution → Fréquence d&#x27;actualisation</dd>
+          <dt>Conseillé</dt><dd class="guide-value">La plus haute proposée (ex. 144 Hz ou 165 Hz).</dd>
+          <dt>Pourquoi</dt><dd>Sans ça, un écran 144 Hz peut tourner à 60 Hz. C&#x27;est l&#x27;erreur la plus fréquente, et le Bilan d&#x27;Unpark la vérifie aussi.</dd>
+        </dl>
+        <figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>
+      </li>
+      <li class="card guide-step" id="nvidia-02-plage-couleur">
+        <h2><span class="guide-num">2</span> Plage de couleurs</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>Affichage → Modifier la résolution → Utiliser les paramètres de couleur NVIDIA → Plage dynamique de sortie</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Complète.</dd>
+          <dt>Pourquoi</dt><dd>En HDMI, la plage « Limitée » donne des noirs gris et une image délavée.</dd>
+        </dl>
+        <figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>
+      </li>
+      <li class="card guide-step" id="nvidia-03-gsync">
+        <h2><span class="guide-num">3</span> G-SYNC</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>Affichage → Configurer G-SYNC → Activer G-SYNC, G-SYNC compatible</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Activé pour le mode plein écran et fenêtré, si ton écran est compatible.</dd>
+          <dt>Pourquoi</dt><dd>Supprime les déchirures d&#x27;image sans ajouter le retard du V-Sync classique.</dd>
+        </dl>
+        <figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>
+      </li>
+      <li class="card guide-step" id="nvidia-04-vsync">
+        <h2><span class="guide-num">4</span> Synchronisation verticale</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>Paramètres 3D → Gérer les paramètres 3D → Synchronisation verticale</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Activé, seulement si tu utilises G-SYNC. Sans G-SYNC : laisse le réglage du jeu.</dd>
+          <dt>Pourquoi</dt><dd>Avec G-SYNC et une limite de FPS, elle évite les déchirures quand les FPS dépassent la fréquence de l&#x27;écran (méthode de Blur Busters).</dd>
+        </dl>
+        <figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>
+      </li>
+      <li class="card guide-step" id="nvidia-05-limite-fps">
+        <h2><span class="guide-num">5</span> Limite de FPS</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>Paramètres 3D → Gérer les paramètres 3D → Fréquence d&#x27;images maximale</dd>
+          <dt>Conseillé</dt><dd class="guide-value">3 FPS sous la fréquence de l&#x27;écran (ex. 141 pour 144 Hz), seulement avec G-SYNC.</dd>
+          <dt>Pourquoi</dt><dd>Garde les FPS dans la plage de G-SYNC : pas de déchirure et pas de retard du V-Sync.</dd>
+        </dl>
+        <figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>
+      </li>
+      <li class="card guide-step" id="nvidia-06-faible-latence">
+        <h2><span class="guide-num">6</span> Mode de faible latence</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>Paramètres 3D → Gérer les paramètres 3D → Mode de faible latence</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Activé.</dd>
+          <dt>Pourquoi</dt><dd>Réduit la file d&#x27;images en attente. Les jeux qui ont NVIDIA Reflex (Valorant…) l&#x27;ignorent : c&#x27;est Reflex qui compte dans ces jeux.</dd>
+        </dl>
+        <figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>
+      </li>
+      <li class="card guide-step" id="nvidia-07-alimentation">
+        <h2><span class="guide-num">7</span> Gestion de l&#x27;alimentation</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>Paramètres 3D → Gérer les paramètres 3D → onglet Paramètres de programme → ton jeu → Mode de gestion de l&#x27;alimentation</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Préférer les performances maximales, jeu par jeu.</dd>
+          <dt>Pourquoi</dt><dd>Évite que la carte baisse sa fréquence dans les jeux légers. En réglage global, la carte consommerait plus aussi sur le bureau.</dd>
+        </dl>
+        <figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>
+      </li>
+      <li class="card guide-step" id="nvidia-08-cache-shader">
+        <h2><span class="guide-num">8</span> Cache des shaders</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>Paramètres 3D → Gérer les paramètres 3D → Taille de cache du nuanceur</dd>
+          <dt>Conseillé</dt><dd class="guide-value">10 Go.</dd>
+          <dt>Pourquoi</dt><dd>Moins de recompilations des shaders, donc moins de saccades après une mise à jour du jeu ou du pilote.</dd>
+        </dl>
+        <figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>
+      </li>
+      </ol>
+      <p class="guide-sources">Source de la méthode G-SYNC + synchronisation verticale + limite de FPS : <a href="https://blurbusters.com/gsync/gsync101-input-lag-tests-and-settings/" rel="noopener">Blur Busters, G-SYNC 101</a>.</p>
+      <p class="back-link">Autres guides : <a href="/guides/amd">AMD</a> · <a href="/guides/valorant">Valorant</a> · <a href="/guides">Tous les guides</a></p>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>Unpark · logiciel libre (GPL-3.0), gratuit, sans pub, aucune donnée envoyée sans ton accord.</span>
+      <span class="muted"><a href="/guides">Guides</a> · <a href="/confidentialite">Confidentialité</a> · <a href="/signature">Politique de signature du code</a> · <a href="https://discord.unpark.fr" target="_blank" rel="noopener">Discord</a> · Non affilié à Microsoft, NVIDIA, AMD, Intel, Riot Games ou Discord.</span>
+    </div>
+  </footer>
+</body>
+</html>

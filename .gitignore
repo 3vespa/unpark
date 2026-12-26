@@ -16,3 +16,8 @@ __pycache__/
 .wrangler/
 # Dossiers de travail de GitHub Actions (fichiers à signer, fichiers signés)
 ci/
+
+# Captures originales des guides : seules les versions WebP sont publiées (scripts/guides.py).
+site/guides/img/*.png
+site/guides/img/*.jpg
+site/guides/img/*.jpeg

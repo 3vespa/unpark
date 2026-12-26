@@ -1,0 +1,312 @@
+#!/usr/bin/env python3
+"""Fabrique les pages Guides du site (site/guides.html et site/guides/*.html).
+
+Captures : déposer les PNG/JPG dans site/guides/img/ avec les noms prévus (ex. nvidia-01-frequence.png), puis lancer :
+    ~/.venvs/unpark-guides/bin/python scripts/guides.py
+Chaque capture est convertie en WebP (1200 px de large au plus) ; l'original n'est pas commité (.gitignore).
+Tant qu'une capture manque, la page affiche un emplacement vide propre « Capture bientôt ».
+"""
+from __future__ import annotations
+
+import html
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SITE = ROOT / "site"
+IMG = SITE / "guides" / "img"
+MAX_WIDTH = 1200
+
+HONEST = ("Ces réglages enlèvent ce qui freine. Le gain dépend de ton PC : vérifie avec le Test de latence d'Unpark "
+          "(Diagnostic) avant et après.")
+
+# Chaque réglage : (fichier de capture sans extension, titre, où, valeur conseillée, pourquoi, texte alternatif)
+GUIDES = {
+    "nvidia": {
+        "title": "Panneau de configuration NVIDIA",
+        "short": "NVIDIA",
+        "desc": "Les réglages du Panneau de configuration NVIDIA qui comptent vraiment pour jouer : fréquence, couleurs, G-SYNC, latence.",
+        "before": 'Avant de commencer : installe le dernier pilote depuis <a href="https://www.nvidia.com/fr-fr/drivers/" rel="noopener">le site de NVIDIA</a>. '
+                  "Ouvre le Panneau de configuration NVIDIA : clic droit sur le bureau, « Afficher plus d'options », puis « Panneau de configuration NVIDIA ». "
+                  "Les noms peuvent varier un peu selon la version du pilote.",
+        "items": [
+            ("nvidia-01-frequence", "Fréquence d'actualisation", "Affichage → Modifier la résolution → Fréquence d'actualisation",
+             "La plus haute proposée (ex. 144 Hz ou 165 Hz).",
+             "Sans ça, un écran 144 Hz peut tourner à 60 Hz. C'est l'erreur la plus fréquente, et le Bilan d'Unpark la vérifie aussi.",
+             "Page Modifier la résolution du Panneau NVIDIA, avec la fréquence d'actualisation la plus haute choisie."),
+            ("nvidia-02-plage-couleur", "Plage de couleurs", "Affichage → Modifier la résolution → Utiliser les paramètres de couleur NVIDIA → Plage dynamique de sortie",
+             "Complète.",
+             "En HDMI, la plage « Limitée » donne des noirs gris et une image délavée.",
+             "Paramètres de couleur NVIDIA avec la plage dynamique de sortie réglée sur Complète."),
+            ("nvidia-03-gsync", "G-SYNC", "Affichage → Configurer G-SYNC → Activer G-SYNC, G-SYNC compatible",
+             "Activé pour le mode plein écran et fenêtré, si ton écran est compatible.",
+             "Supprime les déchirures d'image sans ajouter le retard du V-Sync classique.",
+             "Page Configurer G-SYNC avec G-SYNC activé pour le plein écran et le mode fenêtré."),
+            ("nvidia-04-vsync", "Synchronisation verticale", "Paramètres 3D → Gérer les paramètres 3D → Synchronisation verticale",
+             "Activé, seulement si tu utilises G-SYNC. Sans G-SYNC : laisse le réglage du jeu.",
+             "Avec G-SYNC et une limite de FPS, elle évite les déchirures quand les FPS dépassent la fréquence de l'écran (méthode de Blur Busters).",
+             "Gérer les paramètres 3D, ligne Synchronisation verticale réglée sur Activé."),
+            ("nvidia-05-limite-fps", "Limite de FPS", "Paramètres 3D → Gérer les paramètres 3D → Fréquence d'images maximale",
+             "3 FPS sous la fréquence de l'écran (ex. 141 pour 144 Hz), seulement avec G-SYNC.",
+             "Garde les FPS dans la plage de G-SYNC : pas de déchirure et pas de retard du V-Sync.",
+             "Gérer les paramètres 3D, Fréquence d'images maximale réglée 3 FPS sous la fréquence de l'écran."),
+            ("nvidia-06-faible-latence", "Mode de faible latence", "Paramètres 3D → Gérer les paramètres 3D → Mode de faible latence",
+             "Activé.",
+             "Réduit la file d'images en attente. Les jeux qui ont NVIDIA Reflex (Valorant…) l'ignorent : c'est Reflex qui compte dans ces jeux.",
+             "Gérer les paramètres 3D, Mode de faible latence réglé sur Activé."),
+            ("nvidia-07-alimentation", "Gestion de l'alimentation", "Paramètres 3D → Gérer les paramètres 3D → onglet Paramètres de programme → ton jeu → Mode de gestion de l'alimentation",
+             "Préférer les performances maximales, jeu par jeu.",
+             "Évite que la carte baisse sa fréquence dans les jeux légers. En réglage global, la carte consommerait plus aussi sur le bureau.",
+             "Onglet Paramètres de programme avec un jeu choisi et le mode de gestion de l'alimentation sur Préférer les performances maximales."),
+            ("nvidia-08-cache-shader", "Cache des shaders", "Paramètres 3D → Gérer les paramètres 3D → Taille de cache du nuanceur",
+             "10 Go.",
+             "Moins de recompilations des shaders, donc moins de saccades après une mise à jour du jeu ou du pilote.",
+             "Gérer les paramètres 3D, Taille de cache du nuanceur réglée sur 10 Go."),
+        ],
+    },
+    "amd": {
+        "title": "AMD Software : Adrenalin Edition",
+        "short": "AMD",
+        "desc": "Les réglages d'AMD Software Adrenalin qui comptent vraiment pour jouer : fréquence, FreeSync, couleurs, Anti-Lag.",
+        "before": 'Avant de commencer : installe le dernier pilote depuis <a href="https://www.amd.com/fr/support/download/drivers.html" rel="noopener">le site d\'AMD</a>. '
+                  "Ouvre AMD Software : clic droit sur le bureau, puis « AMD Software : Adrenalin Edition ». "
+                  "Les noms peuvent varier un peu selon la version du pilote.",
+        "items": [
+            ("amd-01-frequence", "Fréquence d'actualisation", "Windows → Paramètres → Système → Écran → Paramètres d'affichage avancés → Choisir une fréquence d'actualisation",
+             "La plus haute proposée (ex. 144 Hz ou 165 Hz).",
+             "Sans ça, un écran 144 Hz peut tourner à 60 Hz. C'est l'erreur la plus fréquente, et le Bilan d'Unpark la vérifie aussi.",
+             "Paramètres d'affichage avancés de Windows avec la fréquence d'actualisation la plus haute choisie."),
+            ("amd-02-freesync", "FreeSync", "AMD Software → Paramètres → Affichage → AMD FreeSync",
+             "Activé, si ton écran est compatible.",
+             "Supprime les déchirures d'image sans ajouter le retard du V-Sync classique.",
+             "Onglet Affichage d'AMD Software avec AMD FreeSync activé."),
+            ("amd-03-format-pixel", "Format de pixel", "AMD Software → Paramètres → Affichage → Format de pixel",
+             "RGB 4:4:4 Format de pixel PC standard (RGB complet).",
+             "Évite l'image délavée (noirs gris), surtout en HDMI.",
+             "Onglet Affichage d'AMD Software avec le format de pixel RGB 4:4:4 PC standard."),
+            ("amd-04-anti-lag", "Anti-Lag", "AMD Software → Jeux → Graphiques → AMD Radeon Anti-Lag",
+             "Activé. Si le jeu propose AMD Anti-Lag 2 dans ses options, utilise plutôt celui du jeu.",
+             "Réduit le retard entre ton clic et l'image.",
+             "Onglet Graphiques d'AMD Software avec Radeon Anti-Lag activé."),
+            ("amd-05-boost", "Radeon Boost", "AMD Software → Jeux → Graphiques → Radeon Boost",
+             "Désactivé.",
+             "Il baisse la résolution quand tu bouges : l'image devient floue au pire moment.",
+             "Onglet Graphiques d'AMD Software avec Radeon Boost désactivé."),
+            ("amd-06-chill", "Radeon Chill", "AMD Software → Jeux → Graphiques → Radeon Chill",
+             "Désactivé. Ou, avec FreeSync : minimum et maximum réglés tous les deux 3 FPS sous la fréquence de l'écran (limite fixe).",
+             "Sinon, il fait varier les FPS selon tes mouvements, et la visée devient irrégulière.",
+             "Onglet Graphiques d'AMD Software avec Radeon Chill désactivé."),
+            ("amd-07-rsr", "Radeon Super Resolution", "AMD Software → Jeux → Graphiques → Radeon Super Resolution",
+             "Désactivé.",
+             "Le FSR intégré au jeu donne une meilleure image, quand le jeu le propose.",
+             "Onglet Graphiques d'AMD Software avec Radeon Super Resolution désactivé."),
+        ],
+    },
+    "valorant": {
+        "title": "Valorant",
+        "short": "Valorant",
+        "desc": "Les réglages vidéo de Valorant qui comptent vraiment : plein écran, limite de FPS, NVIDIA Reflex, qualité.",
+        "before": "Dans Valorant : Paramètres (roue dentée) → Vidéo. Les onglets « Général » et « Qualité graphique » contiennent tous les réglages ci-dessous.",
+        "items": [
+            ("valorant-01-plein-ecran", "Mode d'affichage", "Vidéo → Général → Mode d'affichage",
+             "Plein écran.",
+             "Le moins de retard, et la fréquence de l'écran est bien utilisée.",
+             "Paramètres vidéo de Valorant, Mode d'affichage réglé sur Plein écran."),
+            ("valorant-02-resolution", "Résolution", "Vidéo → Général → Résolution",
+             "La résolution native de ton écran, à sa fréquence maximale.",
+             "Image nette, sans mise à l'échelle.",
+             "Paramètres vidéo de Valorant avec la résolution native de l'écran et sa fréquence maximale."),
+            ("valorant-03-limite-fps", "Limite de FPS", "Vidéo → Général → Limiter les FPS toujours",
+             "Avec G-SYNC ou FreeSync : 3 FPS sous la fréquence de l'écran. Sans : une limite que ton PC tient sans chuter (souvent bien au-dessus de la fréquence de l'écran).",
+             "Des FPS réguliers donnent une visée plus régulière que des FPS élevés qui varient beaucoup.",
+             "Paramètres vidéo de Valorant avec la limite de FPS activée et réglée."),
+            ("valorant-04-reflex", "NVIDIA Reflex", "Vidéo → Qualité graphique → NVIDIA Reflex Low Latency",
+             "Activé. « Activé + Boost » seulement si ton processeur limite tes FPS.",
+             "C'est le réglage de latence qui compte le plus dans Valorant. Il n'apparaît pas sur une carte AMD.",
+             "Qualité graphique de Valorant avec NVIDIA Reflex Low Latency activé."),
+            ("valorant-05-multithread", "Rendu multithread", "Vidéo → Qualité graphique → Rendu multithread",
+             "Activé.",
+             "Il répartit le travail sur plusieurs cœurs du processeur : des FPS souvent plus stables.",
+             "Qualité graphique de Valorant avec le rendu multithread activé."),
+            ("valorant-06-qualite", "Qualité", "Vidéo → Qualité graphique → Qualité des matériaux, des textures, des détails et de l'interface",
+             "Bas ou Moyen.",
+             "Valorant est un jeu léger : la qualité haute coûte des FPS sans t'aider à mieux voir.",
+             "Qualité graphique de Valorant avec les qualités des matériaux, textures, détails et interface sur Bas."),
+            ("valorant-07-vsync", "Synchronisation verticale", "Vidéo → Qualité graphique → Synchro. verticale",
+             "Désactivée.",
+             "Avec G-SYNC, c'est la synchronisation verticale du pilote (guide NVIDIA, point 4) qui s'en charge, sans le retard de celle du jeu.",
+             "Qualité graphique de Valorant avec la synchronisation verticale désactivée."),
+            ("valorant-08-effets", "Effets visuels", "Vidéo → Qualité graphique → Améliorer la clarté, Bloom, Distorsion, Ombres projetées",
+             "Désactivés.",
+             "Ces effets gênent la lecture de l'action ou coûtent des FPS, sans t'aider à viser.",
+             "Qualité graphique de Valorant avec l'amélioration de la clarté, le bloom, la distorsion et les ombres projetées désactivés."),
+        ],
+    },
+}
+
+NAV = """  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="/" aria-label="Unpark, accueil">
+        <img src="/logo.svg" alt="" width="32" height="32">
+        <span>Unpark</span>
+      </a>
+      <nav aria-label="Navigation">
+        <a href="/">Accueil</a>
+        <a class="nav-parkos" href="/parkos">Park OS</a>
+        <a class="nav-guides" href="/guides" aria-current="page">Guides</a>
+        <a class="nav-reports" href="/rapports">Rapports</a>
+        <a class="nav-help" href="/aide">Aide</a>
+        <a class="nav-cta" href="/#telechargement"><svg class="nav-cta-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v8M4 6.5 8 10.5l4-4M3 14h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Télécharger</a>
+      </nav>
+    </div>
+  </header>
+"""
+
+FOOTER = """  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>Unpark · logiciel libre (GPL-3.0), gratuit, sans pub, aucune donnée envoyée sans ton accord.</span>
+      <span class="muted"><a href="/guides">Guides</a> · <a href="/confidentialite">Confidentialité</a> · <a href="/signature">Politique de signature du code</a> · <a href="https://discord.unpark.fr" target="_blank" rel="noopener">Discord</a> · Non affilié à Microsoft, NVIDIA, AMD, Intel, Riot Games ou Discord.</span>
+    </div>
+  </footer>
+"""
+
+
+def head(title: str, desc: str, path: str) -> str:
+    return f"""<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{html.escape(title)} — Unpark</title>
+  <meta name="description" content="{html.escape(desc)}">
+  <meta name="theme-color" content="#0F1115">
+  <link rel="canonical" href="https://unpark.fr{path}">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+"""
+
+
+def convert() -> list[str]:
+    """PNG/JPG → WebP (1200 px de large au plus). Renvoie les fichiers convertis."""
+    from PIL import Image  # Pillow, environnement à part (voir l'en-tête)
+
+    done = []
+    for src in sorted(IMG.glob("*")):
+        if src.suffix.lower() not in (".png", ".jpg", ".jpeg"):
+            continue
+        dst = src.with_suffix(".webp")
+        if dst.exists() and dst.stat().st_mtime >= src.stat().st_mtime:
+            continue
+        with Image.open(src) as im:
+            im = im.convert("RGB")
+            if im.width > MAX_WIDTH:
+                im = im.resize((MAX_WIDTH, round(im.height * MAX_WIDTH / im.width)), Image.LANCZOS)
+            im.save(dst, "WEBP", quality=82, method=6)
+        done.append(dst.name)
+    return done
+
+
+def size(webp: Path) -> tuple[int, int]:
+    from PIL import Image
+
+    with Image.open(webp) as im:
+        return im.width, im.height
+
+
+def figure(name: str, alt: str) -> str:
+    webp = IMG / f"{name}.webp"
+    if webp.exists():
+        w, h = size(webp)
+        return (f'<figure class="shot"><img src="/guides/img/{name}.webp" alt="{html.escape(alt)}" width="{w}" height="{h}" loading="lazy" decoding="async"></figure>')
+    return '<figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>'
+
+
+def missing(key: str) -> int:
+    return sum(1 for item in GUIDES[key]["items"] if not (IMG / f"{item[0]}.webp").exists())
+
+
+def guide_page(key: str) -> str:
+    g = GUIDES[key]
+    others = " · ".join(f'<a href="/guides/{k}">{GUIDES[k]["short"]}</a>' for k in GUIDES if k != key)
+    steps = []
+    for i, (name, title, where, value, why, alt) in enumerate(g["items"], 1):
+        steps.append(f"""      <li class="card guide-step" id="{name}">
+        <h2><span class="guide-num">{i}</span> {html.escape(title)}</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>{html.escape(where)}</dd>
+          <dt>Conseillé</dt><dd class="guide-value">{html.escape(value)}</dd>
+          <dt>Pourquoi</dt><dd>{html.escape(why)}</dd>
+        </dl>
+        {figure(name, alt)}
+      </li>""")
+    soon = '\n      <p class="soon">Captures bientôt</p>' if missing(key) == len(g["items"]) else ""
+    sources = ""
+    if key in ("nvidia", "valorant"):
+        sources = ('\n      <p class="guide-sources">Source de la méthode G-SYNC + synchronisation verticale + limite de FPS : '
+                   '<a href="https://blurbusters.com/gsync/gsync101-input-lag-tests-and-settings/" rel="noopener">Blur Busters, G-SYNC 101</a>.</p>')
+    return (head(f"Guide {g['short']} : les réglages qui comptent", g["desc"], f"/guides/{key}") + NAV +
+            f"""
+  <main class="section policy guide">
+    <div class="wrap">
+      <p class="guide-crumb"><a href="/guides">Guides</a></p>
+      <h1>{html.escape(g['title'])}</h1>
+      <p class="lead">Seulement les réglages qui comptent vraiment, avec la valeur conseillée et pourquoi.</p>{soon}
+      <p class="card guide-honest">{HONEST}</p>
+      <p class="guide-before">{g['before']}</p>
+      <ol class="guide-steps">
+{chr(10).join(steps)}
+      </ol>{sources}
+      <p class="back-link">Autres guides : {others} · <a href="/guides">Tous les guides</a></p>
+    </div>
+  </main>
+
+""" + FOOTER + "</body>\n</html>\n")
+
+
+def index_page() -> str:
+    cards = []
+    for key, g in GUIDES.items():
+        soon = ' <span class="soon guide-soon">captures bientôt</span>' if missing(key) == len(g["items"]) else ""
+        cards.append(f"""        <a class="card feature guide-card" href="/guides/{key}">
+          <h3>{html.escape(g['short'])}{soon}</h3>
+          <p>{html.escape(g['desc'])}</p>
+          <p class="gain">{len(g['items'])} réglages →</p>
+        </a>""")
+    return (head("Guides : les réglages qui comptent", "Guides NVIDIA, AMD et Valorant : seulement les réglages qui comptent vraiment, avec la valeur conseillée et pourquoi.", "/guides") + NAV +
+            f"""
+  <main class="section policy guide">
+    <div class="wrap">
+      <h1>Guides</h1>
+      <p class="lead">Les réglages qui comptent vraiment, avec des captures, la valeur conseillée et pourquoi. Aucune promesse de FPS.</p>
+      <p class="card guide-honest">{HONEST}</p>
+      <div class="grid grid-3">
+{chr(10).join(cards)}
+      </div>
+      <p class="back-link"><a href="/">Retour à l'accueil</a></p>
+    </div>
+  </main>
+
+""" + FOOTER + "</body>\n</html>\n")
+
+
+def main() -> int:
+    IMG.mkdir(parents=True, exist_ok=True)
+    converted = convert()
+    for name in converted:
+        print(f"WebP : {name}")
+    (SITE / "guides.html").write_text(index_page(), encoding="utf-8")
+    for key in GUIDES:
+        (SITE / "guides" / f"{key}.html").write_text(guide_page(key), encoding="utf-8")
+        print(f"/guides/{key} : {len(GUIDES[key]['items']) - missing(key)}/{len(GUIDES[key]['items'])} captures")
+    expected = {f"{item[0]}" for g in GUIDES.values() for item in g["items"]}
+    unknown = sorted(p.name for p in IMG.glob("*") if p.stem not in expected and p.name != ".gitkeep")
+    if unknown:
+        print("Fichiers au nom inattendu (non utilisés) : " + ", ".join(unknown), file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
