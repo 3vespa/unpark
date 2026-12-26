@@ -26,7 +26,7 @@ GUIDES = {
     "nvidia": {
         "title": "Panneau de configuration NVIDIA",
         "short": "NVIDIA",
-        "desc": "Les réglages du Panneau de configuration NVIDIA qui comptent vraiment pour jouer : fréquence, couleurs, G-SYNC, latence.",
+        "desc": "Les réglages du Panneau de configuration NVIDIA qui comptent vraiment pour jouer : fréquence, couleurs, latence, profil compétitif.",
         "before": 'Avant de commencer : installe le dernier pilote depuis <a href="https://www.nvidia.com/fr-fr/drivers/" rel="noopener">le site de NVIDIA</a>. '
                   "Ouvre le Panneau de configuration NVIDIA : clic droit sur le bureau, « Afficher plus d'options », puis « Panneau de configuration NVIDIA ». "
                   "Les noms peuvent varier un peu selon la version du pilote.",
@@ -39,18 +39,18 @@ GUIDES = {
              "Complète.",
              "En HDMI, la plage « Limitée » donne des noirs gris et une image délavée.",
              "Paramètres de couleur NVIDIA avec la plage dynamique de sortie réglée sur Complète."),
-            ("nvidia-03-gsync", "G-SYNC", "Affichage → Configurer G-SYNC → Activer G-SYNC, G-SYNC compatible",
-             "Activé pour le mode plein écran et fenêtré, si ton écran est compatible.",
-             "Supprime les déchirures d'image sans ajouter le retard du V-Sync classique.",
-             "Page Configurer G-SYNC avec G-SYNC activé pour le plein écran et le mode fenêtré."),
+            ("nvidia-03-gsync", "G-SYNC", "Affichage → Configurer G-SYNC → case « Activer G-SYNC, G-SYNC compatible »",
+             "Désactivé (profil compétitif).",
+             "Sans G-SYNC, l'image s'affiche dès qu'elle est prête, sans attendre l'écran. Avec Reflex et des FPS au-dessus de la fréquence, c'est le moins de retard. De petites déchirures d'image sont possibles : voir la note en bas de page.",
+             "Page Configurer G-SYNC avec G-SYNC désactivé."),
             ("nvidia-04-vsync", "Synchronisation verticale", "Paramètres 3D → Gérer les paramètres 3D → Synchronisation verticale",
-             "Activé, seulement si tu utilises G-SYNC. Sans G-SYNC : laisse le réglage du jeu.",
-             "Avec G-SYNC et une limite de FPS, elle évite les déchirures quand les FPS dépassent la fréquence de l'écran (méthode de Blur Busters).",
-             "Gérer les paramètres 3D, ligne Synchronisation verticale réglée sur Activé."),
+             "Désactivé.",
+             "La synchronisation verticale attend l'écran avant d'afficher chaque image : elle ajoute du retard.",
+             "Gérer les paramètres 3D, onglet Paramètres globaux : Synchronisation verticale sur Désactivé.", "nvidia-08-cache-shader"),
             ("nvidia-05-limite-fps", "Limite de FPS", "Paramètres 3D → Gérer les paramètres 3D → Nombre d'images par seconde maximal",
-             "3 FPS sous la fréquence de l'écran (ex. 141 pour 144 Hz), seulement avec G-SYNC.",
-             "Garde les FPS dans la plage de G-SYNC : pas de déchirure et pas de retard du V-Sync.",
-             "Gérer les paramètres 3D, Nombre d'images par seconde maximal réglé 3 FPS sous la fréquence de l'écran."),
+             "Désactivé : aucune limite dans le pilote.",
+             "La limite de FPS se règle dans le jeu (Valorant : Limiter les FPS toujours), jeu par jeu.",
+             "Gérer les paramètres 3D, onglet Paramètres globaux : Nombre d'images par seconde maximal sur Désactivé.", "nvidia-06-faible-latence"),
             ("nvidia-06-faible-latence", "Mode de faible latence", "Paramètres 3D → Gérer les paramètres 3D → Mode de faible latence",
              "Activé.",
              "Réduit la file d'images en attente. Les jeux qui ont NVIDIA Reflex (Valorant…) l'ignorent : c'est Reflex qui compte dans ces jeux.",
@@ -68,7 +68,7 @@ GUIDES = {
     "amd": {
         "title": "AMD Software : Adrenalin Edition",
         "short": "AMD",
-        "desc": "Les réglages d'AMD Software Adrenalin qui comptent vraiment pour jouer : fréquence, FreeSync, couleurs, Anti-Lag.",
+        "desc": "Les réglages d'AMD Software Adrenalin qui comptent vraiment pour jouer : fréquence, couleurs, Anti-Lag, profil compétitif.",
         "before": 'Avant de commencer : installe le dernier pilote depuis <a href="https://www.amd.com/fr/support/download/drivers.html" rel="noopener">le site d\'AMD</a>. '
                   "Ouvre AMD Software : clic droit sur le bureau, puis « AMD Software : Adrenalin Edition ». "
                   "Les noms peuvent varier un peu selon la version du pilote.",
@@ -78,9 +78,9 @@ GUIDES = {
              "Sans ça, un écran 144 Hz peut tourner à 60 Hz. C'est l'erreur la plus fréquente, et le Bilan d'Unpark la vérifie aussi.",
              "Paramètres d'affichage avancés de Windows avec la fréquence d'actualisation la plus haute choisie."),
             ("amd-02-freesync", "FreeSync", "AMD Software → Paramètres → Affichage → AMD FreeSync",
-             "Activé, si ton écran est compatible.",
-             "Supprime les déchirures d'image sans ajouter le retard du V-Sync classique.",
-             "Onglet Affichage d'AMD Software avec AMD FreeSync activé."),
+             "Désactivé (profil compétitif).",
+             "Sans FreeSync, l'image s'affiche dès qu'elle est prête, sans attendre l'écran. Avec Anti-Lag et des FPS au-dessus de la fréquence, c'est le moins de retard. De petites déchirures d'image sont possibles : voir la note en bas de page.",
+             "Onglet Affichage d'AMD Software avec AMD FreeSync désactivé."),
             ("amd-03-format-pixel", "Format de pixel", "AMD Software → Paramètres → Affichage → Format de pixel",
              "RGB 4:4:4 Format de pixel PC standard (RGB complet).",
              "Évite l'image délavée (noirs gris), surtout en HDMI.",
@@ -94,8 +94,8 @@ GUIDES = {
              "Il baisse la résolution quand tu bouges : l'image devient floue au pire moment.",
              "Onglet Graphiques d'AMD Software avec Radeon Boost désactivé."),
             ("amd-06-chill", "Radeon Chill", "AMD Software → Jeux → Graphiques → Radeon Chill",
-             "Désactivé. Ou, avec FreeSync : minimum et maximum réglés tous les deux 3 FPS sous la fréquence de l'écran (limite fixe).",
-             "Sinon, il fait varier les FPS selon tes mouvements, et la visée devient irrégulière.",
+             "Désactivé.",
+             "Il fait varier les FPS selon tes mouvements, et la visée devient irrégulière. La limite de FPS se règle dans le jeu.",
              "Onglet Graphiques d'AMD Software avec Radeon Chill désactivé."),
             ("amd-07-rsr", "Radeon Super Resolution", "AMD Software → Jeux → Graphiques → Radeon Super Resolution",
              "Désactivé.",
@@ -118,8 +118,8 @@ GUIDES = {
              "Image nette, sans mise à l'échelle.",
              "Paramètres vidéo de Valorant avec la résolution native de l'écran et sa fréquence maximale."),
             ("valorant-03-limite-fps", "Limite de FPS", "Vidéo (VIDEO) → Général (GENERAL) → Limiter les FPS toujours (Limit Framerate Always), puis FPS max toujours (Max FPS Always)",
-             "Avec G-SYNC ou FreeSync : 3 FPS sous la fréquence de l'écran. Sans : une limite que ton PC tient sans chuter (souvent bien au-dessus de la fréquence de l'écran).",
-             "Des FPS réguliers donnent une visée plus régulière que des FPS élevés qui varient beaucoup.",
+             "Activé, à une valeur stable que ton PC tient, au-dessus de la fréquence de l'écran (ex. 240 pour un écran 144 Hz).",
+             "Des FPS réguliers donnent une visée plus régulière que des FPS qui varient beaucoup. Au-dessus de la fréquence de l'écran, chaque image affichée est plus récente.",
              "Valorant, Vidéo → Général (client en anglais) : Limit Framerate Always sur On, Max FPS Always à 240, NVIDIA Reflex Low Latency sur On."),
             ("valorant-04-reflex", "NVIDIA Reflex", "Vidéo (VIDEO) → Général (GENERAL) → NVIDIA Reflex Low Latency",
              "Activé (On). « Activé + Boost » (On + Boost) seulement si ton processeur limite tes FPS.",
@@ -135,7 +135,7 @@ GUIDES = {
              "Valorant, Vidéo → Qualité graphique (client en anglais) : Multithreaded Rendering sur On, Material, Texture, Detail et UI Quality sur Low, VSync, Improve Clarity, Bloom, Distortion et Cast Shadows sur Off."),
             ("valorant-07-vsync", "Synchronisation verticale", "Vidéo (VIDEO) → Qualité graphique (GRAPHICS QUALITY) → Synchro. verticale (VSync)",
              "Désactivée.",
-             "Avec G-SYNC, c'est la synchronisation verticale du pilote (guide NVIDIA, point 4) qui s'en charge, sans le retard de celle du jeu.",
+             "La synchronisation verticale attend l'écran avant d'afficher chaque image : elle ajoute du retard. Avec Reflex et des FPS hauts, c'est le réglage compétitif.",
              "Valorant, Vidéo → Qualité graphique (client en anglais) : VSync sur Off.", "valorant-06-qualite"),
             ("valorant-08-effets", "Effets visuels", "Vidéo (VIDEO) → Qualité graphique (GRAPHICS QUALITY) → Améliorer la clarté (Improve Clarity), Bloom (Bloom Quality), Distorsion (Distortion), Ombres projetées (Cast Shadows)",
              "Désactivés.",
@@ -255,9 +255,9 @@ def guide_page(key: str) -> str:
       </li>""")
     soon = '\n      <p class="soon">Captures bientôt</p>' if missing(key) == len(g["items"]) else ""
     sources = ""
-    if key in ("nvidia", "valorant"):
-        sources = ('\n      <p class="guide-sources">Source de la méthode G-SYNC + synchronisation verticale + limite de FPS : '
-                   '<a href="https://blurbusters.com/gsync/gsync101-input-lag-tests-and-settings/" rel="noopener">Blur Busters, G-SYNC 101</a>.</p>')
+    if key in ("nvidia", "amd"):
+        sources = ('\n      <p class="card guide-note">Si les déchirures d\'image te gênent : G-SYNC/FreeSync + V-Sync du pilote + limite 3 FPS sous la fréquence '
+                   '(<a href="https://blurbusters.com/gsync/gsync101-input-lag-tests-and-settings/" rel="noopener">méthode Blur Busters</a>).</p>')
     return (head(f"Guide {g['short']} : les réglages qui comptent", g["desc"], f"/guides/{key}") + NAV +
             f"""
   <main class="section policy guide">

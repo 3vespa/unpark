@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Guide NVIDIA : les réglages qui comptent — Unpark</title>
-  <meta name="description" content="Les réglages du Panneau de configuration NVIDIA qui comptent vraiment pour jouer : fréquence, couleurs, G-SYNC, latence.">
+  <meta name="description" content="Les réglages du Panneau de configuration NVIDIA qui comptent vraiment pour jouer : fréquence, couleurs, latence, profil compétitif.">
   <meta name="theme-color" content="#0F1115">
   <link rel="canonical" href="https://unpark.fr/guides/nvidia">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -58,9 +58,9 @@
       <li class="card guide-step" id="nvidia-03-gsync">
         <h2><span class="guide-num">3</span> G-SYNC</h2>
         <dl class="guide-facts">
-          <dt>Où</dt><dd>Affichage → Configurer G-SYNC → Activer G-SYNC, G-SYNC compatible</dd>
-          <dt>Conseillé</dt><dd class="guide-value">Activé pour le mode plein écran et fenêtré, si ton écran est compatible.</dd>
-          <dt>Pourquoi</dt><dd>Supprime les déchirures d&#x27;image sans ajouter le retard du V-Sync classique.</dd>
+          <dt>Où</dt><dd>Affichage → Configurer G-SYNC → case « Activer G-SYNC, G-SYNC compatible »</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Désactivé (profil compétitif).</dd>
+          <dt>Pourquoi</dt><dd>Sans G-SYNC, l&#x27;image s&#x27;affiche dès qu&#x27;elle est prête, sans attendre l&#x27;écran. Avec Reflex et des FPS au-dessus de la fréquence, c&#x27;est le moins de retard. De petites déchirures d&#x27;image sont possibles : voir la note en bas de page.</dd>
         </dl>
         <figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>
       </li>
@@ -68,19 +68,19 @@
         <h2><span class="guide-num">4</span> Synchronisation verticale</h2>
         <dl class="guide-facts">
           <dt>Où</dt><dd>Paramètres 3D → Gérer les paramètres 3D → Synchronisation verticale</dd>
-          <dt>Conseillé</dt><dd class="guide-value">Activé, seulement si tu utilises G-SYNC. Sans G-SYNC : laisse le réglage du jeu.</dd>
-          <dt>Pourquoi</dt><dd>Avec G-SYNC et une limite de FPS, elle évite les déchirures quand les FPS dépassent la fréquence de l&#x27;écran (méthode de Blur Busters).</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Désactivé.</dd>
+          <dt>Pourquoi</dt><dd>La synchronisation verticale attend l&#x27;écran avant d&#x27;afficher chaque image : elle ajoute du retard.</dd>
         </dl>
-        <figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>
+        <figure class="shot"><img src="/guides/img/nvidia-08-cache-shader.webp" alt="Gérer les paramètres 3D, onglet Paramètres globaux : Synchronisation verticale sur Désactivé." width="557" height="428" loading="lazy" decoding="async"></figure>
       </li>
       <li class="card guide-step" id="nvidia-05-limite-fps">
         <h2><span class="guide-num">5</span> Limite de FPS</h2>
         <dl class="guide-facts">
           <dt>Où</dt><dd>Paramètres 3D → Gérer les paramètres 3D → Nombre d&#x27;images par seconde maximal</dd>
-          <dt>Conseillé</dt><dd class="guide-value">3 FPS sous la fréquence de l&#x27;écran (ex. 141 pour 144 Hz), seulement avec G-SYNC.</dd>
-          <dt>Pourquoi</dt><dd>Garde les FPS dans la plage de G-SYNC : pas de déchirure et pas de retard du V-Sync.</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Désactivé : aucune limite dans le pilote.</dd>
+          <dt>Pourquoi</dt><dd>La limite de FPS se règle dans le jeu (Valorant : Limiter les FPS toujours), jeu par jeu.</dd>
         </dl>
-        <figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>
+        <figure class="shot"><img src="/guides/img/nvidia-06-faible-latence.webp" alt="Gérer les paramètres 3D, onglet Paramètres globaux : Nombre d&#x27;images par seconde maximal sur Désactivé." width="535" height="430" loading="lazy" decoding="async"></figure>
       </li>
       <li class="card guide-step" id="nvidia-06-faible-latence">
         <h2><span class="guide-num">6</span> Mode de faible latence</h2>
@@ -110,7 +110,7 @@
         <figure class="shot"><img src="/guides/img/nvidia-08-cache-shader.webp" alt="Gérer les paramètres 3D, onglet Paramètres globaux : Taille du cache des ombrages réglée sur Illimité." width="557" height="428" loading="lazy" decoding="async"></figure>
       </li>
       </ol>
-      <p class="guide-sources">Source de la méthode G-SYNC + synchronisation verticale + limite de FPS : <a href="https://blurbusters.com/gsync/gsync101-input-lag-tests-and-settings/" rel="noopener">Blur Busters, G-SYNC 101</a>.</p>
+      <p class="card guide-note">Si les déchirures d'image te gênent : G-SYNC/FreeSync + V-Sync du pilote + limite 3 FPS sous la fréquence (<a href="https://blurbusters.com/gsync/gsync101-input-lag-tests-and-settings/" rel="noopener">méthode Blur Busters</a>).</p>
       <p class="back-link">Autres guides : <a href="/guides/amd">AMD</a> · <a href="/guides/valorant">Valorant</a> · <a href="/guides">Tous les guides</a></p>
     </div>
   </main>

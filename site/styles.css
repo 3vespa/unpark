@@ -316,3 +316,4 @@ ol.steps li { margin-bottom: 8px; }
 /* Menu : « Guides » visible sur téléphone, sauf sous 520 px où le menu serait trop large (lien aussi en pied de page). */
 @media (max-width: 680px) { .nav nav a.nav-guides { display: inline; } }
 @media (max-width: 520px) { .nav nav a.nav-guides { display: none; } }
+.guide-note { color: var(--dim); font-size: 15px; padding: 14px 18px; margin: 24px 0 0; border-left: 3px solid var(--green); }
