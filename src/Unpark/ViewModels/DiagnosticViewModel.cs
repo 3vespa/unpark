@@ -485,20 +485,32 @@ public sealed partial class DiagnosticViewModel : PageViewModel
     }
 
     /// <summary>
-    /// « Partager le rapport » : même contenu que « Copier le rapport » (lignes affichées), anonymisé, avec aperçu et trois cases.
-    /// Rien n'est envoyé avant le clic sur « Envoyer » dans la fenêtre.
+    /// Rapport commun à « Copier le rapport » et « Partager le rapport » : lignes affichées (avec les tests faits depuis), config,
+    /// et tout passé par le filtre « [masqué] ». Les numéros de série et le nom du Wi-Fi sont lus seulement pour être masqués.
     /// </summary>
+    private async Task<Unpark.Core.Sharing.ShareReport?> BuildReportAsync()
+    {
+        if (_data is null) return null;
+        var sections = Sections.Select(x => new DiagSection(x.Title, x.Checks.Select(c => c.Current).ToList())).ToList();
+        var (cpu, secrets) = await Task.Run(() =>
+        {
+            Unpark.Core.SystemInfo.CpuInfo? c = null;
+            try { c = new Unpark.Core.SystemInfo.WmiHardwareInfoApi().Cpu(); }
+            catch (Exception e) { S.Log.Warn($"Processeur non lu pour le rapport : {e.Message}"); }
+            var hidden = new List<string>();
+            try { hidden.AddRange(Unpark.Core.SystemInfo.WmiHardwareInfoApi.Identifiers()); } catch { /* rien à masquer en plus */ }
+            try { hidden.AddRange(Unpark.Core.Network.WindowsNetworkApi.ConnectedWifiNames()); } catch { /* pas de Wi-Fi */ }
+            return (c, hidden);
+        });
+        S.Log.Info($"Rapport : {secrets.Count} identifiant(s) du PC à masquer"); // jamais les valeurs elles-mêmes
+        return Unpark.Core.Sharing.ShareReportBuilder.Build(_data, sections, cpu, Unpark.Core.Sharing.ShareScrubber.ForThisPc(secrets), Unpark.Core.AppInfo.Version);
+    }
+
+    /// <summary>« Partager le rapport » : même rapport que « Copier », avec aperçu et trois cases. Rien n'est envoyé avant « Envoyer ».</summary>
     [RelayCommand]
     private async Task ShareReportAsync()
     {
-        if (_data is null) return;
-        var sections = Sections.Select(x => new DiagSection(x.Title, x.Checks.Select(c => c.Current).ToList())).ToList();
-        var cpu = await Task.Run(() =>
-        {
-            try { return new Unpark.Core.SystemInfo.WmiHardwareInfoApi().Cpu(); }
-            catch (Exception e) { S.Log.Warn($"Processeur non lu pour le partage : {e.Message}"); return null; }
-        });
-        var report = Unpark.Core.Sharing.ShareReportBuilder.Build(_data, sections, cpu, Unpark.Core.Sharing.ShareScrubber.ForThisPc(), Unpark.Core.AppInfo.Version);
+        if (await BuildReportAsync() is not { } report) return;
         var summary = string.Join(" · ", new[] { report.Config.Cpu, report.Config.Gpus.FirstOrDefault()?.Name }.Where(x => !string.IsNullOrEmpty(x)));
         Dialogs.ShowOwned(new Views.ShareDialog(report, summary.Length > 0 ? summary : "Rapport Unpark"));
     }
@@ -507,11 +519,11 @@ public sealed partial class DiagnosticViewModel : PageViewModel
     private static void ShowSharedReports() => Dialogs.ShowOwned(new Views.SharedReportsDialog());
 
     [RelayCommand]
-    private void CopyReport()
+    private async Task CopyReportAsync()
     {
-        if (_data is null) return;
-        // Rapport fait à partir des lignes affichées : il reprend les corrections et les tests faits depuis (fréquence, ping sous charge…).
-        var report = DiagnosticAnalyzer.Report(_data, Sections.Select(x => new DiagSection(x.Title, x.Checks.Select(c => c.Current).ToList())).ToList());
+        if (await BuildReportAsync() is not { } built) return;
+        // Même rapport que « Partager », anonymisé : config, toutes les lignes, explications des points orange et rouges.
+        var report = Unpark.Core.Sharing.ShareReportBuilder.ToText(built);
         try
         {
             Clipboard.SetText(report);

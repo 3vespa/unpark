@@ -83,6 +83,28 @@ public sealed class WmiHardwareInfoApi : IHardwareInfoApi
         return null;
     }
 
+    /// <summary>
+    /// Numéros de série et identifiants du PC (BIOS, carte mère, disques, UUID), lus seulement pour les MASQUER dans un rapport :
+    /// jamais affichés, jamais envoyés, jamais écrits dans le journal.
+    /// </summary>
+    public static IReadOnlyList<string> Identifiers()
+    {
+        var values = new List<string>();
+        void Add(string scope, string wql, params string[] fields)
+        {
+            foreach (var o in Query(scope, wql))
+                foreach (var f in fields)
+                    try { values.Add(Str(o[f]).Trim()); } catch { /* champ absent */ }
+        }
+        Add(@"root\cimv2", "SELECT SerialNumber FROM Win32_BIOS", "SerialNumber");
+        Add(@"root\cimv2", "SELECT SerialNumber FROM Win32_BaseBoard", "SerialNumber");
+        Add(@"root\cimv2", "SELECT SerialNumber FROM Win32_DiskDrive", "SerialNumber");
+        Add(@"root\cimv2", "SELECT SerialNumber FROM Win32_PhysicalMemory", "SerialNumber");
+        Add(@"root\cimv2", "SELECT IdentifyingNumber, UUID FROM Win32_ComputerSystemProduct", "IdentifyingNumber", "UUID");
+        Add(@"root\cimv2", "SELECT SerialNumber FROM Win32_OperatingSystem", "SerialNumber");
+        return values.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
     private static IEnumerable<ManagementBaseObject> Query(string scope, string wql)
     {
         List<ManagementBaseObject> list;

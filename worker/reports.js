@@ -81,14 +81,19 @@ function oneOf(v, set, where) {
   return v;
 }
 
-/** Filtre de secours, en plus de celui de l'appli : chemins, adresses IP (v4) et MAC, e-mails. */
+/** Filtre de secours, en plus de celui de l'appli : chemins, adresses IP (v4) et MAC, e-mails, SID, clés de produit → « [masqué] ». */
+export const MASKED = "[masqué]";
+/** Serveurs publics mesurés par l'appli (Cloudflare, Google, Quad9) : gardés, comme dans l'appli. */
+const PUBLIC_SERVERS = new Set(["1.1.1.1", "1.0.0.1", "8.8.8.8", "8.8.4.4", "9.9.9.9"]);
 export function scrub(s) {
   return s
-    .replace(/\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/g, "[e-mail]")
-    .replace(/\\\\[^\s\\"«»<>|;,()]+\\(?:(?! — )[^\r\n"«»<>|;,():])*/g, "[dossier]")
-    .replace(/\b[A-Za-z]:\\(?:(?! — )[^\r\n"«»<>|;,():])*/g, "[dossier]")
-    .replace(/\b[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}\b/g, "[MAC]")
-    .replace(/\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b/g, "[IP]");
+    .replace(/\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/g, MASKED)
+    .replace(/\\\\[^\s\\"«»<>|;,()]+\\(?:(?! — )[^\r\n"«»<>|;,():])*/g, MASKED)
+    .replace(/\b[A-Za-z]:\\(?:(?! — )[^\r\n"«»<>|;,():])*/g, MASKED)
+    .replace(/\bS-1-\d{1,2}(?:-\d+){1,14}\b/g, MASKED)
+    .replace(/\b[A-Za-z0-9]{5}(?:-[A-Za-z0-9]{5}){4}\b/g, MASKED)
+    .replace(/\b[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}\b/g, MASKED)
+    .replace(/\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b/g, (ip) => (PUBLIC_SERVERS.has(ip) ? ip : MASKED));
 }
 
 /** Rapport reconstruit champ par champ (jamais l'objet reçu tel quel). Lève Invalid si un champ est inconnu ou incorrect. */

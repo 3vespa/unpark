@@ -169,8 +169,11 @@ public static class LatencyRules
         var lossGrade = loss == 0 ? LatencyGrade.Excellent : loss <= LossCorrectPercent ? LatencyGrade.Correct : LatencyGrade.Review;
         var grade = new[] { G(ping, PingExcellentMs, PingCorrectMs), G(jitter, JitterExcellentMs, JitterCorrectMs), lossGrade }.Max();
 
-        var value = string.Join(" · ", measured.Select(r => $"{r.Label} {Ms(r.AverageMs!.Value)}")) +
-                    $" — gigue {Ms(jitter)}, pertes {loss.ToString("0.#", Fr)} %";
+        // Chaque serveur avec sa gigue et ses pertes (la note se fait sur le meilleur).
+        var value = string.Join(" · ", measured.Select(r =>
+            $"{r.Label} {Ms(r.AverageMs!.Value)} (gigue {Ms(r.JitterMs ?? 0)}, pertes {r.LossPercent.ToString("0.#", Fr)} %)"));
+        var silent = (regions ?? []).Where(r => r.AverageMs is null).Select(r => $"{r.Label} sans réponse").ToList();
+        if (silent.Count > 0) value += " · " + string.Join(" · ", silent);
         var text = grade switch
         {
             LatencyGrade.Excellent => $"Connexion rapide et stable vers {best.Label}.",

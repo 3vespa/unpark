@@ -191,9 +191,11 @@ test("affichage sûr : aucun HTML venant d'un rapport, et filtre de secours sur 
   assert.ok(!html.includes("<script>alert"));
   assert.ok(!html.includes("<img src=x"));
   assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
-  assert.match(html, /Dossier \[dossier\], box \[IP\]/);
+  assert.match(html, /Dossier \[masqué\], box \[masqué\]/);
   assert.equal(esc(`"'<>&`), "&quot;&#39;&lt;&gt;&amp;");
-  assert.equal(scrub("joe@mail.fr 3C:7C:3F:12:AB:CD"), "[e-mail] [MAC]");
+  assert.equal(scrub("joe@mail.fr 3C:7C:3F:12:AB:CD"), "[masqué] [masqué]");
+  assert.equal(scrub("Ping (1.1.1.1), box 192.168.1.1"), "Ping (1.1.1.1), box [masqué]");
+  assert.equal(scrub("SID S-1-5-21-3623811015-3361044348-30300820-1013, clé VK7JG-NPHTM-C97JM-9MPGT-3V66T"), "SID [masqué], clé [masqué]");
 });
 
 test("le rapport est reconstruit champ par champ et la version publique ne garde que config et résultats", () => {

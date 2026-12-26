@@ -2,6 +2,25 @@
 
 Les versions précédentes sont décrites dans les notes des releases GitHub (3vespa/unpark).
 
+## 1.6.5 (version de test, non publiée)
+
+### Rapport du Diagnostic complet et anonymisé
+
+« Copier le rapport » et « Partager le rapport » partent maintenant du **même rapport**, anonymisé une seule fois.
+
+- **Texte copié pour Discord** : la config du PC (processeur, carte graphique et pilote, RAM, carte mère, disques, écrans, réseau, Windows), la version d'Unpark, toutes les lignes du Diagnostic, et l'explication des points orange et rouges.
+- **Test de latence complet** : le pilote le plus lent, le système, et pour chaque serveur (Paris, Francfort, Londres) son ping, sa gigue et ses pertes. Un serveur qui ne répond pas est cité.
+- **Conditions de mesure** : si le test a été lancé avec des programmes en arrière-plan, une ligne à part le dit (« résultat moins fiable »), avec les programmes. Elle apparaît aussi dans la liste publique.
+- **Ping sous charge** : en plus du ping au repos et sous charge, la **gigue et les pertes**, calculées à partir des pings déjà faits pendant le test (aucune requête en plus).
+- **Stabilité détaillée** : toutes les applis qui ont planté, jusqu'à 10 (l'écran en montre 3).
+- Le ping sous charge et le test de la souris n'apparaissent que s'ils ont été lancés. Les liens « Voir le Bilan » et « Voir avec UserDiag » ne sont plus dans le rapport.
+
+### Infos sensibles : « [masqué] »
+
+Remplacés par « [masqué] » partout dans le rapport (texte copié, envoi, aperçu) : nom d'utilisateur et du PC, chemins de fichiers, adresses IP et MAC (y compris celle de la borne Wi-Fi), adresses e-mail, identifiants Windows (SID), clés de produit, **numéros de série** (BIOS, carte mère, disques, RAM, UUID du PC) et **nom du réseau Wi-Fi**. Ces derniers sont lus sur le PC seulement pour être masqués : jamais affichés, jamais envoyés, jamais écrits dans le journal. Les adresses des serveurs publics mesurés (Cloudflare, Google, Quad9) restent visibles. Le nom de la connexion réseau et la liste des dossiers de jeux ne sont jamais recopiés.
+
+Le filtre de secours du site applique les mêmes règles.
+
 ## 1.6.4 (publiée le 26/12/2026)
 
 ### Nouveau : « Avant de jouer »

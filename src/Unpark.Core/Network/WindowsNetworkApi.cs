@@ -155,6 +155,49 @@ public sealed class WindowsNetworkApi(ICommandRunner commands) : INetworkApi
         finally { WlanCloseHandle(handle, IntPtr.Zero); }
     }
 
+    /// <summary>
+    /// Nom du réseau Wi-Fi connecté (SSID) et nom du profil, lus seulement pour les MASQUER dans un rapport partagé ou copié :
+    /// jamais affichés, jamais envoyés, jamais écrits dans le journal.
+    /// </summary>
+    public static IReadOnlyList<string> ConnectedWifiNames()
+    {
+        var names = new List<string>();
+        try
+        {
+            if (WlanOpenHandle(2, IntPtr.Zero, out _, out var handle) != 0) return names;
+            try
+            {
+                if (WlanEnumInterfaces(handle, IntPtr.Zero, out var list) != 0) return names;
+                try
+                {
+                    var count = Marshal.ReadInt32(list, 0);
+                    for (var i = 0; i < count; i++)
+                    {
+                        var item = list + 8 + i * 532;
+                        var guid = Marshal.PtrToStructure<Guid>(item);
+                        if (Marshal.ReadInt32(item, 16 + 512) != 1) continue;
+                        if (WlanQueryInterface(handle, ref guid, 7, IntPtr.Zero, out var size, out var data, out _) != 0) continue;
+                        try
+                        {
+                            if (size < 588) continue;
+                            // Profil : 256 caractères à l'octet 8 ; SSID : longueur (4 octets) puis 32 octets, à l'octet 520.
+                            if (Marshal.PtrToStringUni(data + 8) is { Length: > 0 } profile) names.Add(profile);
+                            var length = Math.Clamp(Marshal.ReadInt32(data, 520), 0, 32);
+                            var ssid = new byte[length];
+                            Marshal.Copy(data + 524, ssid, 0, length);
+                            if (length > 0) names.Add(System.Text.Encoding.UTF8.GetString(ssid));
+                        }
+                        finally { WlanFreeMemory(data); }
+                    }
+                }
+                finally { WlanFreeMemory(list); }
+            }
+            finally { WlanCloseHandle(handle, IntPtr.Zero); }
+        }
+        catch { /* pas de Wi-Fi : rien à masquer */ }
+        return names.Distinct().ToList();
+    }
+
     private static WifiLink? ReadLink(IntPtr handle, Guid guid)
     {
         // WLAN_CONNECTION_ATTRIBUTES (opcode 7) : état, mode, profil (512 octets), puis WLAN_ASSOCIATION_ATTRIBUTES à l'octet 520.

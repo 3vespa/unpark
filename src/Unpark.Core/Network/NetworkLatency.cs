@@ -135,27 +135,28 @@ public static class NetworkLatency
         http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Unpark-Diagnostic", userAgentVersion));
 
         progress?.Report("Ping au repos (4 s)…");
-        var idle = Median(await PingDuringAsync(target, IdlePhase, TimeSpan.Zero, cancel))
+        var idle = Median((await PingDuringAsync(target, IdlePhase, TimeSpan.Zero, cancel)).Pings)
                    ?? throw new InvalidOperationException($"{PingTarget} ne répond pas au ping : test impossible.");
 
         progress?.Report("Ping pendant un téléchargement (8 s)…");
-        var (downPings, downBytes) = await UnderLoadAsync(target, ct => DownloadAsync(http, ct), cancel);
+        var (downPings, downSent, downBytes) = await UnderLoadAsync(target, ct => DownloadAsync(http, ct), cancel);
         progress?.Report("Ping pendant un envoi (8 s)…");
-        var (upPings, upBytes) = await UnderLoadAsync(target, ct => UploadAsync(http, ct), cancel);
+        var (upPings, upSent, upBytes) = await UnderLoadAsync(target, ct => UploadAsync(http, ct), cancel);
         if (downBytes == 0 && upBytes == 0)
             throw new InvalidOperationException("Le serveur de test ne répond pas : test impossible pour l'instant.");
 
         static double Mbps(long bytes) => bytes * 8 / LoadPhase.TotalSeconds / 1_000_000;
-        return new BufferbloatResult(idle, Median(downPings), Median(upPings), Mbps(downBytes), Mbps(upBytes));
+        var (jitter, loss) = LoadQuality([(downPings, downSent), (upPings, upSent)]);
+        return new BufferbloatResult(idle, Median(downPings), Median(upPings), Mbps(downBytes), Mbps(upBytes), jitter, loss);
     }
 
     /// <summary>Lance la charge sur 4 connexions pendant 8 s et mesure le ping en même temps.</summary>
-    private static async Task<(List<double> Pings, long Bytes)> UnderLoadAsync(IPAddress target, Func<CancellationToken, Task<long>> worker, CancellationToken cancel)
+    private static async Task<(List<double> Pings, int Sent, long Bytes)> UnderLoadAsync(IPAddress target, Func<CancellationToken, Task<long>> worker, CancellationToken cancel)
     {
         using var phase = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         phase.CancelAfter(LoadPhase);
         var workers = Enumerable.Range(0, Streams).Select(_ => Task.Run(() => worker(phase.Token))).ToList();
-        var pings = await PingDuringAsync(target, LoadPhase, RampUp, cancel);
+        var (pings, sent) = await PingDuringAsync(target, LoadPhase, RampUp, cancel);
         phase.Cancel();
         long total = 0;
         foreach (var w in workers)
@@ -164,7 +165,7 @@ public static class NetworkLatency
             catch { /* connexion coupée : on garde ce qui a été compté */ }
         }
         cancel.ThrowIfCancellationRequested();
-        return (pings, total);
+        return (pings, sent, total);
     }
 
     private static async Task<long> DownloadAsync(HttpClient http, CancellationToken cancel)
@@ -230,10 +231,11 @@ public static class NetworkLatency
     }
 
     /// <summary>Ping toutes les 250 ms pendant <paramref name="duration"/>, en ignorant les mesures avant <paramref name="skip"/>.</summary>
-    private static async Task<List<double>> PingDuringAsync(IPAddress target, TimeSpan duration, TimeSpan skip, CancellationToken cancel)
+    private static async Task<(List<double> Pings, int Sent)> PingDuringAsync(IPAddress target, TimeSpan duration, TimeSpan skip, CancellationToken cancel)
     {
         using var ping = new Ping();
         var results = new List<double>();
+        var sent = 0;
         var watch = Stopwatch.StartNew();
         while (watch.Elapsed < duration)
         {
@@ -241,14 +243,28 @@ public static class NetworkLatency
             var started = watch.Elapsed;
             try
             {
+                if (started >= skip) sent++;
                 var reply = await ping.SendPingAsync(target, TimeSpan.FromSeconds(1), cancellationToken: cancel);
                 if (reply.Status == IPStatus.Success && started >= skip) results.Add(reply.RoundtripTime);
             }
-            catch (PingException) { }
+            catch (PingException) { } // compté comme perdu
             var wait = TimeSpan.FromMilliseconds(250) - (watch.Elapsed - started);
             if (wait > TimeSpan.Zero) await Task.Delay(wait, cancel);
         }
-        return results;
+        return (results, sent);
+    }
+
+    /// <summary>
+    /// Gigue et pertes sous charge, calculées sur les pings déjà faits pendant le téléchargement et l'envoi (aucune requête en plus) :
+    /// gigue = la pire des deux phases (écart moyen entre deux pings consécutifs), pertes = pings sans réponse sur l'ensemble.
+    /// </summary>
+    public static (double? JitterMs, double? LossPercent) LoadQuality(IReadOnlyList<(List<double> Pings, int Sent)> phases)
+    {
+        var sent = phases.Sum(p => p.Sent);
+        if (sent == 0) return (null, null);
+        var received = phases.Sum(p => Math.Min(p.Pings.Count, p.Sent));
+        var jitters = phases.Where(p => p.Pings.Count >= 2).Select(p => Unpark.Core.Diagnostics.Latency.LatencyRules.Stats(p.Pings).Jitter!.Value).ToList();
+        return (jitters.Count > 0 ? jitters.Max() : null, 100.0 * (sent - received) / sent);
     }
 
     /// <summary>Médiane (insensible aux quelques valeurs extrêmes), ou null si aucune mesure.</summary>

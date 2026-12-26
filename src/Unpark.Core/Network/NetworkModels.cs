@@ -57,7 +57,10 @@ public sealed record DeliveryOptimizationState(int? PolicyMode, int? SettingsMod
 /// <param name="IdleMs">Ping médian au repos.</param>
 /// <param name="DownloadMs">Ping médian pendant un téléchargement qui sature la connexion.</param>
 /// <param name="UploadMs">Ping médian pendant un envoi qui sature la connexion.</param>
-public sealed record BufferbloatResult(double IdleMs, double? DownloadMs, double? UploadMs, double DownloadMbps, double UploadMbps)
+/// <param name="LoadJitterMs">Gigue sous charge (pire des deux phases), calculée sur les mêmes pings ; null si trop peu de réponses.</param>
+/// <param name="LoadLossPercent">Pings sans réponse sous charge, en % ; null si aucun ping envoyé.</param>
+public sealed record BufferbloatResult(double IdleMs, double? DownloadMs, double? UploadMs, double DownloadMbps, double UploadMbps,
+    double? LoadJitterMs = null, double? LoadLossPercent = null)
 {
     /// <summary>Hausse du ping sous charge (la pire des deux), en ms.</summary>
     public double? WorstIncreaseMs

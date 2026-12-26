@@ -23,6 +23,8 @@ public static class DiagnosticAnalyzer
         "Économies d'énergie de la carte réseau", "Réglages Wi-Fi de la carte", "Envoi des mises à jour à d'autres PC",
     };
 
+    public const string MeasureConditionsTitle = "Conditions de mesure";
+
     public const string UserDiagUrl = "https://userdiag.com/";
     public const string UserDiagTitle = "Réglages de Windows modifiés par d'autres outils";
     public const string BilanLinkTitle = "Réglages de base";
@@ -53,6 +55,11 @@ public static class DiagnosticAnalyzer
                 _ => DiagStatus.Info,
             }, $"{LatencyRules.GradeText(p.Grade)} — {p.Value}", p.Explanation)).ToList()
             : [];
+        // Programmes laissés ouverts (« Continuer quand même ») : une ligne à part, visible aussi dans le rapport et la liste publique.
+        if (d.Latency?.Background is { Count: > 0 } background)
+            latency.Insert(0, new DiagCheck(MeasureConditionsTitle, DiagStatus.Orange,
+                $"programmes en arrière-plan ({string.Join(", ", background)}), résultat moins fiable",
+                LatencyRules.BackgroundWarning + " Ferme-les puis relance le test pour un résultat juste."));
         var sections = new List<DiagSection>
         {
             new("Stabilité (30 derniers jours)", StabilityRules.Checks(d.Stability)),
@@ -916,7 +923,11 @@ public static class DiagnosticAnalyzer
         var rate = $"débit ≈ {r.DownloadMbps:0} / {r.UploadMbps:0} Mb/s";
         if (r.WorstIncreaseMs is not { } inc)
             return new(BufferbloatTitle, DiagStatus.Info, string.Join(", ", parts), "Pas de mesure sous charge : le serveur de test n'a pas répondu.");
-        var value = $"+{inc:0} ms sous charge ({string.Join(", ", parts)}) — {rate}";
+        var fr = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+        var quality = new List<string>();
+        if (r.LoadJitterMs is { } j) quality.Add($"gigue {j.ToString("0.#", fr)} ms");
+        if (r.LoadLossPercent is { } l) quality.Add($"pertes {l.ToString("0.#", fr)} %");
+        var value = $"+{inc:0} ms sous charge ({string.Join(", ", parts)})" + (quality.Count > 0 ? $" — {string.Join(", ", quality)}" : "") + $" — {rate}";
         return inc <= 30
             ? new(BufferbloatTitle, DiagStatus.Green, value, "Bon : le ping reste stable même quand la connexion est pleine.")
             : inc <= 100
@@ -926,21 +937,7 @@ public static class DiagnosticAnalyzer
 
     // ---------- Rapport ----------
 
-    public static string Report(DiagnosticData data, IReadOnlyList<DiagSection> sections)
-    {
-        static string Mark(DiagStatus s) => s switch { DiagStatus.Green => "[OK]", DiagStatus.Orange => "[!]", DiagStatus.Red => "[X]", _ => "[i]" };
-        var all = sections.SelectMany(s => s.Checks).ToList();
-        var sb = new StringBuilder();
-        sb.AppendLine($"**Diagnostic {AppInfo.Name} {AppInfo.DisplayVersion}** — {data.Now:dd/MM/yyyy HH:mm}");
-        sb.AppendLine($"{data.WindowsVersion}");
-        sb.AppendLine($"Résumé : {all.Count(c => c.Status == DiagStatus.Red)} problème(s), {all.Count(c => c.Status == DiagStatus.Orange)} point(s) à vérifier, {all.Count(c => c.Status == DiagStatus.Green)} OK");
-        sb.AppendLine("```");
-        foreach (var section in sections)
-        {
-            sb.AppendLine($"== {section.Title} ==");
-            foreach (var c in section.Checks) sb.AppendLine($"{Mark(c.Status)} {c.Title} : {c.Value}");
-        }
-        sb.AppendLine("```");
-        return sb.ToString().TrimEnd();
-    }
+    /// <summary>Texte du rapport (même format que « Copier le rapport »), anonymisé sans connaître le PC : pour les tests et les rapports enregistrés.</summary>
+    public static string Report(DiagnosticData data, IReadOnlyList<DiagSection> sections) =>
+        Sharing.ShareReportBuilder.ToText(Sharing.ShareReportBuilder.Build(data, sections, null, new Sharing.ShareScrubber(null, null), AppInfo.DisplayVersion));
 }

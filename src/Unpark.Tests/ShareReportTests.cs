@@ -12,17 +12,17 @@ public class ShareReportTests
     private static readonly ShareScrubber Scrubber = new("DESKTOP-JEAN42", "jeandupont");
 
     [Theory]
-    [InlineData(@"Dossier C:\Users\jeandupont\Games\Steam indexé.", "Dossier [dossier].")]           // les mots après un chemin partent aussi
-    [InlineData(@"Dossier C:\Users\Jean Dupont\Jeux : indexé", "Dossier [dossier] : indexé")]            // espace dans le nom : retiré quand même
-    [InlineData(@"C:\Jeux\Steam — 120 Go", "[dossier] — 120 Go")]
-    [InlineData(@"Jeux dans D:\SteamLibrary\steamapps\common", "Jeux dans [dossier]")]
-    [InlineData(@"Partage \\NAS-MAISON\jeux\Valorant ici, rien", "Partage [dossier], rien")]
-    [InlineData(@"Cache %LOCALAPPDATA%\NVIDIA\DXCache plein", "Cache [dossier] plein")]
-    [InlineData("Box 192.168.1.254 : 2 ms, IP 86.245.12.7", "Box [IP] : 2 ms, IP [IP]")]
-    [InlineData("Passerelle fe80::1%12 et 2a01:cb00:12:3400::1", "Passerelle [IP] et [IP]")]
-    [InlineData("Carte 3C:7C:3F:12:AB:CD", "Carte [MAC]")]
-    [InlineData("Contact jean.dupont@gmail.com", "Contact [e-mail]")]
-    [InlineData("PC DESKTOP-JEAN42 de JeanDupont", "PC [PC] de [utilisateur]")]
+    [InlineData(@"Dossier C:\Users\jeandupont\Games\Steam indexé.", "Dossier [masqué].")]           // les mots après un chemin partent aussi
+    [InlineData(@"Dossier C:\Users\Jean Dupont\Jeux : indexé", "Dossier [masqué] : indexé")]            // espace dans le nom : retiré quand même
+    [InlineData(@"C:\Jeux\Steam — 120 Go", "[masqué] — 120 Go")]
+    [InlineData(@"Jeux dans D:\SteamLibrary\steamapps\common", "Jeux dans [masqué]")]
+    [InlineData(@"Partage \\NAS-MAISON\jeux\Valorant ici, rien", "Partage [masqué], rien")]
+    [InlineData(@"Cache %LOCALAPPDATA%\NVIDIA\DXCache plein", "Cache [masqué] plein")]
+    [InlineData("Box 192.168.1.254 : 2 ms, IP 86.245.12.7", "Box [masqué] : 2 ms, IP [masqué]")]
+    [InlineData("Passerelle fe80::1%12 et 2a01:cb00:12:3400::1", "Passerelle [masqué] et [masqué]")]
+    [InlineData("Carte 3C:7C:3F:12:AB:CD", "Carte [masqué]")]
+    [InlineData("Contact jean.dupont@gmail.com", "Contact [masqué]")]
+    [InlineData("PC DESKTOP-JEAN42 de JeanDupont", "PC [masqué] de [masqué]")]
     public void Donnees_personnelles_retirees(string input, string expected) => Assert.Equal(expected, Scrubber.Scrub(input));
 
     [Theory]
@@ -66,9 +66,9 @@ public class ShareReportTests
         Assert.Equal(new ShareDisk("CT500P310SSD8", "SSD NVMe", 500, "Healthy"), Assert.Single(c.Disks));
         Assert.Equal(new ShareNetwork("Realtek PCIe GbE Family Controller", "Ethernet", 1000, null), c.Network);
         Assert.Equal("Micro-Star International Co., Ltd. B550-A PRO (MS-7C56)", c.Board);
-        Assert.Equal("[dossier]", report.Quick[0].Checks[0].Value);
-        Assert.Equal("Le dossier de [PC] est indexé.", report.Quick[0].Checks[0].Explanation);
-        Assert.Equal("[IP] : 2 ms", report.Quick[1].Checks[0].Value);
+        Assert.Equal("[masqué]", report.Quick[0].Checks[0].Value);
+        Assert.Equal("Le dossier de [masqué] est indexé.", report.Quick[0].Checks[0].Explanation);
+        Assert.Equal("[masqué] : 2 ms", report.Quick[1].Checks[0].Value);
         Assert.Null(report.Advanced); // diagnostic avancé retiré en 1.6.4
         Assert.Contains("\"schema\":1", json);
         Assert.Contains("\"flags\":{\"store\":true,\"stats\":false,\"public\":false}", json);
@@ -102,7 +102,7 @@ public class ShareReportTests
         var preview = ShareReportBuilder.Preview(report, new(true, true, true));
         Assert.Contains("Processeur : AMD Ryzen 5 5500 (6 cœurs, 12 fils)", preview);
         Assert.Contains("RAM : 16 Go, 2 barrettes DDR4 à 3600 MT/s, double canal, XMP actif", preview);
-        Assert.Contains("[!] Indexation des jeux : [dossier]", preview);
+        Assert.Contains("[!] Indexation des jeux : [masqué]", preview);
         Assert.DoesNotContain("DIAGNOSTIC AVANCÉ", preview);
         Assert.Contains("Liste publique", preview);
         Assert.DoesNotContain("jeandupont", preview, StringComparison.OrdinalIgnoreCase);

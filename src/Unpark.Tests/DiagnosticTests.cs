@@ -285,6 +285,6 @@ public class DiagnosticAnalyzerTests
 
         var report = DiagnosticAnalyzer.Report(data, sections);
         Assert.Contains("Windows 11 Pro 23H2", report);
-        Assert.StartsWith("**Diagnostic Unpark", report);
+        Assert.StartsWith("**Rapport Unpark", report);
     }
 }

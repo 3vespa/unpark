@@ -4,12 +4,29 @@ namespace Unpark.Core.Sharing;
 
 /// <summary>
 /// Retire d'un texte ce qui pourrait identifier la personne ou son réseau, AVANT l'envoi : chemins de fichiers, adresses IP et MAC,
-/// adresses e-mail, nom du PC, nom d'utilisateur. Le rapport ne contient de toute façon que des champs choisis (ShareReportBuilder) :
-/// ce filtre protège les textes du diagnostic qui citent des dossiers ou des programmes.
+/// adresses e-mail, identifiants Windows (SID), clés de produit, nom du PC, nom d'utilisateur, et les valeurs propres à ce PC
+/// (numéros de série, nom du réseau Wi-Fi) lues seulement pour être masquées. Tout devient « [masqué] ».
+/// Le rapport ne contient de toute façon que des champs choisis (ShareReportBuilder) : ce filtre protège les textes du diagnostic.
 /// </summary>
-public sealed class ShareScrubber(string? machineName, string? userName)
+public sealed class ShareScrubber(string? machineName, string? userName, IEnumerable<string>? secrets = null)
 {
-    public const string Folder = "[dossier]", Ip = "[IP]", Mac = "[MAC]", Pc = "[PC]", User = "[utilisateur]", Email = "[e-mail]";
+    public const string Masked = "[masqué]";
+    public const string Folder = Masked, Ip = Masked, Mac = Masked, Pc = Masked, User = Masked, Email = Masked;
+
+    /// <summary>Serveurs publics mesurés par Unpark (Cloudflare, Google, Quad9) : leur adresse ne dit rien de la personne, elle est gardée.</summary>
+    public static readonly IReadOnlySet<string> PublicServers = new HashSet<string> { "1.1.1.1", "1.0.0.1", "8.8.8.8", "8.8.4.4", "9.9.9.9" };
+
+    /// <summary>Valeurs de remplissage des fabricants (« To be filled by O.E.M. »…) : ce ne sont pas des numéros de série.</summary>
+    private static readonly string[] Filler =
+    [
+        "to be filled by o.e.m.", "default string", "system serial number", "none", "n/a", "not applicable", "not specified", "123456789",
+        "0123456789", "base board serial number", "chassis serial number", "invalid", "unknown",
+    ];
+
+    private readonly IReadOnlyList<string> _secrets = (secrets ?? [])
+        .Select(x => x?.Trim() ?? "")
+        .Where(x => x.Length >= 3 && !Filler.Contains(x, StringComparer.OrdinalIgnoreCase) && x.Distinct().Count() > 1)
+        .Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(x => x.Length).ToList();
 
     // Un chemin peut contenir des espaces (« C:\Users\Jean Dupont\… ») : on retire jusqu'à la ponctuation (; , ( ) « » " :, « — »),
     // quitte à retirer aussi les mots qui suivent ; mieux vaut trop retirer que laisser passer un nom.
@@ -20,10 +37,13 @@ public sealed class ShareScrubber(string? machineName, string? userName)
     // Candidat IPv6 ; gardé seulement s'il contient « :: » ou au moins 3 « : » (une heure « 16:22:04 » n'est pas une adresse).
     private static readonly Regex Ipv6 = new(@"(?<![\w:.])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?:%\w+)?(?![\w:.])", RegexOptions.CultureInvariant);
     private static readonly Regex MacAddress = new(@"\b[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}\b", RegexOptions.CultureInvariant);
+    private static readonly Regex Sid = new(@"\bS-1-\d{1,2}(?:-\d+){1,14}\b", RegexOptions.CultureInvariant);
+    private static readonly Regex ProductKey = new(@"\b[A-Z0-9]{5}(?:-[A-Z0-9]{5}){4}\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
     private static readonly Regex EmailAddress = new(@"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b", RegexOptions.CultureInvariant);
 
     /// <summary>Filtre avec le nom du PC et le nom d'utilisateur de cette session Windows.</summary>
-    public static ShareScrubber ForThisPc() => new(Environment.MachineName, Environment.UserName);
+    /// <param name="secrets">Numéros de série, nom du Wi-Fi… de ce PC (voir <c>WmiHardwareInfoApi.Identifiers</c>), à masquer partout.</param>
+    public static ShareScrubber ForThisPc(IEnumerable<string>? secrets = null) => new(Environment.MachineName, Environment.UserName, secrets);
 
     public string Scrub(string? text)
     {
@@ -32,8 +52,11 @@ public sealed class ShareScrubber(string? machineName, string? userName)
         s = UncPath.Replace(s, Folder);
         s = DrivePath.Replace(s, m => Folder + Trailing(m.Value));
         s = EnvPath.Replace(s, Folder);
+        s = Sid.Replace(s, Masked);
+        s = ProductKey.Replace(s, Masked);
+        foreach (var secret in _secrets) s = Literal(s, secret);
         s = MacAddress.Replace(s, Mac);
-        s = Ipv4.Replace(s, Ip);
+        s = Ipv4.Replace(s, m => PublicServers.Contains(m.Value) ? m.Value : Ip);
         s = Ipv6.Replace(s, m => m.Value.Contains("::") || m.Value.Count(ch => ch == ':') >= 3 ? Ip : m.Value);
         s = Word(s, machineName, Pc);
         s = Word(s, userName, User);
@@ -48,6 +71,10 @@ public sealed class ShareScrubber(string? machineName, string? userName)
         while (end > 0 && trimmed[end - 1] is '.' or ':' or '!' or '?') end--;
         return trimmed[end..] + path[trimmed.Length..];
     }
+
+    /// <summary>Valeur exacte (numéro de série, nom du Wi-Fi), sans tenir compte de la casse, jamais au milieu d'un mot plus long.</summary>
+    private static string Literal(string s, string value) =>
+        Regex.Replace(s, $@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(value)}(?![\p{{L}}\p{{N}}])", Masked, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static string Word(string s, string? word, string replacement)
     {
