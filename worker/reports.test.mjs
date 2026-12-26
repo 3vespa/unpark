@@ -195,6 +195,23 @@ test("affichage sûr : aucun HTML venant d'un rapport, et filtre de secours sur 
   assert.equal(esc(`"'<>&`), "&quot;&#39;&lt;&gt;&amp;");
   assert.equal(scrub("joe@mail.fr 3C:7C:3F:12:AB:CD"), "[masqué] [masqué]");
   assert.equal(scrub("Ping (1.1.1.1), box 192.168.1.1"), "Ping (1.1.1.1), box [masqué]");
+  // Numéros de version de vrais pilotes AMD, NVIDIA, Intel : gardés (bug « pilote [IP] du 06/10/2019 »).
+  for (const v of [
+    "AMD Radeon RX 580 (pilote 27.20.1034.6 du 06/10/2019)",
+    "AMD Radeon RX 7800 XT (pilote 31.0.21921.1000)",
+    "NVIDIA GeForce RTX 4070 (pilote 31.0.15.4601)",
+    "Intel(R) UHD Graphics 630 (pilote 26.20.100.7262)",
+    "Intel(R) Arc(TM) A770 (pilote 31.0.101.5186)",
+    "Pilote chipset AMD : Installé (version 8.11.26.148)",
+    "Wi-Fi Intel AX201, pilote : 22.200.0.6 du 12/04/2023",
+    "Wi-Fi Intel AX201 version 22.250.1.2",
+    "Realtek Audio v6.0.9235.1",
+    "Composant 1.2.3.4.5 installé",
+  ]) assert.equal(scrub(v), v);
+  // Une vraie IP reste masquée, même à côté d'une version.
+  assert.equal(scrub("Box 192.168.1.254 (pilote 31.0.15.4601)"), "Box [masqué] (pilote 31.0.15.4601)");
+  assert.equal(scrub("IP publique 86.245.12.7, pilote 22.200.0.6"), "IP publique [masqué], pilote 22.200.0.6");
+  assert.equal(scrub("Passerelle 10.0.0.138."), "Passerelle [masqué].");
   assert.equal(scrub("SID S-1-5-21-3623811015-3361044348-30300820-1013, clé VK7JG-NPHTM-C97JM-9MPGT-3V66T"), "SID [masqué], clé [masqué]");
 });
 

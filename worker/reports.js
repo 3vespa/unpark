@@ -93,7 +93,17 @@ export function scrub(s) {
     .replace(/\bS-1-\d{1,2}(?:-\d+){1,14}\b/g, MASKED)
     .replace(/\b[A-Za-z0-9]{5}(?:-[A-Za-z0-9]{5}){4}\b/g, MASKED)
     .replace(/\b[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}\b/g, MASKED)
-    .replace(/\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b/g, (ip) => (PUBLIC_SERVERS.has(ip) ? ip : MASKED));
+    .replace(IPV4, maskIpv4);
+}
+
+// Même règle que l'appli (ShareScrubber) : exactement 4 nombres ; gardé si une partie dépasse 255 ou après « pilote », « version », « v »
+// (numéros de version des pilotes AMD 27.20.1034.6, NVIDIA 31.0.15.4601, Intel Wi-Fi 22.200.0.6).
+const IPV4 = /(?<!\d|\d\.)\d+(?:\.\d+){3}(?!\.?\d)/g;
+const VERSION_WORD = /(?:^|[^\p{L}\p{N}])(?:pilotes?|version|v)\s*:?\s*$/iu;
+function maskIpv4(ip, offset, whole) {
+  if (PUBLIC_SERVERS.has(ip)) return ip;
+  if (ip.split(".").some((part) => part.length > 3 || Number(part) > 255)) return ip;
+  return VERSION_WORD.test(whole.slice(Math.max(0, offset - 24), offset)) ? ip : MASKED;
 }
 
 /** Rapport reconstruit champ par champ (jamais l'objet reçu tel quel). Lève Invalid si un champ est inconnu ou incorrect. */

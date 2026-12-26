@@ -21,6 +21,8 @@ Remplacés par « [masqué] » partout dans le rapport (texte copié, envoi, ape
 
 Le filtre de secours du site applique les mêmes règles.
 
+**Correction** : un numéro de version de pilote n'est plus pris pour une adresse IP (« pilote [IP] du 06/10/2019 »). Un nombre à 4 parties reste visible s'il suit « pilote », « version » ou « v », ou si une de ses parties dépasse 255 (ex. AMD 27.20.1034.6, NVIDIA 31.0.15.4601, Intel Wi-Fi 22.200.0.6, chipset AMD 8.11.26.148). Les vraies adresses IP restent masquées. Même règle dans le filtre du site.
+
 ## 1.6.4 (publiée le 26/12/2026)
 
 ### Nouveau : « Avant de jouer »

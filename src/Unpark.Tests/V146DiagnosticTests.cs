@@ -43,7 +43,7 @@ public sealed class V146DiagnosticTests : IDisposable
     public void X3D_a_deux_CCD_sans_pilote_3D_V_Cache_en_rouge_et_seulement_sur_Ryzen_de_bureau()
     {
         var dual = DiagnosticAnalyzer.AmdChipsetCheck(Board("AMD Ryzen 9 7950X3D 16-Core Processor"), new(true, "5.08", false), false).Single();
-        Assert.Equal((DiagStatus.Red, "Pilote 3D V-Cache absent (5.08)"), (dual.Status, dual.Value));
+        Assert.Equal((DiagStatus.Red, "Pilote 3D V-Cache absent (version 5.08)"), (dual.Status, dual.Value));
         Assert.Contains("Mode Jeu", dual.Explanation);
         Assert.IsType<DriverPageAction>(dual.Action);
 

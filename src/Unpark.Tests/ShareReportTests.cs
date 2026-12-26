@@ -25,6 +25,28 @@ public class ShareReportTests
     [InlineData("PC DESKTOP-JEAN42 de JeanDupont", "PC [masqué] de [masqué]")]
     public void Donnees_personnelles_retirees(string input, string expected) => Assert.Equal(expected, Scrubber.Scrub(input));
 
+    // Numéros de version de vrais pilotes : jamais pris pour une adresse IPv4 (bug vu dans un rapport : « pilote [IP] du 06/10/2019 »).
+    [Theory]
+    [InlineData("Carte graphique : AMD Radeon RX 580 (pilote 27.20.1034.6 du 06/10/2019)")]       // AMD Adrenalin 19.10.1
+    [InlineData("Carte graphique : AMD Radeon RX 7800 XT (pilote 31.0.21921.1000)")]               // AMD Adrenalin 24.x
+    [InlineData("Carte graphique : NVIDIA GeForce RTX 4070 (pilote 31.0.15.4601)")]               // NVIDIA 546.01
+    [InlineData("Carte graphique : Intel(R) UHD Graphics 630 (pilote 26.20.100.7262)")]          // Intel, 2019
+    [InlineData("Carte graphique : Intel(R) Arc(TM) A770 (pilote 31.0.101.5186)")]               // Intel Arc
+    [InlineData("Pilote chipset AMD : Installé (version 8.11.26.148)")]                         // toutes les parties ≤ 255 : gardé grâce à « version »
+    [InlineData("Wi-Fi Intel AX201, pilote : 22.200.0.6 du 12/04/2023")]                         // toutes ≤ 255, après « pilote : »
+    [InlineData("Wi-Fi Intel AX201 version 22.250.1.2")]
+    [InlineData("Realtek Audio v6.0.9235.1")]
+    [InlineData("Module 10.0.22621.1 chargé")]                                                     // une partie > 255
+    [InlineData("Composant 1.2.3.4.5 installé")]                                                   // 5 parties : pas une adresse
+    public void Versions_de_pilotes_gardees(string input) => Assert.Equal(input, Scrubber.Scrub(input));
+
+    [Theory]
+    [InlineData("Box 192.168.1.254 (pilote 31.0.15.4601)", "Box [masqué] (pilote 31.0.15.4601)")]
+    [InlineData("IP publique 86.245.12.7, pilote 22.200.0.6", "IP publique [masqué], pilote 22.200.0.6")]
+    [InlineData("Passerelle 10.0.0.138.", "Passerelle [masqué].")]                                // point final de phrase : masquée quand même
+    [InlineData("Serveur DNS 192.168.1.1, puis 1.1.1.1", "Serveur DNS [masqué], puis 1.1.1.1")]
+    public void Vraies_IP_masquees_a_cote_des_versions(string input, string expected) => Assert.Equal(expected, Scrubber.Scrub(input));
+
     [Theory]
     [InlineData("Windows 11 Famille 24H2 (build 26100.2605)")]
     [InlineData("Pilote 32.0.15.6094 du 12/11/2025")]

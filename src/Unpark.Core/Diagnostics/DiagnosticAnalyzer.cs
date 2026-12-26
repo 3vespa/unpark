@@ -851,7 +851,7 @@ public static class DiagnosticAnalyzer
         const string title = "Pilote chipset AMD";
         const string how = "Télécharge « AMD Chipset Software » sur amd.com (Pilotes et assistance → Chipsets → ton chipset), installe-le puis redémarre.";
         var dual = Unpark.Core.Hardware.AmdChipset.IsDualCcdX3D(board.CpuName);
-        var version = amd.Version is { Length: > 0 } v ? $" ({v})" : "";
+        var version = amd.Version is { Length: > 0 } v ? $" (version {v})" : ""; // « version » : jamais pris pour une IP par ShareScrubber
         if (dual && !amd.VCacheDriver)
             return [new DiagCheck(title, DiagStatus.Red, amd.Installed ? "Pilote 3D V-Cache absent" + version : "Non installé",
                 $"Ton {board.CpuName.Trim()} a deux groupes de cœurs, dont un seul a le cache 3D. Sans le pilote « AMD 3D V-Cache Performance Optimizer » " +

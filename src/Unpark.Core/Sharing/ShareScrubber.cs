@@ -33,7 +33,10 @@ public sealed class ShareScrubber(string? machineName, string? userName, IEnumer
     private static readonly Regex DrivePath = new(@"\b[A-Za-z]:\\(?:(?! — )[^\r\n""«»<>|;,():])*", RegexOptions.CultureInvariant);
     private static readonly Regex UncPath = new(@"\\\\[^\s\\""«»<>|;,()]+\\(?:(?! — )[^\r\n""«»<>|;,():])*", RegexOptions.CultureInvariant);
     private static readonly Regex EnvPath = new(@"%[A-Za-z_]+%\\?[^\s""«»<>|;,()]*", RegexOptions.CultureInvariant);
-    private static readonly Regex Ipv4 = new(@"\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b", RegexOptions.CultureInvariant);
+    // Candidat IPv4 : exactement 4 nombres (pas un morceau de « 1.2.3.4.5 »). Gardé tel quel si une partie dépasse 255 ou s'il suit
+    // « pilote », « version » ou « v » : c'est un numéro de version (pilotes AMD 27.20.1034.6, NVIDIA 31.0.15.4601, Intel Wi-Fi 22.200.0.6).
+    private static readonly Regex Ipv4 = new(@"(?<!\d|\d\.)\d+(?:\.\d+){3}(?!\.?\d)", RegexOptions.CultureInvariant);
+    private static readonly Regex VersionWord = new(@"(?:^|[^\p{L}\p{N}])(?:pilotes?|version|v)\s*:?\s*$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
     // Candidat IPv6 ; gardé seulement s'il contient « :: » ou au moins 3 « : » (une heure « 16:22:04 » n'est pas une adresse).
     private static readonly Regex Ipv6 = new(@"(?<![\w:.])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?:%\w+)?(?![\w:.])", RegexOptions.CultureInvariant);
     private static readonly Regex MacAddress = new(@"\b[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}\b", RegexOptions.CultureInvariant);
@@ -56,12 +59,20 @@ public sealed class ShareScrubber(string? machineName, string? userName, IEnumer
         s = ProductKey.Replace(s, Masked);
         foreach (var secret in _secrets) s = Literal(s, secret);
         s = MacAddress.Replace(s, Mac);
-        s = Ipv4.Replace(s, m => PublicServers.Contains(m.Value) ? m.Value : Ip);
+        s = MaskIpv4(s);
         s = Ipv6.Replace(s, m => m.Value.Contains("::") || m.Value.Count(ch => ch == ':') >= 3 ? Ip : m.Value);
         s = Word(s, machineName, Pc);
         s = Word(s, userName, User);
         return s;
     }
+
+    /// <summary>Adresses IPv4 masquées, sauf serveurs publics et numéros de version (partie au-dessus de 255, ou après « pilote », « version », « v »).</summary>
+    private static string MaskIpv4(string s) => Ipv4.Replace(s, m =>
+    {
+        if (PublicServers.Contains(m.Value)) return m.Value;
+        if (m.Value.Split('.').Any(part => part.Length > 3 || int.Parse(part, System.Globalization.CultureInfo.InvariantCulture) > 255)) return m.Value;
+        return VersionWord.IsMatch(s.AsSpan(Math.Max(0, m.Index - 24), Math.Min(m.Index, 24))) ? m.Value : Ip;
+    });
 
     /// <summary>Ponctuation de fin de phrase gardée (« dans C:\Jeux. » → « dans [dossier]. »).</summary>
     private static string Trailing(string path)
