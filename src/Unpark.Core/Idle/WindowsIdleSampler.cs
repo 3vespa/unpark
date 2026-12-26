@@ -19,6 +19,9 @@ namespace Unpark.Core.Idle;
 public static class WindowsIdleSampler
 {
     /// <summary>Attente maximale de la fin des commandes lancées par Unpark (lecture du Diagnostic), puis temps de calme avant de mesurer.</summary>
+    /// <summary>Mesure des processus du noyau sans traces réseau, juste avant l'échantillon.</summary>
+    public static readonly TimeSpan KernelQuietWindow = TimeSpan.FromSeconds(1.5);
+
     public static readonly TimeSpan ChildrenTimeout = TimeSpan.FromSeconds(15), CalmDelay = TimeSpan.FromSeconds(3);
 
     /// <summary>Services de Windows qui téléchargent, avec leur nom lisible (le premier trouvé l'emporte si plusieurs partagent un svchost).</summary>
@@ -50,7 +53,15 @@ public static class WindowsIdleSampler
         var skip = new HashSet<string>(games, StringComparer.OrdinalIgnoreCase);
         var sampleDuration = duration ?? IdleCheck.SampleDuration;
 
-        // 2. Échantillon : processeur, débit total, octets reçus par processus (traces réseau, en parallèle).
+        // 2. Processus du noyau (System…) mesurés d'abord SANS traces réseau : on sait ainsi si c'est la mesure d'Unpark qui les occupe.
+        var quiet = Times(skip, self);
+        var quietWatch = Stopwatch.StartNew();
+        cancel.WaitHandle.WaitOne(KernelQuietWindow);
+        cancel.ThrowIfCancellationRequested();
+        var quietAfter = Times(skip, self);
+        var quietSeconds = quietWatch.Elapsed.TotalSeconds;
+
+        // 3. Échantillon : processeur, débit total, octets reçus par processus (traces réseau, en parallèle).
         var network = Task.Factory.StartNew(() => EtwNetworkTrace.Measure(sampleDuration, cancel), cancel, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         var before = Times(skip, self);
         var bytesBefore = ReceivedBytes();
@@ -65,7 +76,7 @@ public static class WindowsIdleSampler
         catch { received = null; }
         if (received is null) log?.Invoke("Vérification du repos : débit par programme non lu (traces réseau refusées par Windows)");
 
-        // 3. Les processus d'Unpark et ceux qu'il a lancés ne comptent jamais.
+        // 4. Les processus d'Unpark et ceux qu'il a lancés ne comptent jamais.
         var tree = Snapshot();
         var ours = IdleCheck.Descendants(tree.ToDictionary(e => e.Key, e => e.Value.Parent), self);
         if (ours.Count > 0) log?.Invoke($"Vérification du repos : {ours.Count} commande(s) d'Unpark ignorée(s)");
@@ -85,6 +96,13 @@ public static class WindowsIdleSampler
                 if (!closed && before.TryGetValue(p.Id, out var b) && after.TryGetValue(p.Id, out var a))
                 {
                     cpu = 100.0 * (a.Cpu - b.Cpu).TotalSeconds / seconds; // % d'un cœur
+                    if (IdleCheck.IsKernel(name) && quiet.TryGetValue(p.Id, out var qb) && quietAfter.TryGetValue(p.Id, out var qa) && quietSeconds > 0)
+                    {
+                        // Gardé seulement ce qui existe sans les traces d'Unpark (le plus petit des deux).
+                        var without = 100.0 * (qa.Cpu - qb.Cpu).TotalSeconds / quietSeconds;
+                        log?.Invoke($"Vérification du repos : {name} : {without:0} % d'un cœur sans traces réseau, {cpu:0} % avec");
+                        cpu = Math.Min(without, cpu.Value);
+                    }
                     path = a.Path;
                     if (a.Io is { } ioA && b.Io is { } ioB) disk = Math.Max(0, (double)(ioA - ioB)) / seconds / 1_000_000;
                 }

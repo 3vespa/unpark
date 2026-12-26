@@ -42,7 +42,8 @@ public sealed record IdleSample(IReadOnlyList<IdleProcess> Processes, IReadOnlyL
     ulong? TotalMemory = null, ulong? AvailableMemory = null);
 
 /// <summary>Programme qui télécharge, avec son débit.</summary>
-public sealed record DownloadSource(string Name, double Mbps, bool IsLauncher, bool IsWindows, bool IsSync = false);
+/// <param name="Process">Nom du processus (null pour un service de Windows ou un programme déjà fermé).</param>
+public sealed record DownloadSource(string Name, double Mbps, bool IsLauncher, bool IsWindows, bool IsSync = false, string? Process = null);
 
 /// <summary>Ce qui fausserait une mesure (ou gênerait en jeu).</summary>
 /// <param name="Blocking">Empêche de continuer (jeu ouvert : règle anti-triche d'Unpark).</param>
@@ -155,144 +156,243 @@ public static class IdleCheck
 
     private const string NoWindowAdvice = " Il n'a pas de fenêtre : ferme-le depuis son icône près de l'horloge.";
 
-    public static IReadOnlyList<IdleBlocker> Find(IdleSample s, IdleMode mode = IdleMode.Diagnostic)
-    {
-        var bg = mode == IdleMode.BeforeGaming;
-        var list = new List<IdleBlocker>();
-        var used = new HashSet<int>();
-        var byName = s.Processes.GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
-        List<IdleProcess> Named(string name) => byName.TryGetValue(name, out var l) ? l : [];
-        double Cpu(IEnumerable<IdleProcess> ps) => ps.Sum(p => p.CpuPercent ?? 0);
-        long Mem(IEnumerable<IdleProcess> ps) => ps.Sum(p => p.MemoryBytes ?? 0);
-        // Un jeu ouvert : ses lanceurs ne sont jamais proposés à la fermeture.
-        var gameRunning = s.RunningGames.Count > 0;
-        IReadOnlyList<int> Close(string name, IReadOnlyList<IdleProcess> ps) =>
-            gameRunning && Launchers.Any(l => l.Process.Equals(name, StringComparison.OrdinalIgnoreCase)) ? [] : Closable(ps, s.WindowsDirectory);
-        string WithNoWindow(string advice, IReadOnlyList<IdleProcess> ps, IReadOnlyList<int> close) =>
-            close.Count == 0 && ps.Any(p => !p.HasWindow && p.Path is not null && !p.IsService && !IsSystem(p, s.WindowsDirectory)) ? advice + NoWindowAdvice : advice;
+    /// <summary>Processus du noyau : signalés seulement s'ils prennent au moins un cœur entier pendant toute la mesure.</summary>
+    public static IReadOnlyList<string> KernelProcesses { get; } = ["System", "Registry", "Memory Compression", "MemCompression", "Secure System", "Interrupts"];
+    public const double KernelCpuPercent = 100;
 
-        // 1. Jeu ouvert. Diagnostic : bloquant, sans « Fermer » ni « Continuer quand même ». Avant de jouer : affiché seulement.
+    public static bool IsKernel(string name) => KernelProcesses.Any(k => k.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    public static IReadOnlyList<IdleBlocker> Find(IdleSample s, IdleMode mode = IdleMode.Diagnostic) =>
+        mode == IdleMode.BeforeGaming ? FindBeforeGaming(s) : FindDiagnostic(s);
+
+    private sealed class Ctx(IdleSample s)
+    {
+        public readonly IdleSample S = s;
+        public readonly HashSet<int> Used = [];
+        private readonly Dictionary<string, List<IdleProcess>> _byName =
+            s.Processes.GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+        public List<IdleProcess> Named(string name) => _byName.TryGetValue(name, out var l) ? l : [];
+        public bool GameRunning => S.RunningGames.Count > 0;
+
+        /// <summary>Un jeu ouvert : ses lanceurs ne sont jamais proposés à la fermeture.</summary>
+        public IReadOnlyList<int> Close(string name, IReadOnlyList<IdleProcess> ps) =>
+            GameRunning && Launchers.Any(l => l.Process.Equals(name, StringComparison.OrdinalIgnoreCase)) ? [] : Closable(ps, S.WindowsDirectory);
+
+        public string WithNoWindow(string advice, IReadOnlyList<IdleProcess> ps, IReadOnlyList<int> close) =>
+            close.Count == 0 && ps.Any(p => !p.HasWindow && p.Path is not null && !p.IsService && !IsSystem(p, S.WindowsDirectory)) ? advice + NoWindowAdvice : advice;
+    }
+
+    private static double Cpu(IEnumerable<IdleProcess> ps) => ps.Sum(p => p.CpuPercent ?? 0);
+    private static long Mem(IEnumerable<IdleProcess> ps) => ps.Sum(p => p.MemoryBytes ?? 0);
+    private static double CpuLimit(string name, double limit) => IsKernel(name) ? KernelCpuPercent : limit;
+
+    /// <summary>Vérification du repos avant le Test de latence : une ligne par gêneur.</summary>
+    private static IReadOnlyList<IdleBlocker> FindDiagnostic(IdleSample s)
+    {
+        var c = new Ctx(s);
+        var list = new List<IdleBlocker>();
+
+        // 1. Jeu ouvert : bloquant, sans « Fermer » ni « Continuer quand même » (Unpark ne touche jamais au processus d'un jeu).
         foreach (var game in s.RunningGames.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            list.Add(bg
-                ? new(IdleKind.Game, $"Jeu ouvert : {game}", "Unpark ne touche jamais au jeu ni à son lanceur.", Blocking: false, [])
-                : new(IdleKind.Game, $"Jeu ouvert : {game}", "Ferme le jeu, puis relance.", Blocking: true, []));
-            foreach (var p in Named(game)) used.Add(p.Id);
+            list.Add(new(IdleKind.Game, $"Jeu ouvert : {game}", "Ferme le jeu, puis relance.", Blocking: true, []));
+            foreach (var p in c.Named(game)) c.Used.Add(p.Id);
         }
 
         // 2. Machine virtuelle (ou WSL) allumée.
-        foreach (var vm in VirtualMachines.Where(v => Named(v).Count > 0))
+        foreach (var vm in VirtualMachines.Where(v => c.Named(v).Count > 0))
         {
-            var wsl = vm.StartsWith("vmmem", StringComparison.OrdinalIgnoreCase);
-            var mem = Mem(Named(vm));
-            var size = bg && mem > 0 ? $" : {Size(mem)}" : "";
-            list.Add(new(IdleKind.VirtualMachine, (wsl ? "Machine virtuelle ou WSL allumée" : $"Machine virtuelle allumée ({vm})") + size,
-                wsl ? "Arrête ta machine virtuelle (WSL : « wsl --shutdown »)." : "Arrête ta machine virtuelle.", false, []));
-            foreach (var p in Named(vm)) used.Add(p.Id);
+            list.Add(VmBlocker(vm, null));
+            foreach (var p in c.Named(vm)) c.Used.Add(p.Id);
         }
 
-        // 3. Navigateurs lourds (nombre de processus, processeur et, avant de jouer, mémoire).
+        // 3. Navigateurs lourds.
         foreach (var (process, name) in Browsers)
         {
-            var ps = Named(process);
+            var ps = c.Named(process);
             if (ps.Count == 0) continue;
-            foreach (var p in ps) used.Add(p.Id);
+            foreach (var p in ps) c.Used.Add(p.Id);
             var cpu = Cpu(ps);
-            var mem = Mem(ps);
-            var heavyMemory = bg && mem >= MemoryHogGb * Gb;
-            if (ps.Count < BrowserHeavyProcesses && cpu < BrowserHeavyCpuPercent && !heavyMemory) continue;
-            var why = bg && mem > 0 ? $"{Size(mem)}, {ps.Count} processus"
-                : ps.Count >= BrowserHeavyProcesses ? $"{ps.Count} processus (onglets, extensions)" : $"{cpu:0} % d'un cœur";
-            var close = Close(process, ps);
-            list.Add(new(IdleKind.Browser, $"{name} ({why})", WithNoWindow("Ferme-le, ou au moins les onglets avec des vidéos.", ps, close), false, close, process));
+            if (ps.Count < BrowserHeavyProcesses && cpu < BrowserHeavyCpuPercent) continue;
+            var why = ps.Count >= BrowserHeavyProcesses ? $"{ps.Count} processus (onglets, extensions)" : $"{cpu:0} % d'un cœur";
+            var close = c.Close(process, ps);
+            list.Add(new(IdleKind.Browser, $"{name} ({why})", c.WithNoWindow("Ferme-le, ou au moins les onglets avec des vidéos.", ps, close), false, close, process));
         }
 
-        // 4. Windows Update qui installe.
-        var update = WindowsUpdateProcesses.SelectMany(Named).ToList();
-        foreach (var p in update) used.Add(p.Id);
-        if (Cpu(update) >= UpdateCpuPercent || Named("TiWorker").Count > 0)
-            list.Add(bg
-                ? new(IdleKind.WindowsUpdate, "Windows Update installe des mises à jour",
-                    "Laisse-le finir avant de jouer, ou suspends les mises à jour pendant une semaine dans Paramètres → Windows Update.", false, [], null, WindowsUpdateUri)
-                : new(IdleKind.WindowsUpdate, "Windows Update installe des mises à jour", "Attends la fin (Paramètres → Windows Update), puis relance.", false, []));
-
-        // 5. Analyse Microsoft Defender : affichée seulement, jamais arrêtée.
-        var defender = DefenderProcesses.SelectMany(Named).ToList();
-        foreach (var p in defender) used.Add(p.Id);
-        if (Named("MpCmdRun").Count > 0 || Cpu(defender) >= DefenderCpuPercent)
-            list.Add(new(IdleKind.DefenderScan, "Microsoft Defender analyse le PC",
-                bg ? "Laisse-le finir : Unpark ne l'arrête jamais." : "Attends la fin de l'analyse (Sécurité Windows), puis relance.", false, []));
+        // 4. Windows Update qui installe ; 5. analyse Defender.
+        if (UpdateRunning(c)) list.Add(new(IdleKind.WindowsUpdate, "Windows Update installe des mises à jour", "Attends la fin (Paramètres → Windows Update), puis relance.", false, []));
+        if (DefenderRunning(c)) list.Add(new(IdleKind.DefenderScan, "Microsoft Defender analyse le PC", "Attends la fin de l'analyse (Sécurité Windows), puis relance.", false, []));
 
         // 6. Téléchargement en cours : par programme (traces réseau de Windows), sinon « source inconnue ».
-        var downloading = new HashSet<int>();
         if (s.DownloadMbps is { } mbps && mbps >= DownloadMbps)
         {
             var sources = DownloadSources(s);
-            foreach (var id in DownloadPids(s)) downloading.Add(id);
             var label = sources.Count > 0 ? string.Join(", ", sources.Select(x => $"{x.Name} ({Rate(x.Mbps)})")) : "source inconnue";
-            var steam = sources.Any(x => x.Name == "Steam");
-            var advice = steam ? "Mets le téléchargement en pause dans Steam (page Téléchargements)."
-                : sources.Any(x => x.IsLauncher) ? "Mets le téléchargement en pause dans le lanceur" + (bg ? "." : ", puis relance.")
-                : sources.Any(x => x.IsWindows) ? (bg ? "Windows télécharge des mises à jour : laisse-le finir, ou suspends-les pendant une semaine dans Paramètres → Windows Update."
-                    : "Windows télécharge des mises à jour (Windows Update ou Microsoft Store) : attends la fin, puis relance.")
+            var advice = sources.Any(x => x.Name == "Steam") ? "Mets le téléchargement en pause dans Steam (page Téléchargements), puis relance."
+                : sources.Any(x => x.IsLauncher) ? "Mets le téléchargement en pause dans le lanceur, puis relance."
+                : sources.Any(x => x.IsWindows) ? "Windows télécharge des mises à jour (Windows Update ou Microsoft Store) : attends la fin, puis relance."
                 : sources.Any(x => x.IsSync) ? "Mets la synchronisation en pause : clic sur son icône près de l'horloge."
                 : "Attends la fin du téléchargement, ou mets-le en pause.";
-            var pause = !bg ? null : steam ? SteamDownloadsUri : sources.Any(x => x.IsWindows) && !sources.Any(x => x.IsLauncher) ? WindowsUpdateUri : null;
-            list.Add(new(IdleKind.Download, $"Téléchargement en cours ({Rate(mbps)}) : {label}", advice, false, [], null, pause));
+            list.Add(new(IdleKind.Download, $"Téléchargement en cours ({Rate(mbps)}) : {label}", advice, false, []));
         }
 
         // 7. Programmes qui prennent du processeur en continu (hors tolérés et déjà comptés).
-        var cpuLimit = bg ? BeforeGamingCpuPercent : CpuHogPercent;
-        foreach (var g in s.Processes.Where(p => !used.Contains(p.Id)).GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase))
+        foreach (var g in s.Processes.Where(p => !c.Used.Contains(p.Id)).GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase))
         {
             var ps = g.ToList();
             var cpu = Cpu(ps);
-            if (cpu < cpuLimit || IsTolerated(g.Key, ps)) continue;
-            foreach (var p in ps) used.Add(p.Id);
+            if (cpu < CpuLimit(g.Key, CpuHogPercent) || IsTolerated(g.Key, ps)) continue;
             if (IsSystem(ps[0], s.WindowsDirectory))
-                list.Add(new(IdleKind.SystemBusy, $"Windows travaille en fond ({g.Key}, {cpu:0} % d'un cœur{LaunchedBy(ps)})",
-                    bg ? "Windows termine une tâche : attends quelques minutes si tu peux." : "Attends quelques minutes que Windows termine, puis relance.", false, []));
+                list.Add(new(IdleKind.SystemBusy, $"Windows travaille en fond ({g.Key}, {cpu:0} % d'un cœur{LaunchedBy(ps)})", "Attends quelques minutes que Windows termine, puis relance.", false, []));
             else
             {
-                var close = Close(g.Key, ps);
-                var setup = IsInstaller(g.Key) ? "Installation ou mise à jour en cours : " : "";
-                list.Add(new(IdleKind.CpuHog, $"{setup}{g.Key} ({cpu:0} % d'un cœur{LaunchedBy(ps)})",
-                    WithNoWindow(setup.Length > 0 ? "Laisse-la finir avant de jouer." : "Ce programme travaille en continu : ferme-le s'il ne sert pas.", ps, close), false, close, g.Key));
-            }
-        }
-        if (!bg) return list;
-
-        // 8. Avant de jouer : mémoire (programmes lourds ; les 3 plus gros si la RAM libre est basse).
-        var lowMemory = s.TotalMemory is > 0 && s.AvailableMemory is { } free && free < LowFreeMemoryShare * s.TotalMemory.Value;
-        var heavy = s.Processes.Where(p => !used.Contains(p.Id) && p.MemoryBytes is > 0)
-            .GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
-            .Where(g => !IsTolerated(g.Key, g.ToList()) && !IsSystem(g.First(), s.WindowsDirectory) && !g.All(p => p.IsService))
-            .Select(g => (g.Key, Ps: g.ToList(), Mem: Mem(g)))
-            .OrderByDescending(x => x.Mem).ToList();
-        foreach (var (i, x) in heavy.Select((x, i) => (i, x)))
-        {
-            if (x.Mem < MemoryHogGb * Gb && !(lowMemory && i < MemoryTopCount && x.Mem >= MemoryTopGb * Gb)) continue;
-            foreach (var p in x.Ps) used.Add(p.Id);
-            var close = Close(x.Key, x.Ps);
-            list.Add(new(IdleKind.MemoryHog, $"{x.Key} : {Size(x.Mem)}", WithNoWindow("Ferme-le s'il ne sert pas pendant la partie.", x.Ps, close), false, close, x.Key));
-        }
-
-        // 9. Avant de jouer : disque (lectures et écritures). Les programmes qui téléchargent sont déjà dans « Connexion ».
-        foreach (var g in s.Processes.Where(p => !used.Contains(p.Id) && !downloading.Contains(p.Id) && p.DiskMBps is > 0)
-                     .GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase))
-        {
-            var ps = g.ToList();
-            var rate = ps.Sum(p => p.DiskMBps ?? 0);
-            if (rate < DiskHeavyMBps || IsTolerated(g.Key, ps)) continue;
-            if (IsSystem(ps[0], s.WindowsDirectory))
-                list.Add(new(IdleKind.DiskHeavy, $"Windows lit ou écrit beaucoup ({g.Key}, {MBps(rate)})", "Indexation, mise à jour ou maintenance : attends quelques minutes si tu peux.", false, []));
-            else
-            {
-                var close = Close(g.Key, ps);
-                list.Add(new(IdleKind.DiskHeavy, $"{g.Key} lit ou écrit beaucoup ({MBps(rate)})", WithNoWindow("Mise à jour ou synchronisation en cours : mets-la en pause ou ferme-le s'il ne sert pas.", ps, close), false, close, g.Key));
+                var close = c.Close(g.Key, ps);
+                list.Add(new(IdleKind.CpuHog, $"{DisplayName(g.Key)} ({cpu:0} % d'un cœur{LaunchedBy(ps)})",
+                    c.WithNoWindow("Ce programme travaille en continu : ferme-le s'il ne sert pas.", ps, close), false, close, g.Key));
             }
         }
         return list;
+    }
+
+    private static IdleBlocker VmBlocker(string vm, long? memory)
+    {
+        var wsl = vm.StartsWith("vmmem", StringComparison.OrdinalIgnoreCase);
+        var size = memory is > 0 ? $" : {Size(memory.Value)}" : "";
+        return new(IdleKind.VirtualMachine, (wsl ? "Machine virtuelle ou WSL allumée" : $"Machine virtuelle allumée ({vm})") + size,
+            wsl ? "Arrête ta machine virtuelle (WSL : « wsl --shutdown »)." : "Arrête ta machine virtuelle.", false, []);
+    }
+
+    private static bool UpdateRunning(Ctx c)
+    {
+        var update = WindowsUpdateProcesses.SelectMany(c.Named).ToList();
+        foreach (var p in update) c.Used.Add(p.Id);
+        return Cpu(update) >= UpdateCpuPercent || c.Named("TiWorker").Count > 0;
+    }
+
+    private static bool DefenderRunning(Ctx c)
+    {
+        var defender = DefenderProcesses.SelectMany(c.Named).ToList();
+        foreach (var p in defender) c.Used.Add(p.Id);
+        return c.Named("MpCmdRun").Count > 0 || Cpu(defender) >= DefenderCpuPercent;
+    }
+
+    /// <summary>
+    /// Avant de jouer : une seule carte par programme, qui réunit tout ce qu'il fait (« Brave : 2,4 Go · télécharge à 3,8 Mo/s »),
+    /// rangée dans la partie de sa gêne principale (connexion, puis mémoire, processeur, disque).
+    /// </summary>
+    private static IReadOnlyList<IdleBlocker> FindBeforeGaming(IdleSample s)
+    {
+        var c = new Ctx(s);
+        var list = new List<IdleBlocker>();
+
+        // Jeu ouvert : affiché seulement, jamais bloquant ni touché.
+        foreach (var game in s.RunningGames.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            list.Add(new(IdleKind.Game, $"Jeu ouvert : {game}", "Unpark ne touche jamais au jeu ni à son lanceur.", Blocking: false, []));
+            foreach (var p in c.Named(game)) c.Used.Add(p.Id);
+        }
+        foreach (var vm in VirtualMachines.Where(v => c.Named(v).Count > 0))
+        {
+            list.Add(VmBlocker(vm, Mem(c.Named(vm))));
+            foreach (var p in c.Named(vm)) c.Used.Add(p.Id);
+        }
+        if (UpdateRunning(c))
+            list.Add(new(IdleKind.WindowsUpdate, "Windows Update installe des mises à jour",
+                "Laisse-le finir avant de jouer, ou suspends les mises à jour pendant une semaine dans Paramètres → Windows Update.", false, [], null, WindowsUpdateUri));
+        if (DefenderRunning(c))
+            list.Add(new(IdleKind.DefenderScan, "Microsoft Defender analyse le PC", "Laisse-le finir : Unpark ne l'arrête jamais.", false, []));
+
+        // Téléchargements : ceux des programmes vont dans leur carte ; Windows, programmes protégés ou inconnus : une carte à part.
+        var downloadOn = s.DownloadMbps is { } total && total >= DownloadMbps;
+        var sources = downloadOn ? DownloadSources(s) : [];
+        var downloading = downloadOn ? DownloadPids(s) : new HashSet<int>();
+        bool OwnCard(DownloadSource x) => x.Process is { } proc && !x.IsWindows && c.Named(proc) is { Count: > 0 } ps
+                                          && !IsTolerated(proc, ps) && !IsSystem(ps[0], s.WindowsDirectory) && ps.Any(p => !c.Used.Contains(p.Id));
+        var byProgram = sources.Where(OwnCard).ToDictionary(x => x.Process!, StringComparer.OrdinalIgnoreCase);
+        var others = sources.Where(x => !OwnCard(x)).ToList();
+        if (downloadOn && (others.Count > 0 || byProgram.Count == 0))
+        {
+            var windows = others.Any(x => x.IsWindows);
+            list.Add(new(IdleKind.Download,
+                others.Count > 0 ? "Téléchargement en cours : " + string.Join(", ", others.Select(x => $"{x.Name} ({Rate(x.Mbps)})"))
+                    : $"Téléchargement en cours ({Rate(s.DownloadMbps!.Value)}) : source inconnue",
+                windows ? "Windows télécharge des mises à jour : laisse-le finir, ou suspends-les pendant une semaine dans Paramètres → Windows Update."
+                    : "Attends la fin du téléchargement, ou mets-le en pause.",
+                false, [], null, windows ? WindowsUpdateUri : null));
+        }
+
+        // Programmes : une carte chacun.
+        var lowMemory = s.TotalMemory is > 0 && s.AvailableMemory is { } free && free < LowFreeMemoryShare * s.TotalMemory.Value;
+        var groups = s.Processes.Where(p => !c.Used.Contains(p.Id)).GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(g => (Name: g.Key, Ps: g.ToList())).ToList();
+        var memoryRank = groups.Where(g => !IsTolerated(g.Name, g.Ps) && !IsSystem(g.Ps[0], s.WindowsDirectory) && Mem(g.Ps) > 0)
+            .OrderByDescending(g => Mem(g.Ps)).Select((g, i) => (g.Name, i)).ToDictionary(x => x.Name, x => x.i, StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, ps) in groups)
+        {
+            if (IsTolerated(name, ps)) continue;
+            var cpu = Cpu(ps);
+            var mem = Mem(ps);
+            var disk = ps.Any(p => downloading.Contains(p.Id)) ? 0 : ps.Sum(p => p.DiskMBps ?? 0);
+            if (IsSystem(ps[0], s.WindowsDirectory))
+            {
+                var cpuOn = cpu >= CpuLimit(name, CpuHogPercent);
+                var diskOn = disk >= DiskHeavyMBps;
+                if (!cpuOn && !diskOn) continue;
+                var facts = new List<string>();
+                if (cpuOn) facts.Add($"{cpu:0} % d'un cœur");
+                if (diskOn) facts.Add($"lit ou écrit {MBps(disk)}");
+                list.Add(new(cpuOn ? IdleKind.SystemBusy : IdleKind.DiskHeavy, $"Windows travaille en fond ({name} : {string.Join(" · ", facts)}{LaunchedBy(ps)})",
+                    "Indexation, mise à jour ou maintenance : attends quelques minutes si tu peux.", false, []));
+                continue;
+            }
+
+            var browser = Browsers.FirstOrDefault(b => b.Process.Equals(name, StringComparison.OrdinalIgnoreCase)).Name;
+            var dl = byProgram.GetValueOrDefault(name);
+            var memOn = browser is not null
+                ? ps.Count >= BrowserHeavyProcesses || cpu >= BrowserHeavyCpuPercent || mem >= MemoryHogGb * Gb
+                : mem >= MemoryHogGb * Gb || (lowMemory && memoryRank.GetValueOrDefault(name, int.MaxValue) < MemoryTopCount && mem >= MemoryTopGb * Gb);
+            var cpuOnP = cpu >= BeforeGamingCpuPercent;
+            var diskOnP = disk >= DiskHeavyMBps;
+            if (dl is null && !memOn && !cpuOnP && !diskOnP) continue;
+
+            var parts = new List<string>();
+            var installer = cpuOnP && IsInstaller(name);
+            if (installer) parts.Add("installation ou mise à jour en cours");
+            if (dl is not null) parts.Add($"télécharge à {Rate(dl.Mbps)}");
+            if (memOn && mem > 0) parts.Add(Size(mem) + (browser is not null ? $" ({ps.Count} processus)" : ""));
+            else if (memOn) parts.Add($"{ps.Count} processus");
+            if (cpuOnP) parts.Add($"{cpu:0} % d'un cœur");
+            if (diskOnP) parts.Add($"lit ou écrit {MBps(disk)}");
+
+            var kind = dl is not null ? IdleKind.Download : memOn ? (browser is not null ? IdleKind.Browser : IdleKind.MemoryHog)
+                : cpuOnP ? IdleKind.CpuHog : IdleKind.DiskHeavy;
+            var advice = kind switch
+            {
+                IdleKind.Download when dl!.Name == "Steam" => "Mets le téléchargement en pause dans Steam (page Téléchargements).",
+                IdleKind.Download when dl!.IsLauncher => "Mets le téléchargement en pause dans le lanceur.",
+                IdleKind.Download when dl!.IsSync => "Mets la synchronisation en pause : clic sur son icône près de l'horloge.",
+                IdleKind.Download => "Attends la fin du téléchargement, mets-le en pause, ou ferme le programme s'il ne sert pas.",
+                IdleKind.Browser => "Ferme-le, ou au moins les onglets avec des vidéos.",
+                IdleKind.MemoryHog => "Ferme-le s'il ne sert pas pendant la partie.",
+                IdleKind.CpuHog when installer => "Laisse-la finir avant de jouer.",
+                IdleKind.CpuHog => "Ce programme travaille en continu : ferme-le s'il ne sert pas.",
+                _ => "Mise à jour ou synchronisation en cours : mets-la en pause ou ferme-le s'il ne sert pas.",
+            };
+            var close = c.Close(name, ps);
+            var launched = cpuOnP && dl is null && !memOn ? LaunchedBy(ps) : "";
+            list.Add(new(kind, $"{browser ?? DisplayName(name)} : {string.Join(" · ", parts)}{launched}", c.WithNoWindow(advice, ps, close), false, close, name,
+                dl?.Name == "Steam" ? SteamDownloadsUri : null));
+        }
+        return list;
+    }
+
+    /// <summary>Nom affiché : nom connu (« Google Chrome », « Steam »…), sinon le nom du processus avec sa majuscule (« Brave »).</summary>
+    public static string DisplayName(string process)
+    {
+        var known = Browsers.Concat(Launchers).Concat(SyncApps).Concat(Torrents)
+            .FirstOrDefault(x => x.Process.Equals(process, StringComparison.OrdinalIgnoreCase)).Name;
+        if (known is not null) return known;
+        return process.Length == 0 ? process : char.ToUpper(process[0], Fr) + process[1..];
     }
 
     private const double Gb = 1024d * 1024 * 1024;
@@ -322,8 +422,8 @@ public static class IdleCheck
         return n == 0 ? "Prêt à jouer" : n == 1 ? "1 chose peut te gêner" : $"{n} choses peuvent te gêner";
     }
 
-    /// <summary>Débit lisible : Mo/s à partir de 1 Mo/s, sinon Mbit/s.</summary>
-    public static string Rate(double mbps) => mbps >= 8 ? $"{mbps / 8:0.#} Mo/s" : $"{mbps:0.#} Mbit/s";
+    /// <summary>Débit lisible, toujours en Mo/s (« 4,3 Mo/s », « 0,3 Mo/s »).</summary>
+    public static string Rate(double mbps) => (mbps / 8).ToString(mbps / 8 >= 0.1 ? "0.#" : "0.##", Fr) + " Mo/s";
 
     /// <summary>Seuils pour nommer un programme qui télécharge : au moins 0,5 Mbit/s et 20 % du débit mesuré par programme.</summary>
     public const double DownloadSourceMinMbps = 0.5, DownloadSourceShare = 0.2;
@@ -344,17 +444,17 @@ public static class IdleCheck
             .GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
             .Select(g => new DownloadSource(
                 g.Key.Equals("svchost", StringComparison.OrdinalIgnoreCase) ? "service de Windows (svchost)"
-                    : SyncApps.Concat(Torrents).FirstOrDefault(a => a.Process.Equals(g.Key, StringComparison.OrdinalIgnoreCase)).Name ?? g.Key,
+                    : g.Any(x => x.Windows) || g.Key == "programme déjà fermé" ? g.Key : DisplayName(g.Key),
                 g.Sum(x => x.Value) * 8 / s.SampleSeconds / 1_000_000,
                 Launchers.Any(l => l.Process.Equals(g.Key, StringComparison.OrdinalIgnoreCase)),
                 g.Any(x => x.Windows),
-                SyncApps.Any(a => a.Process.Equals(g.Key, StringComparison.OrdinalIgnoreCase))))
+                SyncApps.Any(a => a.Process.Equals(g.Key, StringComparison.OrdinalIgnoreCase)),
+                g.Any(x => x.Windows) || g.Key == "programme déjà fermé" ? null : g.Key))
             .ToList();
         var total = groups.Sum(x => x.Mbps);
         if (total <= 0) return [];
         return groups.Where(x => x.Mbps >= DownloadSourceMinMbps && x.Mbps >= DownloadSourceShare * total)
             .OrderByDescending(x => x.Mbps).Take(3)
-            .Select(x => x.IsLauncher ? x with { Name = Launchers.First(l => l.Process.Equals(x.Name, StringComparison.OrdinalIgnoreCase)).Name } : x)
             .ToList();
     }
 
@@ -370,7 +470,8 @@ public static class IdleCheck
 
     /// <summary>« , lancé par X » quand le parent est un programme (pas Windows : explorer, services…).</summary>
     private static string LaunchedBy(IReadOnlyList<IdleProcess> ps) =>
-        ps.Select(p => p.Parent).FirstOrDefault(n => n is not null && !SystemProcesses.Any(x => x.Equals(n, StringComparison.OrdinalIgnoreCase))) is { } parent
+        ps.Select(p => p.Parent).FirstOrDefault(n => n is not null && !n.StartsWith('[') && !IsKernel(n)
+                                                      && !SystemProcesses.Any(x => x.Equals(n, StringComparison.OrdinalIgnoreCase))) is { } parent
             ? $", lancé par {parent}" : "";
 
     /// <summary>

@@ -12,6 +12,8 @@ Bouton **« Avant de jouer »** en haut du Bilan : en environ 4 secondes, ce qui
 - **Mémoire** : la RAM libre (« avant → maintenant » après une fermeture), les programmes de plus de 1,5 Go (les 3 plus gros dès 800 Mo si la RAM libre passe sous 25 %), une machine virtuelle ou WSL allumée, un navigateur lourd.
 - **Processeur** : ce qui travaille en continu (plus de 10 % d'un cœur), un installateur ou une mise à jour en cours, Windows Update qui installe, une analyse Defender (affichée seulement, jamais arrêtée).
 - **Disque** : ce qui lit ou écrit plus de 20 Mo/s (mise à jour, indexation, synchronisation). Un programme qui télécharge n'apparaît qu'une fois, dans « Connexion ».
+- **Une seule carte par programme** : s'il apparaît dans plusieurs parties, tout est réuni (« Brave : télécharge à 3,8 Mo/s · 2,4 Go ») avec un seul « Fermer ». La carte est rangée dans la partie de sa gêne principale (connexion, puis mémoire, processeur, disque).
+- Débits toujours en Mo/s, et noms des programmes avec leur majuscule (« Brave », pas « brave »).
 - Résumé « Prêt à jouer » ou « 3 choses peuvent te gêner », et « Revérifier ».
 - « Fermer » demande seulement la fermeture, comme ✕ ; un programme sans fenêtre se ferme depuis son icône près de l'horloge. « Mettre en pause » ouvre la page officielle (Téléchargements de Steam, Paramètres → Windows Update) : Unpark ne suspend rien lui-même.
 - Jamais proposés à la fermeture : Windows et ses services, l'antivirus (Defender, Avast, AVG, Kaspersky, Norton, Bitdefender, ESET, Malwarebytes…), l'anti-triche, les logiciels des pilotes (NVIDIA, AMD, Realtek, Intel), les logiciels RGB et de périphériques, Discord, le jeu ouvert et les lanceurs pendant qu'un jeu est ouvert. Un jeu ouvert n'empêche pas la vérification : il est seulement affiché.
@@ -28,6 +30,7 @@ Un seul bouton « Lancer le diagnostic (≈ 1 min) ». Tout reste en lecture seu
   - « Continuer quand même » : le résultat porte la mention « Mesuré avec des programmes en arrière-plan, résultat moins fiable ».
   - Les commandes lancées par Unpark ne comptent jamais : la vérification attend qu'elles soient terminées, puis 3 secondes de calme, avant de mesurer.
   - Un programme qui prend du processeur indique qui l'a lancé (« lancé par … »), sauf si c'est Windows.
+  - « System » et les autres processus du noyau ne sont signalés que s'ils prennent **plus d'un cœur entier** pendant toute la mesure. Ils sont mesurés d'abord sans les traces réseau d'Unpark, puis avec : seule la plus petite valeur compte, et les deux sont écrites dans le journal. « lancé par [System Process] » n'est plus jamais affiché.
   - Un téléchargement indique quel programme reçoit les données (Steam, Windows Update…), grâce aux traces réseau de Windows (sans pilote) ; sinon « source inconnue ».
 - **Test de latence (30 secondes)**, avec « Ne touche pas au PC pendant 30 secondes » et un compte à rebours. Il s'arrête si un jeu est lancé pendant la mesure.
   - **Pilotes (DPC/ISR)** par les traces ETW de Windows, comme LatencyMon, avec le pilote le plus lent nommé et un conseil.

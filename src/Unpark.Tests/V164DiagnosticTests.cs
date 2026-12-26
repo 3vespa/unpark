@@ -189,7 +189,7 @@ public sealed class V164DiagnosticTests
         Assert.Contains("icône près de l'horloge", tray.Advice);
         // Navigateur : mémoire et nombre de processus.
         var chrome = Enumerable.Range(0, 6).Select(i => P("chrome", 0.1, window: i == 0) with { MemoryBytes = 400 * Mo });
-        Assert.Equal("Google Chrome (2,3 Go, 6 processus)", Assert.Single(Bg(chrome)).Label);
+        Assert.Equal("Google Chrome : 2,3 Go (6 processus)", Assert.Single(Bg(chrome)).Label);
     }
 
     [Fact]
@@ -206,7 +206,7 @@ public sealed class V164DiagnosticTests
     {
         Assert.Single(Bg([P("Overwolf", 12, window: true)]));
         Assert.Empty(Find([P("Overwolf", 12, window: true)])); // Diagnostic : seuil de 20 %
-        Assert.StartsWith("Installation ou mise à jour en cours", Assert.Single(Bg([P("GameSetup", 30, window: true)])).Label);
+        Assert.Equal("GameSetup : installation ou mise à jour en cours · 30 % d'un cœur", Assert.Single(Bg([P("GameSetup", 30, window: true)])).Label);
         var defender = Assert.Single(Bg([P("MsMpEng", 60, service: true)]));
         Assert.Equal((IdleKind.DefenderScan, false, false), (defender.Kind, defender.CanClose, defender.CanPause));
         var update = Assert.Single(Bg([P("TiWorker", 2, path: $@"{Win}\WinSxS\TiWorker.exe", service: true)]));
@@ -218,7 +218,7 @@ public sealed class V164DiagnosticTests
     {
         var sync = P("Dropbox", 1, window: true) with { DiskMBps = 45 };
         var b = Assert.Single(Bg([sync]));
-        Assert.Equal((IdleKind.DiskHeavy, IdleCategory.Disk, "Dropbox lit ou écrit beaucoup (45 Mo/s)"), (b.Kind, b.Category, b.Label));
+        Assert.Equal((IdleKind.DiskHeavy, IdleCategory.Disk, "Dropbox : lit ou écrit 45 Mo/s"), (b.Kind, b.Category, b.Label));
         var indexer = Assert.Single(Bg([P("SearchIndexer", 1, path: $@"{Win}\System32\SearchIndexer.exe", service: true) with { DiskMBps = 60 }]));
         Assert.False(indexer.CanClose);
         // Steam télécharge : une seule ligne (Connexion), avec « Mettre en pause » vers sa page Téléchargements.
@@ -232,6 +232,64 @@ public sealed class V164DiagnosticTests
         Assert.Contains("synchronisation en pause", sy.Advice);
         Assert.Null(sy.PauseUri);
         Assert.Equal("3 choses peuvent te gêner", IdleCheck.BeforeGamingSummary([b, dl, sy]));
+    }
+
+    [Fact]
+    public void System_signale_seulement_au_dela_d_un_coeur_entier_et_jamais_lance_par_System_Process()
+    {
+        var sys = new IdleProcess("System", 4, 43, false, null, true, "[System Process]");
+        Assert.Empty(Find([sys]));
+        Assert.Empty(Bg([sys]));
+        var busy = Assert.Single(Find([sys with { CpuPercent = 120 }]));
+        Assert.Equal("Windows travaille en fond (System, 120 % d'un cœur)", busy.Label);
+        Assert.DoesNotContain("[System Process]", Assert.Single(Bg([sys with { CpuPercent = 120 }])).Label);
+        // Un parent entre crochets n'est jamais affiché, même pour un programme normal.
+        Assert.Equal("HandBrake (90 % d'un cœur)", Assert.Single(Find([P("HandBrake", 90, window: true) with { Parent = "[System Process]" }])).Label);
+        // Les autres processus de Windows gardent le seuil habituel.
+        Assert.Single(Find([new IdleProcess("dllhost", 9, 30, false, $@"{Win}\System32\dllhost.exe", false)]));
+    }
+
+    [Fact]
+    public void Debits_toujours_en_Mo_s_et_noms_avec_majuscule()
+    {
+        Assert.Equal("4,3 Mo/s", IdleCheck.Rate(34.4));
+        Assert.Equal("0,5 Mo/s", IdleCheck.Rate(4));
+        Assert.Equal("0,06 Mo/s", IdleCheck.Rate(0.5));
+        Assert.Equal("Brave", IdleCheck.DisplayName("brave"));
+        Assert.Equal("Google Chrome", IdleCheck.DisplayName("chrome"));
+        Assert.Equal("Steam", IdleCheck.DisplayName("steam"));
+        Assert.Equal("Obs64", IdleCheck.DisplayName("obs64"));
+        // Diagnostic : petit débit en Mo/s, nom avec majuscule.
+        var tool = P("aria2c", 1, window: true);
+        var d = Assert.Single(IdleCheck.Find(new IdleSample([tool], [], 4, Win, new Dictionary<int, long> { [tool.Id] = 1_500_000 }, 3)));
+        Assert.Equal("Téléchargement en cours (0,5 Mo/s) : Aria2c (0,5 Mo/s)", d.Label);
+    }
+
+    [Fact]
+    public void Avant_de_jouer_un_programme_dans_plusieurs_parties_une_seule_carte()
+    {
+        var brave = Enumerable.Range(0, 4).Select(i => P("brave", 1, window: i == 0) with { MemoryBytes = 600 * Mo }).ToList();
+        var list = Bg(brave, mbps: 30.4, bytes: new() { [brave[1].Id] = 11_400_000 });
+        var card = Assert.Single(list);
+        Assert.Equal("Brave : télécharge à 3,8 Mo/s · 2,3 Go (4 processus)", card.Label);
+        Assert.Equal(IdleCategory.Network, card.Category);
+        Assert.True(card.CanClose);
+        Assert.Single(card.CloseProcessIds); // un seul bouton « Fermer » : la fenêtre principale
+
+        // Processeur + disque : une carte, rangée en Processeur.
+        var hb = Assert.Single(Bg([P("HandBrake", 40, window: true) with { DiskMBps = 30 }]));
+        Assert.Equal(("HandBrake : 40 % d'un cœur · lit ou écrit 30 Mo/s", IdleCategory.Processor), (hb.Label, hb.Category));
+
+        // Steam qui télécharge et écrit : une carte, avec « Mettre en pause ».
+        var steam = P("steam", 1, window: true) with { DiskMBps = 50, MemoryBytes = 300 * Mo };
+        var st = Assert.Single(Bg([steam], mbps: 48, bytes: new() { [steam.Id] = 18_000_000 }));
+        Assert.Equal(("Steam : télécharge à 6 Mo/s", IdleCheck.SteamDownloadsUri), (st.Label, st.PauseUri));
+
+        // Windows Update télécharge : carte à part (rien à fermer).
+        var svc = P("svchost", 1, path: $@"{Win}\System32\svchost.exe", service: true);
+        var wu = Assert.Single(IdleCheck.Find(new IdleSample([svc], [], 24, Win, new Dictionary<int, long> { [svc.Id] = 9_000_000 }, 3, new Dictionary<int, string> { [svc.Id] = "Windows Update" },
+            16UL * Go, 9UL * Go), IdleMode.BeforeGaming));
+        Assert.Equal(("Téléchargement en cours : Windows Update (3 Mo/s)", false), (wu.Label, wu.CanClose));
     }
 
     [Fact]
