@@ -13,6 +13,9 @@ Un seul bouton « Lancer le diagnostic (≈ 1 min) ». Tout reste en lecture seu
   - Un **jeu ouvert bloque le test** : « Ferme le jeu, puis relance » (Unpark ne touche jamais au processus d'un jeu).
   - « Fermer » demande seulement la fermeture de la fenêtre, au clic, comme ✕. Il n'apparaît **jamais** pour un processus de Windows ou système (svchost, dwm, explorer…), un service, un processus sans fenêtre, un programme du dossier Windows, la liste protégée ou un anti-triche : pour eux, seulement l'information.
   - « Continuer quand même » : le résultat porte la mention « Mesuré avec des programmes en arrière-plan, résultat moins fiable ».
+  - Les commandes lancées par Unpark ne comptent jamais : la vérification attend qu'elles soient terminées, puis 3 secondes de calme, avant de mesurer.
+  - Un programme qui prend du processeur indique qui l'a lancé (« lancé par … »), sauf si c'est Windows.
+  - Un téléchargement indique quel programme reçoit les données (Steam, Windows Update…), grâce aux traces réseau de Windows (sans pilote) ; sinon « source inconnue ».
 - **Test de latence (30 secondes)**, avec « Ne touche pas au PC pendant 30 secondes » et un compte à rebours. Il s'arrête si un jeu est lancé pendant la mesure.
   - **Pilotes (DPC/ISR)** par les traces ETW de Windows, comme LatencyMon, avec le pilote le plus lent nommé et un conseil.
   - **Système** : retard de réveil des programmes (99 % des fois et au pire) et résolution du minuteur de Windows.

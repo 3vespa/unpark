@@ -419,10 +419,10 @@ public sealed partial class DiagnosticViewModel : PageViewModel
         IReadOnlyCollection<string> libraryExes = [];
         while (true)
         {
-            var (exes, blockers) = await S.RunBusyAsync("Vérification que le PC est au repos… (3 secondes)", () =>
+            var (exes, blockers) = await S.RunBusyAsync("Vérification que le PC est au repos… (environ 10 secondes)", () =>
             {
                 var exes = RunningGames.ScanLibraries(S.Registry, TimeSpan.FromSeconds(3));
-                return (exes, IdleCheck.Find(WindowsIdleSampler.Sample(S.Registry, exes)));
+                return (exes, IdleCheck.Find(WindowsIdleSampler.Sample(S.Registry, exes, log: S.Log.Info)));
             });
             libraryExes = exes;
             if (blockers.Count == 0) break;

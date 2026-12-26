@@ -17,11 +17,18 @@ public enum IdleKind { Game, VirtualMachine, Browser, CpuHog, WindowsUpdate, Dow
 /// <param name="HasWindow">Une fenêtre principale visible.</param>
 /// <param name="Path">Chemin complet du .exe, ou null s'il n'a pas pu (ou pas dû) être lu.</param>
 /// <param name="IsService">Processus de la session 0 (services Windows et de logiciels).</param>
-public sealed record IdleProcess(string Name, int Id, double? CpuPercent, bool HasWindow, string? Path, bool IsService);
+/// <param name="Parent">Nom du processus qui l'a lancé (liste des processus de Windows, sans l'ouvrir), s'il tourne encore.</param>
+public sealed record IdleProcess(string Name, int Id, double? CpuPercent, bool HasWindow, string? Path, bool IsService, string? Parent = null);
 
 /// <param name="RunningGames">Jeux reconnus par leur nom (voir RunningGames).</param>
 /// <param name="DownloadMbps">Débit reçu sur les cartes réseau pendant l'échantillon, en Mbit/s ; null si non lu.</param>
-public sealed record IdleSample(IReadOnlyList<IdleProcess> Processes, IReadOnlyList<string> RunningGames, double? DownloadMbps, string WindowsDirectory);
+/// <param name="ReceivedBytes">Octets reçus par identifiant de processus pendant l'échantillon (traces réseau de Windows) ; null si non lus.</param>
+/// <param name="ServiceNames">Nom lisible des services Windows qui téléchargent (Windows Update…), par identifiant de leur processus svchost.</param>
+public sealed record IdleSample(IReadOnlyList<IdleProcess> Processes, IReadOnlyList<string> RunningGames, double? DownloadMbps, string WindowsDirectory,
+    IReadOnlyDictionary<int, long>? ReceivedBytes = null, double SampleSeconds = 3, IReadOnlyDictionary<int, string>? ServiceNames = null);
+
+/// <summary>Programme qui télécharge, avec son débit.</summary>
+public sealed record DownloadSource(string Name, double Mbps, bool IsLauncher, bool IsWindows);
 
 /// <summary>Ce qui fausserait une mesure (ou gênerait en jeu).</summary>
 /// <param name="Blocking">Empêche de continuer (jeu ouvert : règle anti-triche d'Unpark).</param>
@@ -130,14 +137,15 @@ public static class IdleCheck
         if (Named("MpCmdRun").Count > 0 || Cpu(defender) >= DefenderCpuPercent)
             list.Add(new(IdleKind.DefenderScan, "Microsoft Defender analyse le PC", "Attends la fin de l'analyse (Sécurité Windows), puis relance.", false, []));
 
-        // 6. Téléchargement en cours (Steam, Epic… ou autre).
+        // 6. Téléchargement en cours : par programme (traces réseau de Windows), sinon « source inconnue ».
         if (s.DownloadMbps is { } mbps && mbps >= DownloadMbps)
         {
-            var launchers = Launchers.Where(l => Named(l.Process).Count > 0).Select(l => l.Name).ToList();
-            var rate = mbps >= 8 ? $"{mbps / 8:0.#} Mo/s" : $"{mbps:0.#} Mbit/s";
-            list.Add(new(IdleKind.Download,
-                launchers.Count > 0 ? $"Téléchargement en cours ({rate}) : {string.Join(", ", launchers)} ?" : $"Téléchargement en cours ({rate})",
-                launchers.Count > 0 ? "Mets le téléchargement en pause dans le lanceur, puis relance." : "Attends la fin du téléchargement, ou mets-le en pause.", false, []));
+            var sources = DownloadSources(s);
+            var label = sources.Count > 0 ? string.Join(", ", sources.Select(x => $"{x.Name} ({Rate(x.Mbps)})")) : "source inconnue";
+            var advice = sources.Any(x => x.IsLauncher) ? "Mets le téléchargement en pause dans le lanceur, puis relance."
+                : sources.Any(x => x.IsWindows) ? "Windows télécharge des mises à jour (Windows Update ou Microsoft Store) : attends la fin, puis relance."
+                : "Attends la fin du téléchargement, ou mets-le en pause.";
+            list.Add(new(IdleKind.Download, $"Téléchargement en cours ({Rate(mbps)}) : {label}", advice, false, []));
         }
 
         // 7. Programmes qui prennent du processeur en continu (hors tolérés et déjà comptés).
@@ -147,11 +155,64 @@ public static class IdleCheck
             var cpu = Cpu(ps);
             if (cpu < CpuHogPercent || IsTolerated(g.Key, ps)) continue;
             if (IsSystem(ps[0], s.WindowsDirectory))
-                list.Add(new(IdleKind.SystemBusy, $"Windows travaille en fond ({g.Key}, {cpu:0} % d'un cœur)", "Attends quelques minutes que Windows termine, puis relance.", false, []));
+                list.Add(new(IdleKind.SystemBusy, $"Windows travaille en fond ({g.Key}, {cpu:0} % d'un cœur{LaunchedBy(ps)})", "Attends quelques minutes que Windows termine, puis relance.", false, []));
             else
-                list.Add(new(IdleKind.CpuHog, $"{g.Key} ({cpu:0} % d'un cœur)", "Ce programme travaille en continu : ferme-le s'il ne sert pas.", false, Closable(ps, s.WindowsDirectory), g.Key));
+                list.Add(new(IdleKind.CpuHog, $"{g.Key} ({cpu:0} % d'un cœur{LaunchedBy(ps)})", "Ce programme travaille en continu : ferme-le s'il ne sert pas.", false, Closable(ps, s.WindowsDirectory), g.Key));
         }
         return list;
+    }
+
+    /// <summary>Débit lisible : Mo/s à partir de 1 Mo/s, sinon Mbit/s.</summary>
+    public static string Rate(double mbps) => mbps >= 8 ? $"{mbps / 8:0.#} Mo/s" : $"{mbps:0.#} Mbit/s";
+
+    /// <summary>Seuils pour nommer un programme qui télécharge : au moins 0,5 Mbit/s et 20 % du débit mesuré par programme.</summary>
+    public const double DownloadSourceMinMbps = 0.5, DownloadSourceShare = 0.2;
+
+    /// <summary>Programmes qui reçoivent le plus de données pendant l'échantillon (les plus gros d'abord, 3 au plus).</summary>
+    public static IReadOnlyList<DownloadSource> DownloadSources(IdleSample s)
+    {
+        if (s.ReceivedBytes is not { Count: > 0 } received || s.SampleSeconds <= 0) return [];
+        var names = s.Processes.GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First().Name);
+        var groups = received
+            .Where(kv => kv.Key > 0)
+            .Select(kv =>
+            {
+                var service = s.ServiceNames?.GetValueOrDefault(kv.Key);
+                var name = service ?? names.GetValueOrDefault(kv.Key) ?? "programme déjà fermé";
+                return (Name: name, Windows: service is not null || name.Equals("svchost", StringComparison.OrdinalIgnoreCase), kv.Value);
+            })
+            .GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new DownloadSource(
+                g.Key.Equals("svchost", StringComparison.OrdinalIgnoreCase) ? "service de Windows (svchost)" : g.Key,
+                g.Sum(x => x.Value) * 8 / s.SampleSeconds / 1_000_000,
+                Launchers.Any(l => l.Process.Equals(g.Key, StringComparison.OrdinalIgnoreCase)),
+                g.Any(x => x.Windows)))
+            .ToList();
+        var total = groups.Sum(x => x.Mbps);
+        if (total <= 0) return [];
+        return groups.Where(x => x.Mbps >= DownloadSourceMinMbps && x.Mbps >= DownloadSourceShare * total)
+            .OrderByDescending(x => x.Mbps).Take(3)
+            .Select(x => x.IsLauncher ? x with { Name = Launchers.First(l => l.Process.Equals(x.Name, StringComparison.OrdinalIgnoreCase)).Name } : x)
+            .ToList();
+    }
+
+    /// <summary>« , lancé par X » quand le parent est un programme (pas Windows : explorer, services…).</summary>
+    private static string LaunchedBy(IReadOnlyList<IdleProcess> ps) =>
+        ps.Select(p => p.Parent).FirstOrDefault(n => n is not null && !SystemProcesses.Any(x => x.Equals(n, StringComparison.OrdinalIgnoreCase))) is { } parent
+            ? $", lancé par {parent}" : "";
+
+    /// <summary>
+    /// Processus lancés (directement ou non) par <paramref name="root"/> : Unpark ne se compte jamais comme gêneur, ni ses commandes en cours.
+    /// </summary>
+    public static IReadOnlySet<int> Descendants(IReadOnlyDictionary<int, int> parentOf, int root)
+    {
+        var children = parentOf.Where(kv => kv.Key != kv.Value).ToLookup(kv => kv.Value, kv => kv.Key);
+        var found = new HashSet<int>();
+        var stack = new Stack<int>([root]);
+        while (stack.Count > 0)
+            foreach (var child in children[stack.Pop()])
+                if (child != root && found.Add(child)) stack.Push(child);
+        return found;
     }
 
     /// <summary>Discord, Unpark et les logiciels RGB et de périphériques (liste protégée d'Unpark).</summary>

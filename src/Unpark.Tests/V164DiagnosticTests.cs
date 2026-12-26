@@ -88,8 +88,7 @@ public sealed class V164DiagnosticTests
 
         var dl = Assert.Single(Find([P("steam", 1, window: true)], mbps: 80));
         Assert.Equal(IdleKind.Download, dl.Kind);
-        Assert.Contains("Steam", dl.Label);
-        Assert.Contains("10 Mo/s", dl.Label);
+        Assert.Equal("Téléchargement en cours (10 Mo/s) : source inconnue", dl.Label); // traces réseau non lues
         Assert.False(dl.CanClose);
         Assert.Empty(Find([P("steam", 1, window: true)], mbps: 0.5));
     }
@@ -98,6 +97,50 @@ public sealed class V164DiagnosticTests
     public void Anti_triche_jamais_signale_ni_fermable()
     {
         Assert.Empty(Find([P("vgc", 50, window: true, service: true), P("EasyAntiCheat_EOS", 50, window: true)]));
+    }
+
+    [Fact]
+    public void Telechargement_attribue_au_programme_qui_recoit_les_donnees()
+    {
+        var steam = P("steam", 1, window: true);
+        var chrome = P("chrome", 0.2, window: true);
+        var svchost = P("svchost", 1, path: $@"{Win}\System32\svchost.exe", service: true);
+        var other = P("svchost", 1, path: $@"{Win}\System32\svchost.exe", service: true);
+        IdleSample S(Dictionary<int, long> bytes, Dictionary<int, string>? services = null) =>
+            new([steam, chrome, svchost, other], [], 34.4, Win, bytes, 3, services);
+
+        // 4,3 Mo/s sur 3 s : 12,9 Mo ; Chrome reçoit un peu (0,1 Mbit/s) : pas nommé.
+        var b = Assert.Single(IdleCheck.Find(S(new() { [steam.Id] = 12_900_000, [chrome.Id] = 40_000 })));
+        Assert.Equal("Téléchargement en cours (4,3 Mo/s) : Steam (4,3 Mo/s)", b.Label);
+        Assert.Contains("pause dans le lanceur", b.Advice);
+
+        // Service de Windows reconnu (Windows Update) ; svchost inconnu : « service de Windows (svchost) ».
+        var w = Assert.Single(IdleCheck.Find(S(new() { [svchost.Id] = 9_000_000, [other.Id] = 3_000_000 }, new() { [svchost.Id] = "Windows Update" })));
+        Assert.Equal("Téléchargement en cours (4,3 Mo/s) : Windows Update (3 Mo/s), service de Windows (svchost) (1 Mo/s)", w.Label);
+        Assert.Contains("Windows télécharge", w.Advice);
+
+        // Processus déjà fermé à la fin de l'échantillon.
+        Assert.Contains("programme déjà fermé", Assert.Single(IdleCheck.Find(S(new() { [99999] = 12_000_000 }))).Label);
+        // Traces lues mais rien d'assez gros : « source inconnue ».
+        Assert.EndsWith(": source inconnue", Assert.Single(IdleCheck.Find(S(new() { [chrome.Id] = 10_000 }))).Label);
+    }
+
+    [Fact]
+    public void Commandes_lancees_par_Unpark_reconnues_meme_indirectement()
+    {
+        // 10 = Unpark ; 20 = powershell lancé par Unpark ; 30 = son conhost ; 40 = programme de l'utilisateur ; 4 = System.
+        var parents = new Dictionary<int, int> { [10] = 1, [20] = 10, [30] = 20, [40] = 1, [4] = 0, [0] = 0 };
+        Assert.Equal([20, 30], IdleCheck.Descendants(parents, 10).Order());
+        Assert.Empty(IdleCheck.Descendants(parents, 40));
+    }
+
+    [Fact]
+    public void Programme_gourmand_avec_le_nom_de_celui_qui_l_a_lance()
+    {
+        var dxdiag = Assert.Single(Find([new IdleProcess("dxdiag", 1, 56, true, $@"{Win}\System32\dxdiag.exe", false, "steam")]));
+        Assert.Equal("Windows travaille en fond (dxdiag, 56 % d'un cœur, lancé par steam)", dxdiag.Label);
+        Assert.False(dxdiag.CanClose); // programme du dossier Windows : information seulement
+        Assert.Equal("HandBrake (90 % d'un cœur)", Assert.Single(Find([P("HandBrake", 90, window: true) with { Parent = "explorer" }])).Label);
     }
 
     // ---------- Test de latence ----------
