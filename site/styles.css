@@ -215,10 +215,10 @@ ol.steps li { margin-bottom: 8px; }
   .report-config dd { margin-bottom: 10px; }
 }
 
-/* Menu : « Park OS » et « Aide » restent visibles sur téléphone (« Rapports » est caché) ; sous 420 px, le logo seul (sans le mot Unpark) laisse la place. */
+/* Menu : « Guides » et « Aide » restent visibles sur téléphone (« Rapports » est caché) ; sous 420 px, le logo seul (sans le mot Unpark) laisse la place. */
 @media (max-width: 680px) {
   .nav nav { gap: 12px; }
-  .nav nav a.nav-parkos, .nav nav a.nav-help { display: inline; }
+  .nav nav a.nav-guides, .nav nav a.nav-help { display: inline; }
 }
 @media (max-width: 420px) {
   .brand span { display: none; }
@@ -275,15 +275,7 @@ ol.steps li { margin-bottom: 8px; }
 .back-link a { color: var(--dim); }
 .back-link a:hover { color: var(--text); }
 
-/* Encart Park OS sur l'accueil */
-.parkos-teaser { display: flex; align-items: center; gap: 32px; padding: 32px; }
-.parkos-teaser-logo { flex: none; }
-.parkos-teaser h2 { font-size: clamp(24px, 3vw, 30px); margin: 0 0 12px; }
-.parkos-teaser .soon { margin: 0 0 12px; font-size: 14px; padding: 4px 12px; }
-.parkos-teaser p:not(.soon) { color: var(--dim); margin: 0 0 20px; }
-@media (max-width: 680px) {
-  .parkos-teaser { flex-direction: column; text-align: center; gap: 20px; padding: 24px 20px; }
-}
+
 
 /* ---------- Guides (/guides, /guides/nvidia, /guides/amd, /guides/valorant : pages fabriquées par scripts/guides.py) ---------- */
 .guide .wrap { max-width: 860px; }
@@ -313,7 +305,4 @@ ol.steps li { margin-bottom: 8px; }
   .guide-facts dd { margin-bottom: 8px; }
   .guide-step { padding: 18px 16px; }
 }
-/* Menu : « Guides » visible sur téléphone, sauf sous 520 px où le menu serait trop large (lien aussi en pied de page). */
-@media (max-width: 680px) { .nav nav a.nav-guides { display: inline; } }
-@media (max-width: 520px) { .nav nav a.nav-guides { display: none; } }
 .guide-note { color: var(--dim); font-size: 15px; padding: 14px 18px; margin: 24px 0 0; border-left: 3px solid var(--green); }

@@ -371,7 +371,6 @@ ${metaTags(meta)}
       <a class="brand" href="/" aria-label="Unpark, accueil"><img src="/logo.svg" alt="" width="32" height="32"><span>Unpark</span></a>
       <nav aria-label="Navigation">
         <a href="/">Accueil</a>
-        <a class="nav-parkos" href="/parkos">Park OS</a>
         <a class="nav-guides" href="/guides">Guides</a>
         <a class="nav-reports" href="/rapports"${current === "list" ? ' aria-current="page"' : ""}>Rapports</a>
         <a class="nav-help" href="/aide">Aide</a>

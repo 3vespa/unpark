@@ -157,7 +157,6 @@ NAV = """  <header class="nav">
       </a>
       <nav aria-label="Navigation">
         <a href="/">Accueil</a>
-        <a class="nav-parkos" href="/parkos">Park OS</a>
         <a class="nav-guides" href="/guides" aria-current="page">Guides</a>
         <a class="nav-reports" href="/rapports">Rapports</a>
         <a class="nav-help" href="/aide">Aide</a>
