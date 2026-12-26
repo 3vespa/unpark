@@ -1,6 +1,8 @@
 using System.Text;
 using Unpark.Core.Network;
 
+using Unpark.Core.Diagnostics.Latency;
+
 namespace Unpark.Core.Diagnostics;
 
 /// <summary>
@@ -9,10 +11,6 @@ namespace Unpark.Core.Diagnostics;
 /// </summary>
 public static class DiagnosticAnalyzer
 {
-    public const string CpuTemperatureText =
-        "Non disponible : lire la température du processeur demande un pilote noyau (type WinRing0), souvent bloqué par les antivirus. " +
-        "Unpark n'en installe aucun. Pour la voir, utilise HWiNFO.";
-
     /// <summary>
     /// Lignes qui dépendent de réglages qu'Unpark (ou l'utilisateur) peut changer depuis l'appli : relues et mises à jour juste après chaque
     /// application ou annulation, sans relancer le Diagnostic. Les autres (mesures, matériel) gardent le résultat du dernier lancement.
@@ -25,22 +23,61 @@ public static class DiagnosticAnalyzer
         "Économies d'énergie de la carte réseau", "Réglages Wi-Fi de la carte", "Envoi des mises à jour à d'autres PC",
     };
 
+    public const string UserDiagUrl = "https://userdiag.com/";
+    public const string UserDiagTitle = "Réglages de Windows modifiés par d'autres outils";
+    public const string BilanLinkTitle = "Réglages de base";
+
+    /// <summary>
+    /// Lignes déjà dans le Bilan du PC (v1.6.4 : retirées du Diagnostic pour ne pas faire doublon) : fréquence de l'écran, XMP / EXPO,
+    /// âge du pilote graphique, emplacement des jeux, espace libre, applis au démarrage, Mode Jeu, planification GPU, VRR.
+    /// </summary>
+    public static bool IsInBilan(string title) =>
+        title is "Vitesse (XMP / EXPO)" or "Fréquence de l'écran" or "Jeux sur disque dur" or "Emplacement des jeux" or "Mode Jeu"
+            or "Planification GPU (HAGS)" or "Programmes au démarrage" or "Fréquence d'actualisation variable (Windows)" or "Processeur au repos"
+        || title.StartsWith("Fréquence (", StringComparison.Ordinal) || title.EndsWith("Pilote graphique", StringComparison.Ordinal)
+        || title.StartsWith("Espace libre", StringComparison.Ordinal);
+
+    private static IReadOnlyList<DiagCheck> NotInBilan(IEnumerable<DiagCheck> checks) => checks.Where(c => !IsInBilan(c.Title)).ToList();
+
+    /// <summary>
+    /// Diagnostic (v1.6.4, 1 minute au plus) : Stabilité et Test de latence en tête, puis le matériel et le réseau. Ce qui est déjà dans
+    /// le Bilan, les états des réglages d'Unpark et la liste des modifications de Windows (faite par UserDiag) n'y sont plus.
+    /// </summary>
     public static IReadOnlyList<DiagSection> Analyze(DiagnosticData d)
     {
+        var latency = d.Latency is { } l
+            ? LatencyRules.Grade(l).Select(p => new DiagCheck(p.Title, p.Grade switch
+            {
+                LatencyGrade.Excellent or LatencyGrade.Correct => DiagStatus.Green,
+                LatencyGrade.Review => DiagStatus.Orange,
+                _ => DiagStatus.Info,
+            }, $"{LatencyRules.GradeText(p.Grade)} — {p.Value}", p.Explanation)).ToList()
+            : [];
         var sections = new List<DiagSection>
         {
-            new("Mémoire (RAM)", Ram(d.Ram, d.Board, d.Windows?.IsLaptop == true)),
-            new("Écran", [.. Displays(d.Displays), .. DisplayGaming(d.Displays, d.Windows)]),
-            new("Carte graphique", [.. Gpus(d.Gpus, d.Windows, d.Now), .. ShaderCache(d.ShaderCache)]),
-            new("Stabilité (30 derniers jours)", Stability(d.Stability)),
-            new("Stockage", Storage(d.Disks, d.Volumes, d.GameFolders)),
-            new("Windows", [.. Windows(d.Windows, d.Gpus), .. GamingWindows(d.Windows), .. Shutdown(d.Windows), .. Privacy(d.Windows), .. ForeignChanges(d.Windows)]),
+            new("Stabilité (30 derniers jours)", StabilityRules.Checks(d.Stability)),
+            new("Test de latence", latency),
+            new("Mémoire (RAM)", NotInBilan(Ram(d.Ram, d.Board, d.Windows?.IsLaptop == true))),
+            new("Écran", NotInBilan(DisplayGaming(d.Displays, d.Windows))),
+            new("Carte graphique", [.. NotInBilan(Gpus(d.Gpus, d.Windows, d.Now)), .. ShaderCache(d.ShaderCache)]),
+            new("Stockage", NotInBilan(Storage(d.Disks, d.Volumes, d.GameFolders))),
+            new("Windows", [.. NotInBilan(Windows(d.Windows, d.Gpus)), .. Links()]),
             new("Réseau", Network(d.Network, d.Now)),
-            new("Processeur", [new DiagCheck("Température du processeur", DiagStatus.Info, "Non disponible", CpuTemperatureText),
-                .. AmdChipsetCheck(d.Board, d.AmdChipset, d.Windows?.IsLaptop == true)]),
+            new("Processeur", AmdChipsetCheck(d.Board, d.AmdChipset, d.Windows?.IsLaptop == true)),
         };
         return sections.Where(s => s.Checks.Count > 0).ToList();
     }
+
+    /// <summary>Renvois vers le Bilan (réglages de base) et vers UserDiag (modifications de Windows par d'autres outils).</summary>
+    public static IReadOnlyList<DiagCheck> Links() =>
+    [
+        new(BilanLinkTitle, DiagStatus.Info, "Voir le Bilan",
+            "Fréquence de l'écran, XMP / EXPO, pilote graphique, emplacement des jeux, espace libre, applis au démarrage, Mode Jeu, planification GPU et VRR : " +
+            "tout est dans le Bilan du PC.") { Action = new OpenBilanAction() },
+        new(UserDiagTitle, DiagStatus.Info, "Voir avec UserDiag",
+            "Pour la liste des réglages de Windows changés par d'autres optimiseurs (services, registre, tâches), utilise UserDiag, un outil gratuit fait pour ça. " +
+            "Unpark ne refait pas ce travail.") { Action = new OpenWebPageAction(UserDiagUrl, "Ouvrir UserDiag") },
+    ];
 
     /// <summary>
     /// Intégrité de la mémoire. Riot Vanguard installé : désactivée = orange avec bouton « Réactiver » (le jeu peut refuser
@@ -330,26 +367,7 @@ public static class DiagnosticAnalyzer
 
     // ---------- Stabilité ----------
 
-    public static IReadOnlyList<DiagCheck> Stability(StabilityData? s)
-    {
-        if (s is null) return [new("Journal des erreurs", DiagStatus.Info, "Illisible", "L'Observateur d'événements n'a pas pu être lu.")];
-        static string Last(DateTime? d) => d is { } x ? $", dernier le {x:dd/MM/yyyy}" : "";
-        return
-        [
-            s.BugChecks > 0
-                ? new("Écrans bleus", DiagStatus.Red, $"{s.BugChecks}{Last(s.LastBugCheck)}", "Windows a planté (écran bleu). Causes fréquentes : overclock instable, pilote défectueux, RAM. Envoie le rapport sur Discord.")
-                : new("Écrans bleus", DiagStatus.Green, "Aucun", "Aucun écran bleu."),
-            s.Whea > 0
-                ? new("Erreurs matérielles (WHEA)", s.Whea >= 10 ? DiagStatus.Red : DiagStatus.Orange, $"{s.Whea}{Last(s.LastWhea)}",
-                    "Le processeur ou la mémoire a signalé des erreurs matérielles. Souvent un overclock RAM (XMP trop poussé) ou CPU instable, ou un undervolt trop fort : " +
-                    "reviens aux réglages par défaut du BIOS pour tester.")
-                : new("Erreurs matérielles (WHEA)", DiagStatus.Green, "Aucune", "Aucune erreur matérielle signalée."),
-            s.KernelPower41 > 0
-                ? new("Redémarrages brutaux (Kernel-Power 41)", DiagStatus.Orange, $"{s.KernelPower41}{Last(s.LastKernelPower41)}",
-                    "Le PC s'est éteint sans arrêt propre. Normal après une coupure de courant ou un arrêt forcé (bouton maintenu) ; sinon, suspect : alimentation, surchauffe ou overclock.")
-                : new("Redémarrages brutaux (Kernel-Power 41)", DiagStatus.Green, "Aucun", "Aucun arrêt brutal."),
-        ];
-    }
+    public static IReadOnlyList<DiagCheck> Stability(StabilityData? s) => StabilityRules.Checks(s);
 
     // ---------- Stockage ----------
 
@@ -632,13 +650,13 @@ public static class DiagnosticAnalyzer
     public static IReadOnlyList<DiagCheck> Network(NetworkData? n, DateTime? now = null)
     {
         if (n is null) return [];
-        if (n.Received == 0)
+        if (n.Sent > 0 && n.Received == 0)
             return [new("Connexion", DiagStatus.Red, $"Aucune réponse de {n.Target}", "Pas de réponse : pas de connexion Internet, ou le ping est bloqué par un pare-feu.")];
 
         var checks = new List<DiagCheck>();
         if (ConnectionType(n) is { } type) checks.Add(type);
-        var loss = 100.0 * (n.Sent - n.Received) / n.Sent;
-        checks.Add(loss > 2
+        var loss = n.Sent == 0 ? 0 : 100.0 * (n.Sent - n.Received) / n.Sent;
+        if (n.Sent > 0) checks.Add(loss > 2
             ? new("Perte de paquets", DiagStatus.Red, $"{loss:0.#} %", "Des paquets se perdent : téléportations et coupures en jeu. Essaie en câble Ethernet ; si ça continue, contacte ton fournisseur.")
             : loss > 0
                 ? new("Perte de paquets", DiagStatus.Orange, $"{loss:0.#} %", "Quelques pertes : surveille, surtout en Wi-Fi.")

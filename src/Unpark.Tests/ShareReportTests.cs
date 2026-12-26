@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Unpark.Core.Diagnostics;
-using Unpark.Core.Diagnostics.Advanced;
 using Unpark.Core.Network;
 using Unpark.Core.Sharing;
 using Unpark.Core.SystemInfo;
@@ -54,15 +53,10 @@ public class ShareReportTests
         new("Réseau", [new("Ping de la box", DiagStatus.Green, "192.168.1.254 : 2 ms", "Bon.")]),
     ];
 
-    private static AdvancedRun Advanced() => new(new DateTime(2026, 12, 6, 15, 5, 0, DateTimeKind.Utc), new DateTime(2026, 12, 6, 15, 10, 30, DateTimeKind.Utc),
-        true, null, "AMD Ryzen 5 5500", "NVIDIA GeForce GTX 1660 SUPER",
-        [new(AdvancedComponent.Processor, DiagStatus.Green, "1 cœur : 1 000 pts · tous les cœurs : 16 228 pts · 71 °C", "Aucune erreur.", 16228.04, 2),
-         new(AdvancedComponent.Storage, DiagStatus.Green, "3 654 Mo/s en lecture · 1 492 Mo/s en écriture", "OK", 3654, 2)]);
-
     [Fact]
     public void Rapport_complet_sans_donnees_personnelles_ni_nom_de_connexion()
     {
-        var report = ShareReportBuilder.Build(Data(), Sections(), Advanced(), new CpuInfo("AMD Ryzen 5 5500", 6, 12, 3600), Scrubber, "1.4.0");
+        var report = ShareReportBuilder.Build(Data(), Sections(), new CpuInfo("AMD Ryzen 5 5500", 6, 12, 3600), Scrubber, "1.4.0");
         var json = ShareReportBuilder.ToJson(new(new(true, false, false), report));
         foreach (var secret in new[] { "jeandupont", "DESKTOP-JEAN42", "192.168.1.254", @"C:\\Users", "GUID-SECRET", "Ethernet de", "DISPLAY1", "Steam\"" })
             Assert.DoesNotContain(secret, json, StringComparison.OrdinalIgnoreCase);
@@ -75,9 +69,7 @@ public class ShareReportTests
         Assert.Equal("[dossier]", report.Quick[0].Checks[0].Value);
         Assert.Equal("Le dossier de [PC] est indexé.", report.Quick[0].Checks[0].Explanation);
         Assert.Equal("[IP] : 2 ms", report.Quick[1].Checks[0].Value);
-        Assert.Equal(330, report.Advanced!.DurationSeconds);
-        Assert.Equal(new ShareResult("processor", "Processeur sous charge", "green", "1 cœur : 1 000 pts · tous les cœurs : 16 228 pts · 71 °C", "Aucune erreur.", 16228, 2),
-            report.Advanced.Results[0]);
+        Assert.Null(report.Advanced); // diagnostic avancé retiré en 1.6.4
         Assert.Contains("\"schema\":1", json);
         Assert.Contains("\"flags\":{\"store\":true,\"stats\":false,\"public\":false}", json);
     }
@@ -86,7 +78,7 @@ public class ShareReportTests
     public void Rapport_rapide_seul_et_textes_trop_longs_coupes()
     {
         var longValue = new string('x', 5000);
-        var report = ShareReportBuilder.Build(Data(), [new("Système", [new("Ligne", DiagStatus.Info, longValue, longValue)])], null, null, Scrubber, "1.4.0");
+        var report = ShareReportBuilder.Build(Data(), [new("Système", [new("Ligne", DiagStatus.Info, longValue, longValue)])], null, Scrubber, "1.4.0");
         Assert.Null(report.Advanced);
         Assert.Equal(ShareReportBuilder.MaxValue, report.Quick[0].Checks[0].Value.Length);
         Assert.Equal(ShareReportBuilder.MaxExplanation, report.Quick[0].Checks[0].Explanation!.Length);
@@ -106,12 +98,12 @@ public class ShareReportTests
     [Fact]
     public void Apercu_lisible_identique_au_contenu_envoye()
     {
-        var report = ShareReportBuilder.Build(Data(), Sections(), Advanced(), new CpuInfo("AMD Ryzen 5 5500", 6, 12, 3600), Scrubber, "1.4.0");
+        var report = ShareReportBuilder.Build(Data(), Sections(), new CpuInfo("AMD Ryzen 5 5500", 6, 12, 3600), Scrubber, "1.4.0");
         var preview = ShareReportBuilder.Preview(report, new(true, true, true));
         Assert.Contains("Processeur : AMD Ryzen 5 5500 (6 cœurs, 12 fils)", preview);
         Assert.Contains("RAM : 16 Go, 2 barrettes DDR4 à 3600 MT/s, double canal, XMP actif", preview);
         Assert.Contains("[!] Indexation des jeux : [dossier]", preview);
-        Assert.Contains("DIAGNOSTIC AVANCÉ (terminé)", preview);
+        Assert.DoesNotContain("DIAGNOSTIC AVANCÉ", preview);
         Assert.Contains("Liste publique", preview);
         Assert.DoesNotContain("jeandupont", preview, StringComparison.OrdinalIgnoreCase);
         // Le JSON relu donne le même rapport (rien d'ajouté à l'envoi).

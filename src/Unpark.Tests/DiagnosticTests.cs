@@ -169,8 +169,10 @@ public class DiagnosticAnalyzerTests
     [Fact]
     public void Stabilite_WHEA_ecrans_bleus_et_Kernel_Power()
     {
-        var clean = DiagnosticAnalyzer.Stability(new StabilityData(0, null, 0, null, 0, null));
+        var clean = DiagnosticAnalyzer.Stability(new StabilityData(0, null, 0, null, 0, null, AppCrashes: [], UnexpectedShutdowns: 0));
         Assert.All(clean, c => Assert.Equal(DiagStatus.Green, c.Status));
+        // Ancien diagnostic enregistré (sans journal des applis) : « Illisible » en info, jamais un faux vert.
+        Assert.Equal(DiagStatus.Info, DiagnosticAnalyzer.Stability(new StabilityData(0, null, 0, null, 0, null)).Single(c => c.Title == "Plantages d'applis").Status);
 
         var bad = DiagnosticAnalyzer.Stability(new StabilityData(12, Now, 2, Now, 1, Now));
         Assert.Equal(DiagStatus.Red, bad.Single(c => c.Title == "Écrans bleus").Status);
@@ -267,18 +269,22 @@ public class DiagnosticAnalyzerTests
     }
 
     [Fact]
-    public void Temperature_CPU_non_disponible_et_rapport_Discord()
+    public void Sans_doublon_du_Bilan_lien_UserDiag_et_rapport_Discord()
     {
         var data = new DiagnosticData(Now, "Windows 11 Pro 23H2 (build 22631.4460)",
             new RamData([Stick(3200, 3200, "A"), Stick(3200, 3200, "B")], 16 * Gb, 8 * Gb),
             [new DisplayData("x", 1920, 1080, 60, 165)], [], new StabilityData(0, null, 0, null, 0, null), [], [], [], null, null);
         var sections = DiagnosticAnalyzer.Analyze(data);
-        Assert.Equal("Non disponible", sections.Single(s => s.Title == "Processeur").Checks.Single().Value);
+        Assert.StartsWith("Stabilité", sections[0].Title);
+        var titles = sections.SelectMany(s => s.Checks).Select(c => c.Title).ToList();
+        Assert.DoesNotContain("Fréquence de l'écran", titles); // dans le Bilan
+        Assert.DoesNotContain(titles, t => t.StartsWith("Température", StringComparison.Ordinal));
+        Assert.DoesNotContain(sections, s => s.Title == "Processeur"); // rien à dire sans carte mère AMD
+        Assert.Contains(sections.SelectMany(s => s.Checks), c => c.Action is OpenWebPageAction { Url: DiagnosticAnalyzer.UserDiagUrl });
+        Assert.Contains(sections.SelectMany(s => s.Checks), c => c.Action is OpenBilanAction);
 
         var report = DiagnosticAnalyzer.Report(data, sections);
         Assert.Contains("Windows 11 Pro 23H2", report);
-        Assert.Contains("[X] Fréquence de l'écran : 60 Hz (max 165 Hz)", report);
-        Assert.Contains("1 problème(s)", report);
         Assert.StartsWith("**Diagnostic Unpark", report);
     }
 }

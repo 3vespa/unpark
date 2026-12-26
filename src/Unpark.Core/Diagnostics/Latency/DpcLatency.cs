@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
-namespace Unpark.Core.Diagnostics.Advanced;
+namespace Unpark.Core.Diagnostics.Latency;
 
 /// <summary>Durées relevées pour une routine DPC ou ISR (adresse dans le noyau).</summary>
 public sealed class RoutineStats

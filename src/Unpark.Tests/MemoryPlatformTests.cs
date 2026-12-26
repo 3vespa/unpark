@@ -1,5 +1,4 @@
 using Unpark.Core.Diagnostics;
-using Unpark.Core.Diagnostics.Advanced;
 using Xunit;
 
 namespace Unpark.Tests;
@@ -113,13 +112,5 @@ public class MemoryPlatformTests
         Assert.Equal(DiagStatus.Orange, Speed(Ram(3200, 2666), Board("0X8DXD", cpu)).Status);
         // Sans carte mère connue (anciens diagnostics enregistrés) : comme avant.
         Assert.Equal(DiagStatus.Orange, DiagnosticAnalyzer.Ram(Ram(3200, 2666)).Single(c => c.Title.StartsWith("Vitesse")).Status);
-    }
-
-    [Fact]
-    public void Diagnostic_avance_ne_conseille_jamais_XMP_quand_la_plateforme_limite()
-    {
-        Assert.DoesNotContain("XMP", AdvancedRules.LowBandwidthAdvice(2, 0.7, XmpState.PlatformLimited));
-        Assert.Contains("XMP", AdvancedRules.LowBandwidthAdvice(2, 0.7, XmpState.Inactive));
-        Assert.Contains("(overclock ou undervolt trop poussé)", AdvancedRules.HardwareErrors(2, TimeSpan.FromMinutes(5), XmpState.PlatformLimited).Explanation);
     }
 }

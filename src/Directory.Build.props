@@ -1,7 +1,7 @@
 <Project>
   <!-- Réglages communs à tous les projets. La version est ici, et seulement ici. -->
   <PropertyGroup>
-    <Version>1.6.3</Version>
+    <Version>1.6.4</Version>
     <Product>Unpark</Product>
     <Description>Ton PC bien réglé</Description>
     <Company>Unpark</Company>

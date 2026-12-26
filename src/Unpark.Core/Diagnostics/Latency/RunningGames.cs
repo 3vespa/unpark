@@ -3,7 +3,7 @@ using System.Runtime.Versioning;
 using Unpark.Core.Gaming;
 using Unpark.Core.Registry;
 
-namespace Unpark.Core.Diagnostics.Advanced;
+namespace Unpark.Core.Diagnostics.Latency;
 
 /// <summary>
 /// Jeux ouverts, pour refuser le diagnostic avancé (et l'arrêter si un jeu est lancé pendant le test).

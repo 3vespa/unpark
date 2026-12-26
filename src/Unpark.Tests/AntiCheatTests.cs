@@ -234,18 +234,26 @@ public class AntiCheatTests : IDisposable
     public void Jamais_d_acces_aux_processus_ni_aux_fichiers_des_jeux()
     {
         // Pas d'injection, de lecture/écriture mémoire, de crochet, de débogage ni d'arrêt de processus d'autrui.
-        Assert.Empty(Offenders(@"OpenProcess|WriteProcessMemory|ReadProcessMemory|VirtualAllocEx|CreateRemoteThread|SetWindowsHookEx|DebugActiveProcess|NtSuspendProcess|SetPriorityClass|PriorityClass\s*=|ProcessorAffinity"));
-        // Arrêt de processus : seulement les programmes lancés par Unpark lui-même (powercfg, defrag) en cas de délai dépassé,
-        // et son propre processus de charge graphique (Unpark.exe --charge-gpu) quand on clique « Arrêter » ou qu'une sécurité se déclenche.
-        Assert.Empty(Offenders(@"\.Kill\(", "*.cs", "CommandRunner.cs", "WindowsDiskSystem.cs", "WindowsLoadStages.cs"));
-        var stages = File.ReadAllText(Path.Combine(Src(), "Unpark.Core", "Diagnostics", "Advanced", "WindowsLoadStages.cs"));
-        Assert.Single(Regex.Matches(stages, @"\.Kill\("));
-        Assert.Contains("using var child = System.Diagnostics.Process.Start(info)", stages); // le seul processus arrêté est celui lancé juste avant
+        // Seule exception : la vérification du repos (WindowsIdleSampler), en « information limitée » et jamais sur un jeu ou un anti-triche.
+        Assert.Empty(Offenders(@"OpenProcess|WriteProcessMemory|ReadProcessMemory|VirtualAllocEx|CreateRemoteThread|SetWindowsHookEx|DebugActiveProcess|NtSuspendProcess|SetPriorityClass|PriorityClass\s*=|ProcessorAffinity",
+            "*.cs", "WindowsIdleSampler.cs"));
+        var idle = File.ReadAllText(Path.Combine(Src(), "Unpark.Core", "Idle", "WindowsIdleSampler.cs"));
+        Assert.DoesNotMatch(@"WriteProcessMemory|ReadProcessMemory|VirtualAllocEx|CreateRemoteThread|TerminateProcess|\.Kill\(|TotalProcessorTime|\.MainModule|\.Modules", idle);
+        Assert.Single(Regex.Matches(idle, @"OpenProcess\(ProcessQueryLimitedInformation"));
+        Assert.Contains("private const uint ProcessQueryLimitedInformation = 0x1000;", idle);
+        // Jeux et anti-triche écartés AVANT l'ouverture.
+        var times = idle[idle.IndexOf("Times(HashSet<string> skip", StringComparison.Ordinal)..];
+        Assert.True(times.IndexOf("skip.Contains(name) || AntiCheat.IsAntiCheatProcess(name)) continue;", StringComparison.Ordinal)
+                    < times.IndexOf("OpenProcess(", StringComparison.Ordinal));
+        // « Fermer » : demande de fermeture de la fenêtre (comme ✕), jamais d'arrêt forcé.
+        Assert.Contains("p.CloseMainWindow()", idle);
+        // Arrêt de processus : seulement les programmes lancés par Unpark lui-même (powercfg, defrag) en cas de délai dépassé.
+        Assert.Empty(Offenders(@"\.Kill\(|TerminateProcess", "*.cs", "CommandRunner.cs", "WindowsDiskSystem.cs"));
         // Bibliothèques de jeux : lues seulement pour savoir sur quel disque sont les jeux (aucune écriture, aucune suppression).
         var diag = File.ReadAllText(Path.Combine(Src(), "Unpark.Core", "Diagnostics", "WindowsDiagnostics.cs"));
         Assert.DoesNotMatch(@"File\.(Write|Delete|Move|Copy)|Directory\.(Delete|Move)", diag);
-        // Le Diagnostic n'ouvre jamais les processus des anti-triche.
-        Assert.Contains("AntiCheat.IsAntiCheatProcess(p.ProcessName)", diag);
+        // Le Diagnostic n'ouvre plus aucun processus (1.6.4) : ni temps processeur, ni module.
+        Assert.DoesNotMatch(@"TotalProcessorTime|\.MainModule|\.Modules\b|OpenProcess", diag);
     }
 
     [Theory]

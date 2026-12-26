@@ -3,14 +3,13 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Unpark.Core.Diagnostics;
-using Unpark.Core.Diagnostics.Advanced;
 using Unpark.Core.Network;
 using Unpark.Core.SystemInfo;
 
 namespace Unpark.Core.Sharing;
 
 /// <summary>
-/// Fabrique le rapport à partager à partir du diagnostic rapide (et avancé s'il existe), en ne recopiant que des champs choisis,
+/// Fabrique le rapport à partager à partir du diagnostic (le diagnostic avancé a été retiré en v1.6.4), en ne recopiant que des champs choisis,
 /// tous passés par <see cref="ShareScrubber"/>, avec les mêmes longueurs maximales que le Worker. Aucun accès au PC : testé sous Linux.
 /// Pas de liste des programmes, des dossiers de jeux, ni du nom de la connexion réseau.
 /// </summary>
@@ -28,13 +27,13 @@ public static class ShareReportBuilder
         WriteIndented = false,
     };
 
-    public static ShareReport Build(DiagnosticData? data, IReadOnlyList<DiagSection>? sections, AdvancedRun? advanced, CpuInfo? cpu,
+    public static ShareReport Build(DiagnosticData? data, IReadOnlyList<DiagSection>? sections, CpuInfo? cpu,
         ShareScrubber scrubber, string appVersion)
     {
         string S(string? text, int max) => Cut(scrubber.Scrub(text), max);
         string? N(string? text, int max) => string.IsNullOrWhiteSpace(text) ? null : S(text.Trim(), max);
 
-        var cpuName = N(cpu?.Name, MaxName) ?? N(advanced?.Cpu, MaxName);
+        var cpuName = N(cpu?.Name, MaxName);
         var config = new ShareConfig(
             cpuName,
             cpu?.Cores > 0 ? cpu.Cores : null,
@@ -52,13 +51,7 @@ public static class ShareReportBuilder
             sec.Checks.Take(MaxChecks).Select(c => new ShareCheck(S(c.Title, MaxName), Status(c.Status), S(c.Value, MaxValue),
                 N(c.Explanation, MaxExplanation))).ToList())).ToList();
 
-        ShareAdvanced? adv = advanced is null ? null : new(
-            advanced.StartedUtc, (int)Math.Round(advanced.Duration.TotalSeconds), advanced.Completed, N(advanced.StopReason, MaxValue),
-            advanced.Results.Where(r => r.Component != AdvancedComponent.Latency).Take(MaxResults).Select(r => new ShareResult(Component(r.Component), S(AdvancedRules.Title(r.Component), MaxName),
-                Status(r.Status), S(r.Value, MaxValue), N(r.Explanation, MaxExplanation),
-                r.Score is { } sc && double.IsFinite(sc) ? Math.Round(sc, 1) : null, r.Method, r.Disturbance is null ? null : true)).ToList());
-
-        return new(Schema, Cut(appVersion, 20), (data?.Now ?? advanced?.StartedUtc ?? DateTime.UtcNow).ToUniversalTime(), config, quick, adv);
+        return new(Schema, Cut(appVersion, 20), (data?.Now ?? DateTime.UtcNow).ToUniversalTime(), config, quick, null);
     }
 
     public static string ToJson(ShareRequest request) => JsonSerializer.Serialize(request, Json);
@@ -109,12 +102,6 @@ public static class ShareReportBuilder
     internal static string Status(DiagStatus s) => s switch
     {
         DiagStatus.Green => "green", DiagStatus.Orange => "orange", DiagStatus.Red => "red", _ => "info",
-    };
-
-    internal static string Component(AdvancedComponent c) => c switch
-    {
-        AdvancedComponent.Processor => "processor", AdvancedComponent.Memory => "memory", AdvancedComponent.Graphics => "graphics",
-        AdvancedComponent.Storage => "storage", _ => "hardwareErrors",
     };
 
     private static ShareRam? Ram(RamData? ram, BoardData? board)

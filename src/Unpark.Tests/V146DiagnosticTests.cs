@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using Unpark.Core.Backup;
 using Unpark.Core.Diagnostics;
-using Unpark.Core.Diagnostics.Advanced;
+using Unpark.Core.Diagnostics.Latency;
 using Unpark.Core.Gaming;
 using Unpark.Core.Hardware;
 using Unpark.Core.Registry;
@@ -141,28 +141,27 @@ public sealed class V146DiagnosticTests : IDisposable
         Assert.Equal((2500.0, 40.0), (m.MaxDpcUs, m.MaxIsrUs));
         Assert.Contains(m.Drivers, d => d.Driver == "pilote non identifié");
 
-        var result = AdvancedRules.Latency(m);
-        Assert.Equal(DiagStatus.Orange, result.Status);
+        var result = LatencyRules.Drivers(m);
+        Assert.Equal(LatencyGrade.Review, result.Grade);
         Assert.Contains("NVIDIA", result.Explanation);
         Assert.Equal("2,5 ms au pire (nvlddmkm.sys)", result.Value);
 
-        Assert.Equal(DiagStatus.Green, AdvancedRules.Latency(m with { MaxDpcUs = 300, Drivers = [new("ndis.sys", 300, 1, 10, false)] }).Status);
-        Assert.Equal(DiagStatus.Red, AdvancedRules.Latency(m with { MaxDpcUs = 5000, Drivers = [new("ACPI.sys", 5000, 9, 3, false)] }).Status);
-        Assert.Equal(DiagStatus.Info, AdvancedRules.Latency(new LatencyMeasures(0, 0, 0, 0, 0, [], Busy: true)).Status);
+        Assert.Equal(LatencyGrade.Excellent, LatencyRules.Drivers(m with { MaxDpcUs = 300, Drivers = [new("ndis.sys", 300, 1, 10, false)] }).Grade);
+        Assert.Equal(LatencyGrade.Correct, LatencyRules.Drivers(m with { MaxDpcUs = 800, Drivers = [new("ndis.sys", 800, 1, 10, false)] }).Grade);
+        Assert.Equal(LatencyGrade.NotMeasured, LatencyRules.Drivers(new LatencyMeasures(0, 0, 0, 0, 0, [], Busy: true)).Grade);
     }
 
     [Fact]
-    public void Latence_dans_le_diagnostic_avance_seulement_jamais_dans_le_rapport_partage()
+    public void Latence_dans_le_Test_de_latence_seulement_jamais_dans_le_rapport_partage()
     {
-        Assert.Contains(AdvancedComponent.Latency, AdvancedRules.LoadComponents);
-        var stages = File.ReadAllText(Path.Combine(Src(), "Unpark.Core", "Diagnostics", "Advanced", "WindowsLoadStages.cs"));
-        Assert.Contains("AdvancedComponent.Latency", stages);
         var quick = File.ReadAllText(Path.Combine(Src(), "Unpark.Core", "Diagnostics", "WindowsDiagnostics.cs"));
         Assert.DoesNotContain("EtwDpcTrace", quick);
+        var test = File.ReadAllText(Path.Combine(Src(), "Unpark.Core", "Diagnostics", "Latency", "WindowsLatencyTest.cs"));
+        Assert.Contains("EtwDpcTrace.Measure", test);
         var share = File.ReadAllText(Path.Combine(Src(), "Unpark.Core", "Sharing", "ShareReportBuilder.cs"));
-        Assert.Contains("r.Component != AdvancedComponent.Latency", share); // le site n'accepte pas encore ce composant
+        Assert.DoesNotContain("Latency", share); // le site n'accepte pas encore ce composant
         // La session d'un autre outil n'est jamais arrêtée : on n'arrête que si StartTrace a réussi.
-        var etw = File.ReadAllText(Path.Combine(Src(), "Unpark.Core", "Diagnostics", "Advanced", "DpcLatency.cs"));
+        var etw = File.ReadAllText(Path.Combine(Src(), "Unpark.Core", "Diagnostics", "Latency", "DpcLatency.cs"));
         Assert.True(etw.IndexOf("Busy: true", StringComparison.Ordinal) < etw.IndexOf("Stop(buffer", StringComparison.Ordinal));
     }
 

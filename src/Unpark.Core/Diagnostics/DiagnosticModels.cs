@@ -21,7 +21,15 @@ public sealed record NvidiaData(int? TemperatureC, int? PcieGenCurrent, int? Pci
 
 public sealed record GpuData(string Name, string DriverVersion, DateTime? DriverDate, NvidiaData? Nvidia, bool NvidiaSmiMissing);
 
-public sealed record StabilityData(int Whea, DateTime? LastWhea, int KernelPower41, DateTime? LastKernelPower41, int BugChecks, DateTime? LastBugCheck);
+/// <param name="AppCrashes">Plantages d'applis (journal Application, « Application Error » 1000), par appli, du plus fréquent au moins fréquent.</param>
+/// <param name="GpuDriverResets">« Le pilote d'affichage a cessé de répondre et a récupéré » (journal Système, Display 4101).</param>
+/// <param name="UnexpectedShutdowns">Redémarrages inattendus : Kernel-Power 41 et EventLog 6008 réunis (un même arrêt compte une fois).</param>
+public sealed record StabilityData(int Whea, DateTime? LastWhea, int KernelPower41, DateTime? LastKernelPower41, int BugChecks, DateTime? LastBugCheck,
+    IReadOnlyList<AppCrash>? AppCrashes = null, int GpuDriverResets = 0, DateTime? LastGpuDriverReset = null,
+    int? UnexpectedShutdowns = null, DateTime? LastUnexpectedShutdown = null);
+
+/// <summary>Appli qui a planté : nom du .exe (lu dans le journal, sans ouvrir aucun processus), nombre, dernier plantage.</summary>
+public sealed record AppCrash(string App, int Count, DateTime? Last);
 
 public sealed record DiskData(string Model, string Media, string Health, IReadOnlyList<string> DriveLetters);
 
@@ -104,7 +112,8 @@ public sealed record DiagnosticData(
     NetworkData? Network,
     BoardData? Board = null,
     ShaderCacheData? ShaderCache = null,
-    Unpark.Core.Hardware.AmdChipsetData? AmdChipset = null);
+    Unpark.Core.Hardware.AmdChipsetData? AmdChipset = null,
+    Unpark.Core.Diagnostics.Latency.LatencyTestResult? Latency = null);
 
 // Résultat de l'analyse.
 
@@ -146,6 +155,12 @@ public sealed record MemoryIntegrityReenableAction : DiagAction;
 /// le résultat remplace la ligne.
 /// </summary>
 public sealed record BufferbloatTestAction : DiagAction;
+/// <summary>Bouton « Voir le Bilan » : ouvre la page Bilan du PC.</summary>
+public sealed record OpenBilanAction : DiagAction;
+
+/// <summary>Bouton qui ouvre une page web officielle dans le navigateur habituel (UserDiag).</summary>
+public sealed record OpenWebPageAction(string Url, string Label) : DiagAction;
+
 /// <summary>Test du taux d'interrogation de la souris (3 s de mouvements, Raw Input), seulement à la demande.</summary>
 public sealed record MousePollingTestAction : DiagAction;
 

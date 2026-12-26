@@ -2,7 +2,25 @@
 
 Les versions précédentes sont décrites dans les notes des releases GitHub (3vespa/unpark).
 
-## 1.6.3 (version de test, non publiée)
+## 1.6.4 (version de test, non publiée)
+
+### Diagnostic refait : 1 minute, complémentaire de UserDiag
+
+Un seul bouton « Lancer le diagnostic (≈ 1 min) ». Tout reste en lecture seule : rien n'est modifié, rien n'est envoyé, aucun pilote noyau, aucun jeu ni anti-triche ouvert.
+
+- **Stabilité en tête** (30 derniers jours) : écrans bleus, plantages d'applis (regroupés par appli ; un jeu qui plante est signalé avec le conseil de vérifier ses fichiers), plantages du pilote graphique, erreurs matérielles WHEA, redémarrages inattendus (Kernel-Power 41 et arrêt inattendu comptés une seule fois). Une phrase claire pour chaque problème.
+- **Vérification du repos avant le test** : jeu ouvert, machine virtuelle ou WSL, navigateur lourd, programme qui prend du processeur en continu, Windows Update, analyse Defender, téléchargement (Steam, Epic…). Discord, les logiciels RGB et de périphériques et les applis légères sont tolérés.
+  - Un **jeu ouvert bloque le test** : « Ferme le jeu, puis relance » (Unpark ne touche jamais au processus d'un jeu).
+  - « Fermer » demande seulement la fermeture de la fenêtre, au clic, comme ✕. Il n'apparaît **jamais** pour un processus de Windows ou système (svchost, dwm, explorer…), un service, un processus sans fenêtre, un programme du dossier Windows, la liste protégée ou un anti-triche : pour eux, seulement l'information.
+  - « Continuer quand même » : le résultat porte la mention « Mesuré avec des programmes en arrière-plan, résultat moins fiable ».
+- **Test de latence (30 secondes)**, avec « Ne touche pas au PC pendant 30 secondes » et un compte à rebours. Il s'arrête si un jeu est lancé pendant la mesure.
+  - **Pilotes (DPC/ISR)** par les traces ETW de Windows, comme LatencyMon, avec le pilote le plus lent nommé et un conseil.
+  - **Système** : retard de réveil des programmes (99 % des fois et au pire) et résolution du minuteur de Windows.
+  - **Connexion** : ping, gigue et pertes vers Paris, Francfort et Londres.
+  - Une note par partie (Excellente / Correcte / À regarder), avec les seuils expliqués. « Non mesurée » plutôt qu'un faux résultat.
+- **Retiré** : le diagnostic avancé de 5 minutes et son historique, les doublons du Bilan (fréquence de l'écran, XMP, pilote graphique, emplacement des jeux, espace libre, Mode Jeu, HAGS, VRR, démarrage), les états des réglages d'Unpark et la liste des modifications de Windows : liens « Voir le Bilan » et « Ouvrir UserDiag » à la place.
+
+## 1.6.3 (publiée le 25/12/2026)
 
 ### Nouveau : Bilan du PC (écran d'accueil)
 

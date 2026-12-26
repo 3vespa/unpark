@@ -4,7 +4,8 @@ using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Unpark.Core.Diagnostics;
-using Unpark.Core.Diagnostics.Advanced;
+using Unpark.Core.Diagnostics.Latency;
+using Unpark.Core.Idle;
 using Unpark.Core.Display;
 using Unpark.Services;
 
@@ -49,7 +50,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
     private DiagAction? _action;
 
     /// <summary>Bouton sur la ligne : correction directe (fréquence, pilote) ou page qui corrige.</summary>
-    public bool HasFix => Action is RefreshRateAction or DriverPageAction or MemoryIntegrityReenableAction or BufferbloatTestAction or MousePollingTestAction or RestoreDefaultAction || (Action is null && _check.Fix != DiagFix.None);
+    public bool HasFix => Action is RefreshRateAction or DriverPageAction or MemoryIntegrityReenableAction or BufferbloatTestAction or MousePollingTestAction or RestoreDefaultAction or OpenBilanAction or OpenWebPageAction || (Action is null && _check.Fix != DiagFix.None);
     public bool IsAccentFix => Action is RefreshRateAction or MemoryIntegrityReenableAction or RestoreDefaultAction;
     public string FixText => Action switch
     {
@@ -57,6 +58,8 @@ public sealed partial class DiagCheckViewModel : ObservableObject
         DriverPageAction => "Mettre à jour",
         MemoryIntegrityReenableAction => "Réactiver",
         RestoreDefaultAction d => d.Label ?? "Remettre par défaut",
+        OpenBilanAction => "Voir le Bilan",
+        OpenWebPageAction w => w.Label,
         BufferbloatTestAction => _tested ? "Refaire le test" : "Tester",
         MousePollingTestAction => _tested ? "Refaire le test" : "Tester (3 s)",
         _ => _check.Fix switch
@@ -96,6 +99,8 @@ public sealed partial class DiagCheckViewModel : ObservableObject
             case BufferbloatTestAction: _ = RunBufferbloatAsync(); return;
             case MousePollingTestAction: _ = RunMousePollingAsync(); return;
             case RestoreDefaultAction d: _ = RestoreDefaultAsync(d); return;
+            case OpenBilanAction: AppServices.Current.Navigate(typeof(BilanViewModel)); return;
+            case OpenWebPageAction w: OpenWebPage(w.Url); return;
         }
         var s = AppServices.Current;
         switch (_check.Fix)
@@ -270,17 +275,11 @@ public sealed partial class DiagCheckViewModel : ObservableObject
         {
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
         }
-        AppServices.Current.Log.Info($"Diagnostic : page officielle des pilotes ouverte ({url})");
+        AppServices.Current.Log.Info($"Diagnostic : page ouverte ({url})");
     }
 }
 
 public sealed record DiagSectionViewModel(string Title, ObservableCollection<DiagCheckViewModel> Checks);
-
-/// <summary>Carte d'un composant du diagnostic avancé, avec la comparaison au test terminé précédent.</summary>
-public sealed record AdvancedResultViewModel(string Title, DiagStatus Status, string Value, string Explanation, string? Comparison)
-{
-    public bool HasComparison => Comparison is not null;
-}
 
 /// <summary>Page « Diagnostic » : lecture seule, résultat vert / orange / rouge, rapport à copier pour Discord.</summary>
 public sealed partial class DiagnosticViewModel : PageViewModel
@@ -291,7 +290,6 @@ public sealed partial class DiagnosticViewModel : PageViewModel
     public DiagnosticViewModel() : base("Diagnostic", "\uE9D9")
     {
         _ = LoadSavedAsync();
-        _ = LoadAdvancedHistoryAsync();
         S.StateChanged += () => _ = RefreshLiveAsync();
     }
 
@@ -375,155 +373,30 @@ public sealed partial class DiagnosticViewModel : PageViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanCopyReport))]
     private bool _hasResult;
-    public bool CanCopyReport => HasResult || HasAdvanced;
+    public bool CanCopyReport => HasResult;
     [ObservableProperty] private string _summary = "";
     [ObservableProperty] private int _redCount;
     [ObservableProperty] private int _orangeCount;
     [ObservableProperty] private int _greenCount;
 
-    // ---------- Diagnostic avancé ----------
-
-    private AdvancedRun? _advanced;
-    public ObservableCollection<AdvancedResultViewModel> AdvancedResults { get; } = [];
-    /// <summary>Tests précédents, du plus récent au plus ancien.</summary>
-    public ObservableCollection<string> AdvancedHistory { get; } = [];
-
     private InfoViewModel? _info;
     /// <summary>Infos système (ancienne page), en bas du Diagnostic depuis la v1.5.0.</summary>
     public InfoViewModel Info => _info ??= new InfoViewModel();
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanCopyReport))]
-    private bool _hasAdvanced;
-    [ObservableProperty] private string _advancedSummary = "";
-    [ObservableProperty] private string _advancedInfo = "";
-    public bool HasAdvancedHistory => AdvancedHistory.Count > 0;
-
-    private async Task LoadAdvancedHistoryAsync()
-    {
-        try
-        {
-            var history = await Task.Run(S.AdvancedHistory.Load);
-            if (history.Count == 0 || HasAdvanced) return; // un test lancé entre-temps a priorité
-            ShowAdvanced(history[^1], history);
-        }
-        catch (Exception e)
-        {
-            S.Log.Warn($"Historique du diagnostic avancé non réaffiché : {e.Message}");
-        }
-    }
-
-    private void ShowAdvanced(AdvancedRun run, IReadOnlyList<AdvancedRun> history)
-    {
-        _advanced = run;
-        AdvancedResults.Clear();
-        // Chaque composant est comparé au dernier test où il a été mesuré avec la même méthode et sans programme gênant.
-        foreach (var r in run.Results)
-            AdvancedResults.Add(new AdvancedResultViewModel(AdvancedRules.Title(r.Component), r.Status, r.Value, r.Explanation, AdvancedRules.Compare(history, run, r)));
-        AdvancedSummary = AdvancedRules.Summary(run);
-        var models = string.Join(" · ", new[] { run.Cpu, run.Gpu }.Where(x => x.Length > 0));
-        AdvancedInfo = $"Test du {run.StartedUtc.ToLocalTime():dd/MM/yyyy à HH:mm}, durée {AdvancedRules.DurationText(run.Duration)}" +
-                       (models.Length > 0 ? $" · {models}" : "");
-        AdvancedHistory.Clear();
-        foreach (var r in history.Where(h => h.StartedUtc != run.StartedUtc).OrderByDescending(h => h.StartedUtc))
-            AdvancedHistory.Add(AdvancedRules.HistoryLine(r));
-        OnPropertyChanged(nameof(HasAdvancedHistory));
-        HasAdvanced = true;
-    }
 
     /// <summary>
-    /// Diagnostic avancé : vérifications (aucun jeu ouvert, portable sur secteur), message avant de lancer, puis test avec « Arrêter ».
-    /// Le diagnostic rapide fait pendant le test remplace le résultat affiché, comme un lancement normal.
+    /// Diagnostic (1 minute au plus) : lecture (≈ 10 s), vérification que le PC est au repos (≈ 3 s), puis Test de latence (30 s) avec compte à rebours.
+    /// Rien n'est modifié. Un jeu ouvert bloque le test (aucun processus de jeu n'est ouvert, seulement les noms).
+    /// Test annulé ou arrêté : le résultat est affiché sans le Test de latence.
     /// </summary>
-    [RelayCommand]
-    private async Task RunAdvancedAsync()
-    {
-        try
-        {
-            var form = await S.DeviceFormAsync();
-            // Jeux : noms des processus et des .exe des bibliothèques seulement (aucun processus ouvert, voir RunningGames).
-            var (libraryExes, games, onAc) = await S.RunBusyAsync("Vérifications avant le diagnostic avancé…", () =>
-            {
-                var exes = RunningGames.ScanLibraries(S.Registry, TimeSpan.FromSeconds(3));
-                return (exes, RunningGames.Match(RunningGames.ProcessNames(), exes), S.Power.IsOnAcPower());
-            });
-            if (AdvancedRules.RefusalReason(form.IsLaptop, onAc, games) is { } refusal)
-            {
-                S.Log.Info($"Diagnostic avancé refusé : {refusal.Split('\n')[0]}");
-                Dialogs.Warn(refusal);
-                return;
-            }
-            if (!Dialogs.Confirm(AdvancedRules.BeforeStartText + "\n\nLancer le diagnostic avancé ?")) return;
-
-            // Sécurités vérifiées toutes les 2 s pendant le test : portable débranché, jeu lancé.
-            var checks = new List<Func<string?>>();
-            if (form.IsLaptop) checks.Add(() => S.Power.IsOnAcPower() ? null : AdvancedRules.StoppedUnplugged);
-            checks.Add(() => RunningGames.Match(RunningGames.ProcessNames(), libraryExes) is { Count: > 0 } started ? AdvancedRules.StoppedGameStarted(started[0]) : null);
-            // Carte NVIDIA trop chaude (5 °C sous son seuil de ralentissement, sinon 90 °C) : tout s'arrête. Autres cartes : elles se protègent seules.
-            using var gpu = await Task.Run(() =>
-            {
-                try { return NvmlGpu.Open(S.LastDiagnostic.Load()?.Data.Gpus.FirstOrDefault(g => g.Name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase))?.Name); }
-                catch (Exception e) { S.Log.Warn($"Capteurs NVIDIA illisibles ({e.Message})"); return null; }
-            });
-            if (gpu is not null)
-            {
-                var limit = AdvancedRules.GpuTemperatureLimit(gpu.SlowdownC);
-                S.Log.Info($"Diagnostic avancé : arrêt automatique si « {gpu.Name} » atteint {limit} °C");
-                checks.Add(() => AdvancedRules.GpuTooHot(gpu.Sample().TemperatureC, limit));
-            }
-            var cpu = await Task.Run(() =>
-            {
-                try { return new Unpark.Core.SystemInfo.WmiHardwareInfoApi().Cpu()?.Name.Trim() ?? ""; }
-                catch { return ""; }
-            });
-            // Processeur au-dessus de sa limite (température exacte de HWiNFO seulement) : tout s'arrête.
-            checks.Add(() => AdvancedRules.CpuTooHot(WindowsCpuTemperature.ReadHwinfo(), cpu));
-            var runner = new AdvancedDiagnosticRunner((p, stop) => S.Diagnostics.RunAsync(p, stop), since => WindowsDiagnostics.WheaSince(since), checks, S.Log,
-                stages: WindowsLoadStages.Create(S.Log, Environment.ProcessPath),
-                stageChanged: c => SoftwareRendering(c == AdvancedComponent.Graphics));
-            var outcome = await S.RunStoppableAsync("Diagnostic avancé…", (p, stop) => runner.RunAsync(cpu, p, stop));
-
-            if (outcome.Quick is { } data)
-            {
-                var sections = await Task.Run(() => DiagnosticAnalyzer.Analyze(data));
-                Show(data, sections);
-                SavedInfo = null;
-                _ = Task.Run(() => S.LastDiagnostic.Save(data));
-            }
-            var history = await Task.Run(() => S.AdvancedHistory.Add(outcome.Run));
-            ShowAdvanced(outcome.Run, history);
-            if (!outcome.Run.Completed) Dialogs.Info($"{outcome.Run.StopReason}\n\nLe résultat partiel est affiché et gardé dans l'historique.");
-        }
-        catch (Exception e)
-        {
-            S.Log.Error("Diagnostic avancé impossible", e);
-            Dialogs.Error($"Le diagnostic avancé n'a pas pu se terminer : {e.Message}");
-        }
-    }
-
-    /// <summary>
-    /// Pendant la charge graphique seulement : la fenêtre d'Unpark est dessinée par le processeur (alors libre) au lieu de la carte graphique,
-    /// pour que la barre de progression reste fluide malgré la charge. Remis comme avant à la fin de l'étape, même arrêtée ou en échec.
-    /// </summary>
-    private static void SoftwareRendering(bool on)
-    {
-        System.Windows.Application.Current?.Dispatcher.Invoke(() =>
-        {
-            if (System.Windows.Application.Current.MainWindow is not { } window) return;
-            if (System.Windows.PresentationSource.FromVisual(window) is System.Windows.Interop.HwndSource { CompositionTarget: { } target })
-            {
-                target.RenderMode = on ? System.Windows.Interop.RenderMode.SoftwareOnly : System.Windows.Interop.RenderMode.Default;
-                S.Log.Info($"Diagnostic avancé : rendu {(on ? "logiciel (charge graphique)" : "normal")} pour la fenêtre d'Unpark");
-            }
-        });
-    }
-
     [RelayCommand]
     private async Task RunAsync()
     {
         try
         {
-            var data = await S.RunBusyAsync("Diagnostic en cours… (environ 40 secondes, rien n'est modifié)",
+            var data = await S.RunBusyAsync("Diagnostic : lecture… (environ 10 secondes, rien n'est modifié)",
                 progress => S.Diagnostics.RunAsync(progress));
+            var latency = await RunLatencyAsync();
+            if (latency is not null) data = data with { Latency = latency };
             var sections = await Task.Run(() => DiagnosticAnalyzer.Analyze(data));
             Show(data, sections);
             SavedInfo = null;
@@ -534,6 +407,69 @@ public sealed partial class DiagnosticViewModel : PageViewModel
             S.Log.Error("Diagnostic impossible", e);
             Dialogs.Error($"Le diagnostic n'a pas pu se terminer : {e.Message}");
         }
+    }
+
+    /// <summary>
+    /// Vérification du repos (réutilisable par un futur « Avant de jouer ») puis Test de latence. Null si annulé, arrêté ou impossible.
+    /// « Fermer » n'est proposé que par IdleCheck (jamais un jeu, Windows, un service, un processus sans fenêtre ni la liste protégée).
+    /// </summary>
+    private async Task<LatencyTestResult?> RunLatencyAsync()
+    {
+        IReadOnlyList<string>? background = null;
+        IReadOnlyCollection<string> libraryExes = [];
+        while (true)
+        {
+            var (exes, blockers) = await S.RunBusyAsync("Vérification que le PC est au repos… (3 secondes)", () =>
+            {
+                var exes = RunningGames.ScanLibraries(S.Registry, TimeSpan.FromSeconds(3));
+                return (exes, IdleCheck.Find(WindowsIdleSampler.Sample(S.Registry, exes)));
+            });
+            libraryExes = exes;
+            if (blockers.Count == 0) break;
+            S.Log.Info("Test de latence : PC pas au repos : " + string.Join(" ; ", blockers.Select(b => b.Label)));
+            switch (Dialogs.ChooseIdle(new IdleCheckViewModel(blockers)))
+            {
+                case IdleChoice.Recheck: continue;
+                case IdleChoice.Continue when !blockers.Any(b => b.Blocking):
+                    background = blockers.Select(b => b.Label).ToList();
+                    S.Log.Info("Test de latence : lancé quand même (résultat moins fiable)");
+                    break;
+                default:
+                    S.Log.Info("Test de latence : annulé avant la mesure");
+                    return null;
+            }
+            break;
+        }
+
+        var stopped = false;
+        var result = await S.RunStoppableAsync($"{LatencyRules.DontTouch} — {(int)LatencyRules.Duration.TotalSeconds} s", async (progress, stop) =>
+        {
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(stop);
+            // Un jeu lancé pendant la mesure : tout s'arrête (noms des processus seulement, jamais ouverts).
+            var watch = Task.Run(async () =>
+            {
+                while (!linked.IsCancellationRequested)
+                {
+                    try { await Task.Delay(TimeSpan.FromSeconds(2), linked.Token); } catch (OperationCanceledException) { return; }
+                    if (RunningGames.Match(RunningGames.ProcessNames(), libraryExes) is { Count: > 0 } started)
+                    {
+                        S.Log.Info($"Test de latence : arrêté, jeu lancé ({started[0]})");
+                        linked.Cancel();
+                    }
+                }
+            });
+            var r = WindowsLatencyTest.Run(S.Log, background, left => progress.Report($"{LatencyRules.DontTouch} — {left} s"), linked.Token);
+            stopped = linked.IsCancellationRequested;
+            linked.Cancel();
+            await watch;
+            return r;
+        });
+        if (stopped)
+        {
+            Dialogs.Info("Test de latence arrêté : le résultat est affiché sans lui. Relance le diagnostic, PC au repos, pour le refaire.");
+            return null;
+        }
+        return result;
     }
 
     /// <summary>Compteurs et résumé (recalculés après une correction faite sur une ligne).</summary>
@@ -555,14 +491,14 @@ public sealed partial class DiagnosticViewModel : PageViewModel
     [RelayCommand]
     private async Task ShareReportAsync()
     {
-        if (_data is null && _advanced is null) return;
-        var sections = _data is null ? null : Sections.Select(x => new DiagSection(x.Title, x.Checks.Select(c => c.Current).ToList())).ToList();
+        if (_data is null) return;
+        var sections = Sections.Select(x => new DiagSection(x.Title, x.Checks.Select(c => c.Current).ToList())).ToList();
         var cpu = await Task.Run(() =>
         {
             try { return new Unpark.Core.SystemInfo.WmiHardwareInfoApi().Cpu(); }
             catch (Exception e) { S.Log.Warn($"Processeur non lu pour le partage : {e.Message}"); return null; }
         });
-        var report = Unpark.Core.Sharing.ShareReportBuilder.Build(_data, sections, _advanced, cpu, Unpark.Core.Sharing.ShareScrubber.ForThisPc(), Unpark.Core.AppInfo.Version);
+        var report = Unpark.Core.Sharing.ShareReportBuilder.Build(_data, sections, cpu, Unpark.Core.Sharing.ShareScrubber.ForThisPc(), Unpark.Core.AppInfo.Version);
         var summary = string.Join(" · ", new[] { report.Config.Cpu, report.Config.Gpus.FirstOrDefault()?.Name }.Where(x => !string.IsNullOrEmpty(x)));
         Dialogs.ShowOwned(new Views.ShareDialog(report, summary.Length > 0 ? summary : "Rapport Unpark"));
     }
@@ -573,13 +509,9 @@ public sealed partial class DiagnosticViewModel : PageViewModel
     [RelayCommand]
     private void CopyReport()
     {
-        if (_data is null && _advanced is null) return;
+        if (_data is null) return;
         // Rapport fait à partir des lignes affichées : il reprend les corrections et les tests faits depuis (fréquence, ping sous charge…).
-        var parts = new List<string>();
-        if (_data is not null)
-            parts.Add(DiagnosticAnalyzer.Report(_data, Sections.Select(x => new DiagSection(x.Title, x.Checks.Select(c => c.Current).ToList())).ToList()));
-        if (_advanced is not null) parts.Add(AdvancedRules.Report(_advanced));
-        var report = string.Join("\n\n", parts);
+        var report = DiagnosticAnalyzer.Report(_data, Sections.Select(x => new DiagSection(x.Title, x.Checks.Select(c => c.Current).ToList())).ToList());
         try
         {
             Clipboard.SetText(report);

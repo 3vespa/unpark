@@ -86,7 +86,6 @@ public sealed class AppServices
             Paths.FailuresFile);
         Preferences = new PreferencesStore(Paths.PreferencesFile, Log);
         LastDiagnostic = new DiagnosticStore(Paths.DiagnosticFile, Log);
-        AdvancedHistory = new Unpark.Core.Diagnostics.Advanced.AdvancedHistoryStore(Paths.AdvancedHistoryFile, Log);
         Share = new Unpark.Core.Sharing.ShareClient(AppInfo.Version);
         SharedReports = new Unpark.Core.Sharing.SharedReportsStore(Paths.SharedReportsFile, new Interop.Dpapi(), Log);
         Updates = new UpdateService(new HttpUpdateClient(AppInfo.Version), Log, Paths.UpdatesDir, AppInfo.Version);
@@ -182,8 +181,6 @@ public sealed class AppServices
     public PreferencesStore Preferences { get; }
     /// <summary>Dernier diagnostic, réaffiché au lancement suivant.</summary>
     public DiagnosticStore LastDiagnostic { get; }
-    /// <summary>Historique local des diagnostics avancés (comparaison avant / après).</summary>
-    public Unpark.Core.Diagnostics.Advanced.AdvancedHistoryStore AdvancedHistory { get; }
     public UpdateService Updates { get; }
     public UpdateInstaller UpdateInstaller { get; }
     /// <summary>Rapports en ligne : envoi / suppression (seulement sur clic) et liste locale des envois.</summary>

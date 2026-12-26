@@ -28,17 +28,13 @@ public sealed class WindowsDiagnostics(
     Func<string, bool>? appliedByMaximal = null)
 {
     private const string PingTarget = NetworkLatency.PingTarget;
-    private static readonly TimeSpan CpuSample = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan NetworkSample = TimeSpan.FromSeconds(20);
 
-    /// <summary>Lance le diagnostic complet (≈ 35 s : mesures processeur et réseau en parallèle).</summary>
+    /// <summary>Lit tout le diagnostic (≈ 10 s, lecture seule). Le Test de latence (30 s) est lancé à part, après la vérification du repos.</summary>
     public async Task<DiagnosticData> RunAsync(IProgress<string> progress, CancellationToken cancel = default)
     {
         log.Info("Diagnostic : début (lecture seule)");
-        // Le réseau se mesure pendant les lectures ; le processeur est mesuré APRÈS, quand Unpark ne lit plus rien.
-        // Les lectures réseau lourdes (WMI, PowerShell, ping des serveurs) sont faites avant la mesure du processeur.
         var netTask = Task.Run(() => MeasureNetwork(cancel), cancel);
-        progress.Report("Lecture des cartes réseau et ping des serveurs de jeu…");
+        progress.Report("Lecture des cartes réseau…");
         var netContext = await Task.Run(() => Safe("cartes réseau", () => ReadNetworkContext(cancel)), cancel);
 
         progress.Report("Lecture de la mémoire, de l'écran et de la carte graphique…");
@@ -57,10 +53,8 @@ public sealed class WindowsDiagnostics(
         var indexed = await Task.Run(() => Safe("indexation des jeux", () => games.Where(g => searchIndex.IsIndexed(g.Path) == true).Select(g => g.Path).ToList()), cancel);
         var version = Safe("version de Windows", () => WindowsVersionInfo.Read(registry).ToString()) ?? Environment.OSVersion.VersionString;
 
-        progress.Report("Mesure du processeur au repos (30 s)… ne touche à rien pendant ce temps.");
-        var (cpu, top) = await Task.Run(() => MeasureIdleCpu(cancel), cancel);
         var network = Complete(await netTask, netContext);
-        var windows = Safe("Windows", () => ReadWindows(cpu, top, games, indexed));
+        var windows = Safe("Windows", () => ReadWindows(null, [], games, indexed));
 
         log.Info("Diagnostic : terminé");
         return new DiagnosticData(DateTime.Now, version, ram, displays, gpus, stability, disks, volumes, games, windows, network, board, shaderCache, amdChipset);
@@ -159,21 +153,40 @@ public sealed class WindowsDiagnostics(
     {
         const string last30Days = "TimeCreated[timediff(@SystemTime) <= 2592000000]";
         var whea = Events($"*[System[Provider[@Name='Microsoft-Windows-WHEA-Logger'] and {last30Days}]]");
-        var kp41 = Events($"*[System[Provider[@Name='Microsoft-Windows-Kernel-Power'] and EventID=41 and {last30Days}]]");
+        var kp41 = Dates("System", $"*[System[Provider[@Name='Microsoft-Windows-Kernel-Power'] and EventID=41 and {last30Days}]]");
         var bsod = Events($"*[System[(Provider[@Name='Microsoft-Windows-WER-SystemErrorReporting'] or Provider[@Name='BugCheck']) and EventID=1001 and {last30Days}]]");
-        return new StabilityData(whea.Count, whea.Last, kp41.Count, kp41.Last, bsod.Count, bsod.Last);
+        var tdr = Events($"*[System[Provider[@Name='Display'] and EventID=4101 and {last30Days}]]");
+        var e6008 = Dates("System", $"*[System[Provider[@Name='EventLog'] and EventID=6008 and {last30Days}]]");
+        var shutdowns = StabilityRules.MergeShutdowns(kp41, e6008);
+        IReadOnlyList<AppCrash>? crashes;
+        try { crashes = StabilityRules.GroupCrashes(AppCrashEvents(last30Days)); }
+        catch { crashes = null; }
+        return new StabilityData(whea.Count, whea.Last, kp41.Count, kp41.Count > 0 ? kp41.Max() : null, bsod.Count, bsod.Last,
+            crashes, tdr.Count, tdr.Last, shutdowns.Count, shutdowns.Count > 0 ? shutdowns.Max() : null);
     }
 
-    /// <summary>Erreurs WHEA du journal Système depuis une heure UTC (diagnostic avancé : erreurs pendant le test).</summary>
-    public static int WheaSince(DateTime startedUtc) => Events(Advanced.AdvancedRules.WheaXPathSince(startedUtc)).Count;
+    /// <summary>Plantages d'applis (« Application Error » 1000) : 1re donnée de l'événement = nom du .exe qui a planté.</summary>
+    private static List<(string App, DateTime? When)> AppCrashEvents(string last30Days)
+    {
+        var query = new EventLogQuery("Application", PathType.LogName, $"*[System[Provider[@Name='Application Error'] and EventID=1000 and {last30Days}]]") { ReverseDirection = true };
+        using var reader = new EventLogReader(query);
+        var list = new List<(string, DateTime?)>();
+        for (var e = reader.ReadEvent(); e is not null && list.Count < 2000; e = reader.ReadEvent())
+            using (e)
+                list.Add((e.Properties.Count > 0 ? e.Properties[0].Value?.ToString() ?? "" : "", e.TimeCreated));
+        return list;
+    }
 
-    /// <summary>
-    /// Événements « la vitesse du processeur est limitée par le microprogramme » (Kernel-Processor-Power, ID 37) depuis une heure UTC :
-    /// bridage par la chauffe ou la puissance, signalé par Windows sans pilote ni capteur de température.
-    /// </summary>
-    public static int FirmwareThrottlingSince(DateTime startedUtc) =>
-        Events("*[System[Provider[@Name='Microsoft-Windows-Kernel-Processor-Power'] and EventID=37 and TimeCreated[@SystemTime>='" +
-               startedUtc.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", System.Globalization.CultureInfo.InvariantCulture) + "']]]").Count;
+    private static List<DateTime> Dates(string logName, string xpath)
+    {
+        var query = new EventLogQuery(logName, PathType.LogName, xpath) { ReverseDirection = true };
+        using var reader = new EventLogReader(query);
+        var list = new List<DateTime>();
+        for (var e = reader.ReadEvent(); e is not null && list.Count < 1000; e = reader.ReadEvent())
+            using (e)
+                if (e.TimeCreated is { } t) list.Add(t);
+        return list;
+    }
 
     private static (int Count, DateTime? Last) Events(string xpath)
     {
@@ -345,57 +358,6 @@ public sealed class WindowsDiagnostics(
         return new ShaderCacheData(vendor, total, root.TrimEnd('\\'), free);
     }
 
-    /// <summary>Utilisation moyenne du processeur sur 30 s (GetSystemTimes) et les programmes qui consomment le plus.</summary>
-    private (double? Cpu, IReadOnlyList<ProcessUsage> Top) MeasureIdleCpu(CancellationToken cancel)
-    {
-        try
-        {
-            var before = Snapshot();
-            if (!GetSystemTimes(out var idle1, out var kernel1, out var user1)) return (null, []);
-            var watch = Stopwatch.StartNew();
-            Task.Delay(CpuSample, cancel).Wait(cancel);
-            if (!GetSystemTimes(out var idle2, out var kernel2, out var user2)) return (null, []);
-            var after = Snapshot();
-
-            var total = (kernel2 - kernel1) + (user2 - user1); // le temps « kernel » inclut le temps d'inactivité
-            var cpu = total <= 0 ? 0 : 100.0 * (total - (idle2 - idle1)) / total;
-            var capacity = watch.Elapsed.TotalMilliseconds * Environment.ProcessorCount;
-            var self = Environment.ProcessId;
-            double Percent(int id) => after.TryGetValue(id, out var a) && before.TryGetValue(id, out var b)
-                ? 100.0 * (a.Cpu - b.Cpu).TotalMilliseconds / capacity : 0;
-            var processes = after
-                .Where(p => p.Key != 0 && p.Key != self && before.ContainsKey(p.Key))
-                .Select(p => new ProcessUsage(p.Value.Name, Percent(p.Key)))
-                .GroupBy(p => p.Name)
-                .Select(g => new ProcessUsage(g.Key, g.Sum(p => p.Percent)))
-                .ToList();
-            var corrected = DiagnosticParsers.CorrectIdleCpu(cpu, Percent(self), processes);
-            log.Info($"Diagnostic : processeur {cpu:0.#} % mesuré, {corrected.Cpu:0.#} % hors Unpark et outils du diagnostic");
-            return (corrected.Cpu, corrected.Top);
-        }
-        catch (Exception e)
-        {
-            log.Warn($"Diagnostic : mesure du processeur impossible ({e.Message})");
-            return (null, []);
-        }
-    }
-
-    internal static Dictionary<int, (string Name, TimeSpan Cpu)> Snapshot()
-    {
-        var map = new Dictionary<int, (string, TimeSpan)>();
-        foreach (var p in Process.GetProcesses())
-        {
-            using (p)
-            {
-                // Anti-triche : jamais ouverts, même en lecture (le nom vient de la liste des processus, sans les ouvrir).
-                if (Unpark.Core.Gaming.AntiCheat.IsAntiCheatProcess(p.ProcessName)) continue;
-                try { map[p.Id] = (p.ProcessName, p.TotalProcessorTime); }
-                catch { /* processus protégé ou terminé */ }
-            }
-        }
-        return map;
-    }
-
     // ---------- Relecture rapide après un réglage ----------
 
     /// <summary>
@@ -492,8 +454,7 @@ public sealed class WindowsDiagnostics(
                 Index(n) is { } i && i == routeIndex))
             .ToList();
 
-        var servers = Safe("ping des serveurs de jeu", () => NetworkLatency.PingGameRegions(cancel).ToList()) ?? [];
-        return new NetworkContext(main, wifi, powerSaving, wifiTuning, Safe("Optimisation de la distribution", ReadDeliveryOptimization), virtuals, servers);
+        return new NetworkContext(main, wifi, powerSaving, wifiTuning, Safe("Optimisation de la distribution", ReadDeliveryOptimization), virtuals, []);
     }
 
     private static int? Index(NetworkInterface n)
@@ -535,18 +496,9 @@ public sealed class WindowsDiagnostics(
                 .Select(g => g.Address).FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork);
             var isWifi = nic?.NetworkInterfaceType == NetworkInterfaceType.Wireless80211;
 
-            var usageTask = Task.Run(() => NetworkUsageMonitor.Measure(NetworkSample, log, cancel), cancel);
-            var gatewayTask = gateway is null ? Task.FromResult<List<long>>([]) : Task.Run(() => PingSeries(gateway, 20, cancel), cancel);
-            var count = (int)(NetworkSample.TotalMilliseconds / 500);
-            var rtts = PingSeries(IPAddress.Parse(PingTarget), count, cancel);
-            var gw = gatewayTask.Result;
-            IReadOnlyList<ProcessNetUsage> top;
-            try { top = usageTask.Result; }
-            catch { top = []; }
-
-            double? jitter = rtts.Count > 1 ? rtts.Zip(rtts.Skip(1), (a, b) => (double)Math.Abs(a - b)).Average() : null;
-            return new NetworkData(PingTarget, count, rtts.Count, rtts.Count > 0 ? rtts.Average() : null, jitter,
-                gw.Count > 0 ? gw.Average() : null, isWifi, TopProcesses: top.Take(5).ToList());
+            // v1.6.4 : le ping vers Internet et les serveurs de jeu est dans le Test de latence ; ici, seulement la box (Wi-Fi), 5 s.
+            var gw = gateway is null ? [] : PingSeries(gateway, 10, cancel);
+            return new NetworkData(PingTarget, 0, 0, null, null, gw.Count > 0 ? gw.Average() : null, isWifi);
         }
         catch (Exception e)
         {

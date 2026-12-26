@@ -75,6 +75,14 @@ public static class Dialogs
         return window.DialogResult == true;
     }
 
+    /// <summary>« Ton PC n'est pas au repos » : Revérifier, Continuer quand même ou Annuler (Échap, fermeture : Annuler).</summary>
+    public static ViewModels.IdleChoice ChooseIdle(ViewModels.IdleCheckViewModel viewModel)
+    {
+        var window = new IdleCheckDialog(viewModel);
+        ShowOwned(window);
+        return window.DialogResult == true ? viewModel.Choice : ViewModels.IdleChoice.Cancel;
+    }
+
     private static DialogChoice ShowWindow(UnparkDialog dialog)
     {
         var app = Application.Current;

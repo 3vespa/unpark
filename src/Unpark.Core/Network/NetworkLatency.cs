@@ -61,6 +61,44 @@ public static class NetworkLatency
         }
     }
 
+    // ---------- Série pour le Test de latence ----------
+
+    /// <summary>
+    /// Une ouverture de connexion par seconde vers un serveur, pendant <paramref name="duration"/> (nom résolu une fois avant) :
+    /// moyenne, gigue et pertes. Une connexion sans réponse en 1 s compte comme perdue.
+    /// </summary>
+    public static Unpark.Core.Diagnostics.Latency.RegionSeries Series(string label, string host, TimeSpan duration, CancellationToken cancel = default)
+    {
+        IPAddress? address;
+        try { address = Dns.GetHostAddresses(host).FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork); }
+        catch { address = null; }
+        if (address is null) return new(label, 0, 0, null, null);
+        var samples = new List<double>();
+        var sent = 0;
+        var clock = Stopwatch.StartNew();
+        while (clock.Elapsed < duration && !cancel.IsCancellationRequested)
+        {
+            var started = clock.Elapsed;
+            sent++;
+            using (var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true })
+            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel))
+            {
+                timeout.CancelAfter(TimeSpan.FromSeconds(1));
+                var watch = Stopwatch.StartNew();
+                try
+                {
+                    socket.ConnectAsync(new IPEndPoint(address, 443), timeout.Token).AsTask().Wait(timeout.Token);
+                    samples.Add(watch.Elapsed.TotalMilliseconds);
+                }
+                catch { /* perdue */ }
+            }
+            var wait = TimeSpan.FromSeconds(1) - (clock.Elapsed - started);
+            if (wait > TimeSpan.Zero) cancel.WaitHandle.WaitOne(wait);
+        }
+        var (avg, jitter) = Unpark.Core.Diagnostics.Latency.LatencyRules.Stats(samples);
+        return new(label, sent, samples.Count, avg, jitter);
+    }
+
     // ---------- Ping sous charge (bufferbloat) ----------
 
     private static readonly TimeSpan IdlePhase = TimeSpan.FromSeconds(4);

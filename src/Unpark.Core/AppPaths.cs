@@ -16,7 +16,6 @@ public sealed class AppPaths(string root)
     public string DebloatHistoryFile => Path.Combine(Root, "debloat.json");
     public string DiagnosticFile => Path.Combine(Root, "diagnostic.json");
     /// <summary>Historique local des diagnostics avancés (20 derniers), pour comparer avant / après.</summary>
-    public string AdvancedHistoryFile => Path.Combine(Root, "diagnostic-avance.json");
     /// <summary>Rapports envoyés en ligne depuis ce PC, avec leurs codes de suppression chiffrés (DPAPI).</summary>
     public string SharedReportsFile => Path.Combine(Root, "rapports-en-ligne.json");
     /// <summary>Derniers échecs d'application (v1.6.0) : la ligne d'un réglage dit encore « Échoué » et pourquoi après un redémarrage.</summary>
