@@ -206,6 +206,10 @@ test("affichage sûr : aucun HTML venant d'un rapport, et filtre de secours sur 
     "Wi-Fi Intel AX201, pilote : 22.200.0.6 du 12/04/2023",
     "Wi-Fi Intel AX201 version 22.250.1.2",
     "Realtek Audio v6.0.9235.1",
+    // Cas réel (rapport 1.6.4, Radeon RX 470, pilote AMD d'octobre 2019).
+    "Pilote graphique : AMD Radeon RX 470 Series — pilote 19.30.25.10 du 06/10/2019",
+    "Pilote graphique : AMD Radeon RX 470 Series — pilote 26.20.13025.10004 du 06/10/2019",
+    "Pilote réseau : Intel(R) Wireless-AC 9560 160MHz — pilote 21.40.5.1 du 06/10/2019",
     "Composant 1.2.3.4.5 installé",
   ]) assert.equal(scrub(v), v);
   // Une vraie IP reste masquée, même à côté d'une version.

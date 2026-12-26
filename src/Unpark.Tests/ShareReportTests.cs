@@ -36,6 +36,11 @@ public class ShareReportTests
     [InlineData("Wi-Fi Intel AX201, pilote : 22.200.0.6 du 12/04/2023")]                         // toutes ≤ 255, après « pilote : »
     [InlineData("Wi-Fi Intel AX201 version 22.250.1.2")]
     [InlineData("Realtek Audio v6.0.9235.1")]
+    // Cas réel (rapport 1.6.4, Radeon RX 470, pilote AMD d'octobre 2019) : lignes telles que le Diagnostic les écrit.
+    [InlineData("Pilote graphique : AMD Radeon RX 470 Series — pilote 19.30.25.10 du 06/10/2019")]        // 19.10.1, numéro AMD : masqué en 1.6.4
+    [InlineData("Pilote graphique : AMD Radeon RX 470 Series — pilote 26.20.13025.10004 du 06/10/2019")]  // 19.10.1, magasin de pilotes (WMI)
+    [InlineData("Pilote graphique : AMD Radeon RX 470 Series — pilote 26.20.13025.1004 du 01/10/2019")]   // 19.9.3
+    [InlineData("Pilote réseau : Intel(R) Wireless-AC 9560 160MHz — pilote 21.40.5.1 du 06/10/2019")]     // « …Hz — pilote » : masqué en 1.6.4
     [InlineData("Module 10.0.22621.1 chargé")]                                                     // une partie > 255
     [InlineData("Composant 1.2.3.4.5 installé")]                                                   // 5 parties : pas une adresse
     public void Versions_de_pilotes_gardees(string input) => Assert.Equal(input, Scrubber.Scrub(input));
