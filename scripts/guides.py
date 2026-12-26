@@ -31,10 +31,10 @@ GUIDES = {
                   "Ouvre le Panneau de configuration NVIDIA : clic droit sur le bureau, « Afficher plus d'options », puis « Panneau de configuration NVIDIA ». "
                   "Les noms peuvent varier un peu selon la version du pilote.",
         "items": [
-            ("nvidia-01-frequence", "Fréquence d'actualisation", "Affichage → Modifier la résolution → Fréquence d'actualisation",
-             "La plus haute proposée (ex. 144 Hz ou 165 Hz).",
-             "Sans ça, un écran 144 Hz peut tourner à 60 Hz. C'est l'erreur la plus fréquente, et le Bilan d'Unpark la vérifie aussi.",
-             "Page Modifier la résolution du Panneau NVIDIA, avec la fréquence d'actualisation la plus haute choisie."),
+            ("nvidia-01-frequence", "Résolution et fréquence", "Affichage → Modifier la résolution",
+             "Résolution et fréquence maximales.",
+             "Mets la résolution et la fréquence maximales de ton écran. Le Bilan d'Unpark vérifie la fréquence pour toi.",
+             "", ""),
             ("nvidia-02-plage-couleur", "Plage de couleurs", "Affichage → Modifier la résolution → Utiliser les paramètres de couleur NVIDIA → Plage dynamique de sortie",
              "Complète.",
              "En HDMI, la plage « Limitée » donne des noirs gris et une image délavée.",
@@ -110,13 +110,13 @@ GUIDES = {
         "before": "Dans Valorant : Paramètres (roue dentée). Les noms anglais sont entre parenthèses, pour le jeu en anglais. Presque tout est dans Vidéo (VIDEO), onglets Général (GENERAL) et Qualité graphique (GRAPHICS QUALITY) ; la mise en mémoire tampon réseau est dans l'onglet Général (GENERAL) du haut.",
         "items": [
             ("valorant-01-plein-ecran", "Mode d'affichage", "Vidéo (VIDEO) → Général (GENERAL) → Mode d'affichage (Display Mode)",
-             "Plein écran (Fullscreen).",
-             "Le moins de retard, et la fréquence de l'écran est bien utilisée.",
-             "Paramètres vidéo de Valorant, Mode d'affichage réglé sur Plein écran."),
+             "Plein écran fenêtré (Windowed Fullscreen) ou Plein écran (Fullscreen).",
+             "Sous Windows 11, avec Optimisations pour les jeux fenêtrés activé (Paramètres → Système → Affichage → Graphiques), le plein écran fenêtré a quasiment le même retard, et c'est plus pratique pour changer de fenêtre.",
+             "Valorant, Vidéo → Général (client en anglais) : Display Mode sur Windowed Fullscreen.", "valorant-03-limite-fps"),
             ("valorant-02-resolution", "Résolution", "Vidéo (VIDEO) → Général (GENERAL) → Résolution (Resolution)",
-             "La résolution native de ton écran, à sa fréquence maximale.",
-             "Image nette, sans mise à l'échelle.",
-             "Paramètres vidéo de Valorant avec la résolution native de l'écran et sa fréquence maximale."),
+             "Résolution et fréquence maximales.",
+             "Mets la résolution et la fréquence maximales de ton écran. Le Bilan d'Unpark vérifie la fréquence pour toi.",
+             "", ""),
             ("valorant-03-limite-fps", "Limite de FPS", "Vidéo (VIDEO) → Général (GENERAL) → Limiter les FPS toujours (Limit Framerate Always), puis FPS max toujours (Max FPS Always)",
              "Activé, à une valeur stable que ton PC tient, au-dessus de la fréquence de l'écran (ex. 240 pour un écran 144 Hz).",
              "Des FPS réguliers donnent une visée plus régulière que des FPS qui varient beaucoup. Au-dessus de la fréquence de l'écran, chaque image affichée est plus récente.",
@@ -230,12 +230,19 @@ def figure(name: str, alt: str) -> str:
     return '<figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>'
 
 
-def shot(item: tuple) -> str:
-    return item[6] if len(item) > 6 else item[0]
+def shot(item: tuple) -> str | None:
+    """Capture du réglage ; None = pas de capture prévue (texte seul)."""
+    if len(item) > 6:
+        return item[6] or None
+    return item[0]
 
 
 def missing(key: str) -> int:
-    return sum(1 for item in GUIDES[key]["items"] if not (IMG / f"{shot(item)}.webp").exists())
+    return sum(1 for item in GUIDES[key]["items"] if shot(item) and not (IMG / f"{shot(item)}.webp").exists())
+
+
+def planned(key: str) -> int:
+    return sum(1 for item in GUIDES[key]["items"] if shot(item))
 
 
 def guide_page(key: str) -> str:
@@ -251,9 +258,9 @@ def guide_page(key: str) -> str:
           <dt>Conseillé</dt><dd class="guide-value">{html.escape(value)}</dd>
           <dt>Pourquoi</dt><dd>{html.escape(why)}</dd>
         </dl>
-        {figure(shot(item), alt)}
+        {figure(shot(item), alt) if shot(item) else ""}
       </li>""")
-    soon = '\n      <p class="soon">Captures bientôt</p>' if missing(key) == len(g["items"]) else ""
+    soon = '\n      <p class="soon">Captures bientôt</p>' if missing(key) == planned(key) else ""
     sources = ""
     if key in ("nvidia", "amd"):
         sources = ('\n      <p class="card guide-note">Si les déchirures d\'image te gênent : G-SYNC/FreeSync + V-Sync du pilote + limite 3 FPS sous la fréquence '
@@ -280,7 +287,7 @@ def guide_page(key: str) -> str:
 def index_page() -> str:
     cards = []
     for key, g in GUIDES.items():
-        soon = ' <span class="soon guide-soon">captures bientôt</span>' if missing(key) == len(g["items"]) else ""
+        soon = ' <span class="soon guide-soon">captures bientôt</span>' if missing(key) == planned(key) else ""
         cards.append(f"""        <a class="card feature guide-card" href="/guides/{key}">
           <h3>{html.escape(g['short'])}{soon}</h3>
           <p>{html.escape(g['desc'])}</p>
@@ -311,7 +318,7 @@ def main() -> int:
     (SITE / "guides.html").write_text(index_page(), encoding="utf-8")
     for key in GUIDES:
         (SITE / "guides" / f"{key}.html").write_text(guide_page(key), encoding="utf-8")
-        print(f"/guides/{key} : {len(GUIDES[key]['items']) - missing(key)}/{len(GUIDES[key]['items'])} captures")
+        print(f"/guides/{key} : {planned(key) - missing(key)}/{planned(key)} captures")
     expected = {f"{item[0]}" for g in GUIDES.values() for item in g["items"]}
     unknown = sorted(p.name for p in IMG.glob("*") if p.stem not in expected and p.name != ".gitkeep")
     if unknown:
