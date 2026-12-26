@@ -371,7 +371,7 @@ ${metaTags(meta)}
       <a class="brand" href="/" aria-label="Unpark, accueil"><img src="/logo.svg" alt="" width="32" height="32"><span>Unpark</span></a>
       <nav aria-label="Navigation">
         <a href="/">Accueil</a>
-        <a class="nav-parkos" href="/parkos">Park OS</a>
+        <a class="nav-guides" href="/guides">Guides</a>
         <a class="nav-reports" href="/rapports"${current === "list" ? ' aria-current="page"' : ""}>Rapports</a>
         <a class="nav-help" href="/aide">Aide</a>
         <a class="nav-cta" href="/#telechargement"><svg class="nav-cta-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v8M4 6.5 8 10.5l4-4M3 14h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Télécharger</a>
@@ -383,7 +383,7 @@ ${metaTags(meta)}
 ${body}
     </div>
   </main>
-  <footer class="footer"><div class="wrap footer-inner"><span>Rapport envoyé par son auteur depuis Unpark.</span><span class="muted"><a href="/confidentialite">Confidentialité</a> · <a href="/mentions-legales">Mentions légales</a> · <a href="https://discord.unpark.fr">Discord</a></span></div></footer>
+  <footer class="footer"><div class="wrap footer-inner"><span>Rapport envoyé par son auteur depuis Unpark.</span><span class="muted"><a href="/guides">Guides</a> · <a href="/confidentialite">Confidentialité</a> · <a href="/mentions-legales">Mentions légales</a> · <a href="https://discord.unpark.fr">Discord</a></span></div></footer>
 </body>
 </html>`;
 }

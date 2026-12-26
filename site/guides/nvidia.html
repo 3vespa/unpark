@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guide NVIDIA : les réglages qui comptent — Unpark</title>
+  <meta name="description" content="Les réglages du Panneau de configuration NVIDIA qui comptent vraiment pour jouer : fréquence, couleurs, latence, profil compétitif.">
+  <meta name="theme-color" content="#0F1115">
+  <link rel="canonical" href="https://unpark.fr/guides/nvidia">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="/" aria-label="Unpark, accueil">
+        <img src="/logo.svg" alt="" width="32" height="32">
+        <span>Unpark</span>
+      </a>
+      <nav aria-label="Navigation">
+        <a href="/">Accueil</a>
+        <a class="nav-guides" href="/guides" aria-current="page">Guides</a>
+        <a class="nav-reports" href="/rapports">Rapports</a>
+        <a class="nav-help" href="/aide">Aide</a>
+        <a class="nav-cta" href="/#telechargement"><svg class="nav-cta-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v8M4 6.5 8 10.5l4-4M3 14h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Télécharger</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="section policy guide">
+    <div class="wrap">
+      <p class="guide-crumb"><a href="/guides">Guides</a></p>
+      <h1>Panneau de configuration NVIDIA</h1>
+      <p class="lead">Seulement les réglages qui comptent vraiment, avec la valeur conseillée et pourquoi.</p>
+      <p class="card guide-honest">Ces réglages enlèvent ce qui freine. Le gain dépend de ton PC : vérifie avec le Test de latence d'Unpark (Diagnostic) avant et après.</p>
+      <p class="guide-before">Avant de commencer : installe le dernier pilote depuis <a href="https://www.nvidia.com/fr-fr/drivers/" rel="noopener">le site de NVIDIA</a>. Ouvre le Panneau de configuration NVIDIA : clic droit sur le bureau, « Afficher plus d'options », puis « Panneau de configuration NVIDIA ». Les noms peuvent varier un peu selon la version du pilote.</p>
+      <ol class="guide-steps">
+      <li class="card guide-step" id="nvidia-01-frequence">
+        <h2><span class="guide-num">1</span> Résolution et fréquence</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>Affichage → Changer la résolution</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Résolution et fréquence maximales.</dd>
+          <dt>Pourquoi</dt><dd>Mets la résolution et la fréquence maximales de ton écran. Le Bilan d&#x27;Unpark vérifie la fréquence pour toi.</dd>
+        </dl>
+        
+      </li>
+      <li class="card guide-step" id="nvidia-02-plage-couleur">
+        <h2><span class="guide-num">2</span> Plage de couleurs</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>Affichage → Changer la résolution → Utiliser les paramètres de couleur NVIDIA → Plage dynamique de sortie</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Complète.</dd>
+          <dt>Pourquoi</dt><dd>En HDMI, la plage « Limitée » donne des noirs gris et une image délavée.</dd>
+        </dl>
+        <figure class="shot"><img src="/guides/img/nvidia-02-plage-couleur.webp" alt="Page Changer la résolution du Panneau NVIDIA : Utiliser les paramètres de couleur NVIDIA coché, Plage dynamique de sortie sur Complète." width="918" height="853" loading="lazy" decoding="async"></figure>
+      </li>
+      <li class="card guide-step" id="nvidia-03-gsync">
+        <h2><span class="guide-num">3</span> G-SYNC</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>Affichage → Configurer G-SYNC → case « Activer G-SYNC, G-SYNC compatible »</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Désactivé (profil compétitif).</dd>
+          <dt>Pourquoi</dt><dd>Sans G-SYNC, l&#x27;image s&#x27;affiche dès qu&#x27;elle est prête, sans attendre l&#x27;écran. Avec Reflex et des FPS au-dessus de la fréquence, c&#x27;est le moins de retard. De petites déchirures d&#x27;image sont possibles : voir la note en bas de page. Si ce menu n&#x27;apparaît pas dans ton panneau, ton écran n&#x27;est pas compatible : rien à faire.</dd>
+        </dl>
+        
+      </li>
+      <li class="card guide-step" id="nvidia-04-vsync">
+        <h2><span class="guide-num">4</span> Synchronisation verticale</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>Paramètres 3D → Gérer les paramètres 3D → Synchronisation verticale</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Désactivé.</dd>
+          <dt>Pourquoi</dt><dd>La synchronisation verticale attend l&#x27;écran avant d&#x27;afficher chaque image : elle ajoute du retard.</dd>
+        </dl>
+        <figure class="shot"><img src="/guides/img/nvidia-08-cache-shader.webp" alt="Gérer les paramètres 3D, onglet Paramètres globaux : Synchronisation verticale sur Désactivé." width="557" height="428" loading="lazy" decoding="async"></figure>
+      </li>
+      <li class="card guide-step" id="nvidia-05-limite-fps">
+        <h2><span class="guide-num">5</span> Limite de FPS</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>Paramètres 3D → Gérer les paramètres 3D → Nombre d&#x27;images par seconde maximal</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Désactivé : aucune limite dans le pilote.</dd>
+          <dt>Pourquoi</dt><dd>La limite de FPS se règle dans le jeu (Valorant : Limiter les FPS toujours), jeu par jeu.</dd>
+        </dl>
+        <figure class="shot"><img src="/guides/img/nvidia-06-faible-latence.webp" alt="Gérer les paramètres 3D, onglet Paramètres globaux : Nombre d&#x27;images par seconde maximal sur Désactivé." width="535" height="430" loading="lazy" decoding="async"></figure>
+      </li>
+      <li class="card guide-step" id="nvidia-06-faible-latence">
+        <h2><span class="guide-num">6</span> Mode de faible latence</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>Paramètres 3D → Gérer les paramètres 3D → Mode de faible latence</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Activé.</dd>
+          <dt>Pourquoi</dt><dd>Réduit la file d&#x27;images en attente. Les jeux qui ont NVIDIA Reflex (Valorant…) l&#x27;ignorent : c&#x27;est Reflex qui compte dans ces jeux.</dd>
+        </dl>
+        <figure class="shot"><img src="/guides/img/nvidia-06-faible-latence.webp" alt="Gérer les paramètres 3D, onglet Paramètres globaux : Mode de faible latence réglé sur Activé." width="535" height="430" loading="lazy" decoding="async"></figure>
+      </li>
+      <li class="card guide-step" id="nvidia-07-alimentation">
+        <h2><span class="guide-num">7</span> Gestion de l&#x27;alimentation</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>Paramètres 3D → Gérer les paramètres 3D → onglet Paramètres globaux → Mode de gestion de l&#x27;alimentation</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Privilégier les performances maximales.</dd>
+          <dt>Pourquoi</dt><dd>Évite que la carte baisse sa fréquence dans les jeux légers. La carte consomme un peu plus au repos ; si tu préfères, règle-le jeu par jeu dans Paramètres de programme.</dd>
+        </dl>
+        <figure class="shot"><img src="/guides/img/nvidia-06-faible-latence.webp" alt="Gérer les paramètres 3D, onglet Paramètres globaux : Mode de gestion de l&#x27;alimentation sur Privilégier les performances maximales." width="535" height="430" loading="lazy" decoding="async"></figure>
+      </li>
+      <li class="card guide-step" id="nvidia-08-cache-shader">
+        <h2><span class="guide-num">8</span> Cache des shaders</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>Paramètres 3D → Gérer les paramètres 3D → Taille du cache des ombrages</dd>
+          <dt>Conseillé</dt><dd class="guide-value">10 Go ou Illimité.</dd>
+          <dt>Pourquoi</dt><dd>Moins de recompilations des shaders, donc moins de saccades après une mise à jour du jeu ou du pilote.</dd>
+        </dl>
+        <figure class="shot"><img src="/guides/img/nvidia-08-cache-shader.webp" alt="Gérer les paramètres 3D, onglet Paramètres globaux : Taille du cache des ombrages réglée sur Illimité." width="557" height="428" loading="lazy" decoding="async"></figure>
+      </li>
+      </ol>
+      <p class="card guide-note">Si les déchirures d'image te gênent : G-SYNC/FreeSync + V-Sync du pilote + limite 3 FPS sous la fréquence (<a href="https://blurbusters.com/gsync/gsync101-input-lag-tests-and-settings/" rel="noopener">méthode Blur Busters</a>).</p>
+      <p class="back-link">Autres guides : <a href="/guides/amd">AMD</a> · <a href="/guides/valorant">Valorant</a> · <a href="/guides">Tous les guides</a></p>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>Unpark · logiciel libre (GPL-3.0), gratuit, sans pub, aucune donnée envoyée sans ton accord.</span>
+      <span class="muted"><a href="/guides">Guides</a> · <a href="/confidentialite">Confidentialité</a> · <a href="/signature">Politique de signature du code</a> · <a href="https://discord.unpark.fr" target="_blank" rel="noopener">Discord</a> · Non affilié à Microsoft, NVIDIA, AMD, Intel, Riot Games ou Discord.</span>
+    </div>
+  </footer>
+</body>
+</html>

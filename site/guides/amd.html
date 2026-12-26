@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guide AMD : les réglages qui comptent — Unpark</title>
+  <meta name="description" content="Les réglages d&#x27;AMD Software Adrenalin qui comptent vraiment pour jouer : fréquence, couleurs, Anti-Lag, profil compétitif.">
+  <meta name="theme-color" content="#0F1115">
+  <link rel="canonical" href="https://unpark.fr/guides/amd">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="/" aria-label="Unpark, accueil">
+        <img src="/logo.svg" alt="" width="32" height="32">
+        <span>Unpark</span>
+      </a>
+      <nav aria-label="Navigation">
+        <a href="/">Accueil</a>
+        <a class="nav-guides" href="/guides" aria-current="page">Guides</a>
+        <a class="nav-reports" href="/rapports">Rapports</a>
+        <a class="nav-help" href="/aide">Aide</a>
+        <a class="nav-cta" href="/#telechargement"><svg class="nav-cta-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v8M4 6.5 8 10.5l4-4M3 14h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Télécharger</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="section policy guide">
+    <div class="wrap">
+      <p class="guide-crumb"><a href="/guides">Guides</a></p>
+      <h1>AMD Software : Adrenalin Edition</h1>
+      <p class="lead">Seulement les réglages qui comptent vraiment, avec la valeur conseillée et pourquoi.</p>
+      <p class="soon">Captures bientôt</p>
+      <p class="card guide-honest">Ces réglages enlèvent ce qui freine. Le gain dépend de ton PC : vérifie avec le Test de latence d'Unpark (Diagnostic) avant et après.</p>
+      <p class="guide-before">Avant de commencer : installe le dernier pilote depuis <a href="https://www.amd.com/fr/support/download/drivers.html" rel="noopener">le site d'AMD</a>. Ouvre AMD Software : clic droit sur le bureau, puis « AMD Software : Adrenalin Edition ». Les noms peuvent varier un peu selon la version du pilote.</p>
+      <ol class="guide-steps">
+      <li class="card guide-step" id="amd-01-frequence">
+        <h2><span class="guide-num">1</span> Résolution et fréquence</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>Windows → Paramètres → Système → Écran (résolution), puis Paramètres d&#x27;affichage avancés (fréquence)</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Résolution et fréquence maximales.</dd>
+          <dt>Pourquoi</dt><dd>Mets la résolution et la fréquence maximales de ton écran. Le Bilan d&#x27;Unpark vérifie la fréquence pour toi.</dd>
+        </dl>
+        
+      </li>
+      <li class="card guide-step" id="amd-02-freesync">
+        <h2><span class="guide-num">2</span> FreeSync</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>AMD Software → Paramètres → Affichage → AMD FreeSync</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Désactivé (profil compétitif).</dd>
+          <dt>Pourquoi</dt><dd>Sans FreeSync, l&#x27;image s&#x27;affiche dès qu&#x27;elle est prête, sans attendre l&#x27;écran. Avec Anti-Lag et des FPS au-dessus de la fréquence, c&#x27;est le moins de retard. De petites déchirures d&#x27;image sont possibles : voir la note en bas de page.</dd>
+        </dl>
+        <figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>
+      </li>
+      <li class="card guide-step" id="amd-03-format-pixel">
+        <h2><span class="guide-num">3</span> Format de pixel</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>AMD Software → Paramètres → Affichage → Format de pixel</dd>
+          <dt>Conseillé</dt><dd class="guide-value">RGB 4:4:4 Format de pixel PC standard (RGB complet).</dd>
+          <dt>Pourquoi</dt><dd>Évite l&#x27;image délavée (noirs gris), surtout en HDMI.</dd>
+        </dl>
+        <figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>
+      </li>
+      <li class="card guide-step" id="amd-04-anti-lag">
+        <h2><span class="guide-num">4</span> Anti-Lag</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>AMD Software → Jeux → Graphiques → AMD Radeon Anti-Lag</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Activé. Si le jeu propose AMD Anti-Lag 2 dans ses options, utilise plutôt celui du jeu.</dd>
+          <dt>Pourquoi</dt><dd>Réduit le retard entre ton clic et l&#x27;image.</dd>
+        </dl>
+        <figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>
+      </li>
+      <li class="card guide-step" id="amd-05-boost">
+        <h2><span class="guide-num">5</span> Radeon Boost</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>AMD Software → Jeux → Graphiques → Radeon Boost</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Désactivé.</dd>
+          <dt>Pourquoi</dt><dd>Il baisse la résolution quand tu bouges : l&#x27;image devient floue au pire moment.</dd>
+        </dl>
+        <figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>
+      </li>
+      <li class="card guide-step" id="amd-06-chill">
+        <h2><span class="guide-num">6</span> Radeon Chill</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>AMD Software → Jeux → Graphiques → Radeon Chill</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Désactivé.</dd>
+          <dt>Pourquoi</dt><dd>Il fait varier les FPS selon tes mouvements, et la visée devient irrégulière. La limite de FPS se règle dans le jeu.</dd>
+        </dl>
+        <figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>
+      </li>
+      <li class="card guide-step" id="amd-07-rsr">
+        <h2><span class="guide-num">7</span> Radeon Super Resolution</h2>
+        <dl class="guide-facts">
+          <dt>Où</dt><dd>AMD Software → Jeux → Graphiques → Radeon Super Resolution</dd>
+          <dt>Conseillé</dt><dd class="guide-value">Désactivé.</dd>
+          <dt>Pourquoi</dt><dd>Le FSR intégré au jeu donne une meilleure image, quand le jeu le propose.</dd>
+        </dl>
+        <figure class="shot shot-empty" aria-hidden="true"><span>Capture bientôt</span></figure>
+      </li>
+      </ol>
+      <p class="card guide-note">Si les déchirures d'image te gênent : G-SYNC/FreeSync + V-Sync du pilote + limite 3 FPS sous la fréquence (<a href="https://blurbusters.com/gsync/gsync101-input-lag-tests-and-settings/" rel="noopener">méthode Blur Busters</a>).</p>
+      <p class="back-link">Autres guides : <a href="/guides/nvidia">NVIDIA</a> · <a href="/guides/valorant">Valorant</a> · <a href="/guides">Tous les guides</a></p>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>Unpark · logiciel libre (GPL-3.0), gratuit, sans pub, aucune donnée envoyée sans ton accord.</span>
+      <span class="muted"><a href="/guides">Guides</a> · <a href="/confidentialite">Confidentialité</a> · <a href="/signature">Politique de signature du code</a> · <a href="https://discord.unpark.fr" target="_blank" rel="noopener">Discord</a> · Non affilié à Microsoft, NVIDIA, AMD, Intel, Riot Games ou Discord.</span>
+    </div>
+  </footer>
+</body>
+</html>
