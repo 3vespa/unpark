@@ -38,7 +38,7 @@ public static class ShareReportBuilder
             cpuName,
             cpu?.Cores > 0 ? cpu.Cores : null,
             cpu?.Threads > 0 ? cpu.Threads : null,
-            (data?.Gpus ?? []).Take(MaxGpus).Select(g => new ShareGpu(S(g.Name, MaxName), N(g.DriverVersion, 40))).ToList(),
+            (data?.Gpus ?? []).Take(MaxGpus).Select(g => new ShareGpu(S(g.Name, MaxName), string.IsNullOrWhiteSpace(g.DriverVersion) ? null : Cut(scrubber.ScrubVersion(g.DriverVersion), 40))).ToList(),
             Ram(data?.Ram, data?.Board),
             (data?.Disks ?? []).Take(MaxDisks).Select(d => new ShareDisk(S(d.Model, MaxName), S(d.Media, 40), DiskSize(d, data!.Volumes),
                 S(d.Health, 20))).ToList(),

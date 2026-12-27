@@ -66,6 +66,18 @@ public sealed class ShareScrubber(string? machineName, string? userName, IEnumer
         return s;
     }
 
+    private static readonly Regex VersionOnly = new(@"^\d+(?:\.\d+){0,5}$", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Champ qui ne contient qu'un numéro de version (pilote de la carte graphique : « 19.30.25.10 ») : gardé tel quel, jamais pris pour une IP.
+    /// Tout autre texte passe par <see cref="Scrub"/>.
+    /// </summary>
+    public string ScrubVersion(string? text)
+    {
+        var t = text?.Trim() ?? "";
+        return VersionOnly.IsMatch(t) ? t : Scrub(text);
+    }
+
     /// <summary>Adresses IPv4 masquées, sauf serveurs publics et numéros de version (partie au-dessus de 255, ou après « pilote », « version », « v »).</summary>
     private static string MaskIpv4(string s) => Ipv4.Replace(s, m =>
     {

@@ -160,4 +160,17 @@ public class V165ReportTests
         var text = ShareReportBuilder.ToText(Build(DiagnosticAnalyzer.Analyze(Data(crashes: crashes)), Data(crashes: crashes)));
         Assert.Contains("Plantages d'applis : 78 · appli12 (12), appli11 (11), appli10 (10), appli9 (9), appli8 (8), appli7 (7), appli6 (6), appli5 (5), appli4 (4), appli3 (3), et 2 autre(s)", text);
     }
+
+    // v1.6.6 : cas réel (Radeon RX 470, Adrenalin 19.10.1, numéro AMD 19.30.25.10) : en 1.6.5, « Carte graphique : … (pilote [masqué]) ».
+    [Fact]
+    public void Pilote_RX470_visible_dans_la_config()
+    {
+        var data = Data() with { Gpus = [new("AMD Radeon RX 470 Series", "19.30.25.10", new DateTime(2019, 10, 6), null, false)] };
+        var report = Build(DiagnosticAnalyzer.Analyze(data), data);
+        Assert.Equal("19.30.25.10", report.Config.Gpus[0].Driver);
+        var text = ShareReportBuilder.ToText(report);
+        Assert.Contains("Carte graphique : AMD Radeon RX 470 Series (pilote 19.30.25.10)", text);
+        Assert.DoesNotContain("pilote [masqué]", text);
+        Assert.DoesNotContain(LocalIp, text);
+    }
 }

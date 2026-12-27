@@ -45,6 +45,15 @@ public class ShareReportTests
     [InlineData("Composant 1.2.3.4.5 installé")]                                                   // 5 parties : pas une adresse
     public void Versions_de_pilotes_gardees(string input) => Assert.Equal(input, Scrubber.Scrub(input));
 
+    // Champ « pilote » de la config, filtré seul : un numéro de version seul est gardé (Radeon RX 470 : « (pilote [masqué]) » en 1.6.5).
+    [Theory]
+    [InlineData("19.30.25.10", "19.30.25.10")]
+    [InlineData(" 26.20.13025.10004 ", "26.20.13025.10004")]
+    [InlineData("22.200.0.6", "22.200.0.6")]
+    [InlineData(@"pilote de C:\Users\Jean", "pilote de [masqué]")]
+    [InlineData("box 192.168.1.1", "box [masqué]")]
+    public void Champ_pilote_de_la_config(string input, string expected) => Assert.Equal(expected, Scrubber.ScrubVersion(input));
+
     [Theory]
     [InlineData("Box 192.168.1.254 (pilote 31.0.15.4601)", "Box [masqué] (pilote 31.0.15.4601)")]
     [InlineData("IP publique 86.245.12.7, pilote 22.200.0.6", "IP publique [masqué], pilote 22.200.0.6")]

@@ -2,6 +2,12 @@
 
 Les versions précédentes sont décrites dans les notes des releases GitHub (3vespa/unpark).
 
+## 1.6.6 (version de test, non publiée)
+
+### Correction : pilote de la carte graphique dans le rapport
+
+Le pilote de la carte graphique n'est plus masqué dans la config du rapport : « Carte graphique : AMD Radeon RX 470 Series (pilote 19.30.25.10) » au lieu de « (pilote [masqué]) ». Le champ du pilote est gardé tel quel s'il ne contient qu'un numéro de version ; tout autre texte reste filtré. Le filtre du site applique la même règle depuis le 27/12/2026.
+
 ## 1.6.5 (publiée le 27/12/2026)
 
 ### Rapport du Diagnostic complet et anonymisé
