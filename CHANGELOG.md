@@ -2,7 +2,7 @@
 
 Les versions précédentes sont décrites dans les notes des releases GitHub (3vespa/unpark).
 
-## 1.6.5 (version de test, non publiée)
+## 1.6.5 (publiée le 27/12/2026)
 
 ### Rapport du Diagnostic complet et anonymisé
 
