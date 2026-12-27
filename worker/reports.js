@@ -53,6 +53,11 @@ function str(v, max, where, optional = false) {
   // Caractères de contrôle retirés (sauf retour à la ligne), puis filtre de secours (chemins, IP, e-mails).
   return scrub(v.replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, ""));
 }
+/** Champ « pilote » de la config : un numéro de version seul (« 19.30.25.10 ») est gardé tel quel, sinon filtre normal. */
+function driverVersion(v) {
+  const s = str(v, 40, "pilote", true);
+  return s !== null && /^\d+(?:\.\d+){0,5}$/.test(v.trim()) ? v.trim() : s;
+}
 function num(v, min, max, where, optional = false, integer = false) {
   if (v === undefined || v === null) {
     if (optional) return null;
@@ -120,7 +125,7 @@ export function normalizeReport(input) {
     gpus: list(c.gpus, L.gpus, "cartes graphiques").map((g, i) => {
       obj(g, `carte graphique ${i}`);
       only(g, ["name", "driver"], "carte graphique");
-      return { name: str(g.name, L.name, "carte graphique"), driver: str(g.driver, 40, "pilote", true) };
+      return { name: str(g.name, L.name, "carte graphique"), driver: driverVersion(g.driver) };
     }),
     ram: null,
     disks: list(c.disks, L.disks, "disques").map((d) => {

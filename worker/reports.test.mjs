@@ -212,6 +212,12 @@ test("affichage sûr : aucun HTML venant d'un rapport, et filtre de secours sur 
     "Pilote réseau : Intel(R) Wireless-AC 9560 160MHz — pilote 21.40.5.1 du 06/10/2019",
     "Composant 1.2.3.4.5 installé",
   ]) assert.equal(scrub(v), v);
+  // Champ « pilote » de la config : un numéro seul n'est jamais une IP (RX 470, 19.30.25.10 : masqué en 1.6.5) ; un autre texte reste filtré.
+  const gpu = (driver) => normalizeReport(report({ config: { ...report().config, gpus: [{ name: "AMD Radeon RX 470 Series", driver }] } })).config.gpus[0].driver;
+  assert.equal(gpu("19.30.25.10"), "19.30.25.10");
+  assert.equal(gpu("26.20.13025.10004"), "26.20.13025.10004");
+  assert.equal(gpu("pilote de C:\\Users\\Jean"), "pilote de [masqué]");
+  assert.equal(gpu("box 192.168.1.1"), "box [masqué]");
   // Une vraie IP reste masquée, même à côté d'une version.
   assert.equal(scrub("Box 192.168.1.254 (pilote 31.0.15.4601)"), "Box [masqué] (pilote 31.0.15.4601)");
   assert.equal(scrub("IP publique 86.245.12.7, pilote 22.200.0.6"), "IP publique [masqué], pilote 22.200.0.6");
