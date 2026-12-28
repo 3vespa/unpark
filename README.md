@@ -64,7 +64,7 @@ Les applis retirées par une ancienne version sont listées dans la carte **« A
 
 **Garder actif** (Réglages manuels, v1.7.0) : « Carte réseau toujours active » (Windows ne peut plus éteindre la carte, et ses économies d'énergie EEE / Green Ethernet sont coupées, par `Set-NetAdapterPowerManagement` et `Set-NetAdapterAdvancedProperty`) et « Périphériques USB toujours actifs » (veille sélective USB du plan actif à « Désactivée » sur secteur, par powercfg ; sur batterie, Windows garde sa valeur). Aucun gain de FPS ni de ping : ils évitent seulement de rares coupures liées à la veille. Cochés par défaut sur PC fixe, décochés sur portable (batterie), jamais dans le mode Recommandé ; annulables un par un ou avec « Tout annuler ».
 
-La page **Réglages manuels** présente chaque réglage un par un, en cartes par thème (Jeux et performances, Alimentation, Confidentialité, Applis Microsoft, Services Windows, Démarrage, Nettoyage), avec une recherche et un filtre Recommandés / Optionnels. Les Infos système sont en bas du Diagnostic.
+La page **Réglages manuels** présente chaque réglage un par un, en cartes par thème (Jeux, Alimentation, Garder actif, Confidentialité, Applis Microsoft, Services Windows, Démarrage, Nettoyage), avec une recherche et un filtre Recommandés / Optionnels. Les Infos système sont en bas du Diagnostic.
 
 ## 3. Ce que fait Unpark
 
@@ -217,7 +217,7 @@ Section **Réseau** du Diagnostic (lecture seule, sans nouveau menu) :
 - **Optimisations pour les jeux en fenêtré coupées** (`SwapEffectUpgradeEnable=0`, v1.4.6) : orange avec **« Remettre par défaut »**, qui retire seulement ce choix (les autres, comme le VRR, sont gardés) ; le bouton « Annuler » de la ligne le remet (« Tout annuler » garde la valeur de Windows depuis la v1.6.0).
 - **Ping sous charge (bufferbloat)**, seulement quand tu cliques sur **« Tester »** : ping au repos, puis pendant un téléchargement et un envoi qui remplissent la connexion (serveur de test de débit de Cloudflare, environ 25 s, jusqu'à 1 à 2 Go sur une fibre rapide). Un avertissement sur le volume de données s'affiche avant, et le test est **bloqué si Windows marque la connexion comme limitée** (forfait mobile). Vert jusqu'à +30 ms, orange jusqu'à +100 ms, rouge au-delà, avec un conseil pour activer la **QoS** sur les box françaises (Freebox, Livebox, box SFR, Bbox) quand le résultat est mauvais.
 
-Dans **Réglages manuels → Jeux et performances** : « Envoi des mises à jour à d'autres PC désactivé » (décoché, avec l'explication de la mention « géré par votre organisation ») et « Wi-Fi : roaming réduit et 5 GHz préféré » (décoché, optionnel). Tout s'annule, un par un ou avec « Tout annuler ».
+Dans **Réglages manuels → Jeux** : « Envoi des mises à jour à d'autres PC désactivé » (décoché, avec l'explication de la mention « géré par votre organisation ») et « Wi-Fi : roaming réduit et 5 GHz préféré » (décoché, optionnel). Tout s'annule, un par un ou avec « Tout annuler ».
 
 Ce qu'Unpark **ne fait pas** : aucun réglage TCP caché (Nagle, `TcpAckFrequency`, `NetworkThrottlingIndex`…), dont l'effet en jeu n'est pas démontré ; aucun pilote. Les propriétés des cartes sont changées par les commandes officielles de Windows (`Set-NetAdapterAdvancedProperty`, puis un seul `Restart-NetAdapter` par carte).
 

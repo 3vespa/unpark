@@ -95,9 +95,8 @@ public sealed class V160DeviceFormTests
     public void Carte_Services_Windows_decrit_son_contenu_et_cartes_outils_marquees_Outil()
     {
         var summary = SettingCatalog.Summary(SettingTheme.WindowsServices);
-        Assert.Contains("Services de Windows", summary);
-        Assert.Contains("indexation de la recherche", summary);
-        Assert.Contains("aucun service", summary);
+        Assert.Contains("services changés par un autre outil", summary); // v1.7.0 : description courte
+        Assert.Contains("n'en désactive aucun", summary);
         Assert.DoesNotContain("Réglages système modifiés", summary);
         var tweaks = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "TweaksViewModel.cs"));
         Assert.Contains("public const string ToolLabel = \"Outil\";", tweaks);

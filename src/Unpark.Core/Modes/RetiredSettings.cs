@@ -8,7 +8,7 @@ namespace Unpark.Core.Modes;
 
 /// <summary>
 /// v1.7.0 : anciens réglages d'Unpark encore en place sur ce PC. Ce sont les réglages retirés (<see cref="SettingCatalog.IsRetired"/> :
-/// ancien mode Maximal, Intégrité de la mémoire, carte réseau, indexation, tâches de télémétrie, effets visuels) et les réglages d'un autre
+/// ancien mode Maximal, Intégrité de la mémoire, indexation, tâches de télémétrie, effets visuels) et les réglages d'un autre
 /// type de PC (<see cref="DeviceForm.NotConcerned"/>) qu'une ancienne version a appliqués, tant que leur sauvegarde existe.
 /// La page Optimiser et le Diagnostic les affichent avec « Remettre comme avant » ; « Tout annuler » les défait aussi.
 /// </summary>

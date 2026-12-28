@@ -195,4 +195,16 @@ public sealed class V170KeepActiveTests : IDisposable
         Assert.Contains("new UsbAlwaysOnSetting(", app);
         Assert.Contains("Garder actif", File.ReadAllText(Path.Combine(Src(), "..", "site", "index.html")));
     }
+
+    [Fact]
+    public void Cartes_de_Reglages_manuels_noms_et_textes_a_jour()
+    {
+        Assert.Equal("Jeux", SettingCatalog.Title(SettingTheme.Games));
+        Assert.DoesNotContain("télémétrie", SettingCatalog.Summary(SettingTheme.Privacy));
+        Assert.Equal("Remet à la valeur de Windows les services changés par un autre outil. Unpark n'en désactive aucun.",
+            SettingCatalog.Summary(SettingTheme.WindowsServices));
+        var tweaks = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "TweaksViewModel.cs"));
+        Assert.Contains("XMP / EXPO.\", \"\\uE950\"", tweaks); // carte BIOS : Component (puce), pas l'icône des Services
+        Assert.Equal("\uE912", SettingCatalog.Icon(SettingTheme.WindowsServices));
+    }
 }

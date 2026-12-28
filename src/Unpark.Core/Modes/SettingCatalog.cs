@@ -20,7 +20,7 @@ public static class SettingCatalog
 {
     public static string Title(SettingTheme t) => t switch
     {
-        SettingTheme.Games => "Jeux et performances",
+        SettingTheme.Games => "Jeux",
         SettingTheme.Power => "Alimentation",
         SettingTheme.KeepActive => "Garder actif",
         SettingTheme.Privacy => "Confidentialité",
@@ -33,10 +33,9 @@ public static class SettingCatalog
         SettingTheme.Games => "Mode Jeu, Game Bar, carte graphique, souris, réseau.",
         SettingTheme.Power => "Plan Équilibré et mode « Meilleures performances » de Windows, arrêt complet.",
         SettingTheme.KeepActive => "Carte réseau et périphériques USB jamais mis en veille par Windows. Aucun gain de FPS ni de ping : ça évite seulement de rares coupures.",
-        SettingTheme.Privacy => "Ce que Windows collecte, publicités, suggestions, tâches de télémétrie. C'est de la vie privée : aucun effet sur les FPS.",
+        SettingTheme.Privacy => "Ce que Windows collecte, publicités, suggestions. C'est de la vie privée : aucun effet sur les FPS.",
         SettingTheme.MicrosoftApps => "Widgets, Edge en arrière-plan, Copilot… Désactiver sans désinstaller : stratégies officielles, rien n'est retiré.",
-        _ => "Services de Windows (préchargement des applis, indexation de la recherche, impression…) et réglages système (Prefetch, maintenance automatique, réseau, jeux en fenêtré) " +
-             "changés par un autre outil : remis à la valeur de Windows. Unpark ne désactive aucun service ici.",
+        _ => "Remet à la valeur de Windows les services changés par un autre outil. Unpark n'en désactive aucun.",
     };
 
     /// <summary>Icône (Segoe MDL2 Assets) de chaque carte.</summary>

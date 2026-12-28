@@ -80,7 +80,7 @@ public static class DiagnosticAnalyzer
 
     /// <summary>
     /// v1.7.0 : réglages qu'une ancienne version d'Unpark a appliqués et qu'Unpark ne propose plus (ancien mode Maximal, Intégrité de la mémoire,
-    /// carte réseau, indexation, tâches de télémétrie, réglage d'un autre type de PC). Une ligne orange chacun, avec « Remettre comme avant »
+    /// indexation, tâches de télémétrie, réglage d'un autre type de PC). Une ligne orange chacun, avec « Remettre comme avant »
     /// (la valeur exacte d'avant, sauvegardée). Rien en place : aucune ligne.
     /// </summary>
     public static IReadOnlyList<DiagCheck> Legacy(IReadOnlyList<LegacySettingData>? legacy) =>

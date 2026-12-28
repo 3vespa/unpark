@@ -196,7 +196,7 @@ public class IconGlyphTests
         [0xE713] = "Setting", [0xE71D] = "AllApps", [0xE721] = "Search", [0xE72E] = "Lock", [0xE73E] = "CheckMark",
         [0xE74D] = "Delete", [0xE768] = "Play", [0xE7BA] = "Warning", [0xE7E8] = "PowerButton", [0xE7FC] = "Game",
         [0xE80F] = "Home", [0xE896] = "Download", [0xE8A5] = "Document", [0xE912] = "Manage", [0xE945] = "LightningBolt",
-        [0xE946] = "Info", [0xE9CE] = "Unknown", [0xE9D9] = "Diagnostic", [0xE9E9] = "Equalizer", [0xEA39] = "ErrorBadge",
+        [0xE946] = "Info", [0xE950] = "Component", [0xE9CE] = "Unknown", [0xE9D9] = "Diagnostic", [0xE9E9] = "Equalizer", [0xEA39] = "ErrorBadge",
     };
 
     private static IEnumerable<string> Sources(string root, string pattern) =>

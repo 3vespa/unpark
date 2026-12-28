@@ -74,7 +74,7 @@ public sealed class SettingsEngine(
 
     private OperationResult ApplyCore(ISetting setting)
     {
-        // v1.7.0 : un réglage retiré (ancien mode Maximal, services, Intégrité de la mémoire, carte réseau, indexation, tâches de télémétrie,
+        // v1.7.0 : un réglage retiré (ancien mode Maximal, services, Intégrité de la mémoire, indexation, tâches de télémétrie,
         // effets visuels) n'est jamais appliqué : il ne peut plus qu'être remis comme avant.
         if (Modes.SettingCatalog.IsRetired(setting.Id))
         {
