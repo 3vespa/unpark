@@ -396,7 +396,7 @@ test("aperçu : diagnostic rapide, carte mère absente, résultat vert ou rouge,
   r.config.board = null;
   r.config.cpu = `Ryzen "5" <script>alert(1)</script> & co`;
   const m = previewMeta(publicView(r), "https://unpark.fr/p/x");
-  assert.equal(m.siteName, "Unpark · Diagnostic rapide");
+  assert.equal(m.siteName, "Unpark · Diagnostic");
   assert.equal(m.title, r.config.cpu); // processeur si la carte mère manque
   assert.ok(m.description.endsWith("Aucun problème"));
   assert.equal(m.theme, "#3ddc97");

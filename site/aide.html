@@ -68,7 +68,7 @@
       <details id="editeur-inconnu">
         <summary>« Voulez-vous autoriser cette application provenant d'un éditeur inconnu à apporter des modifications à votre appareil ? »</summary>
         <p><strong>Pourquoi :</strong> c'est la demande d'autorisation administrateur de Windows. « Éditeur inconnu » est normal pour une appli sans certificat de signature.
-          Unpark demande les droits administrateur à chaque lancement : il en a besoin pour appliquer les réglages de Windows (plan d'alimentation, registre, services).</p>
+          Unpark demande les droits administrateur à chaque lancement : il en a besoin pour appliquer les réglages de Windows (alimentation, registre, remise par défaut des services changés par un autre outil).</p>
         <p><strong>Quoi faire :</strong> clique sur <strong>Oui</strong>. Si tu cliques sur Non, Unpark ne se lance pas.</p>
       </details>
 
@@ -155,6 +155,12 @@
           Si ta carte graphique est déjà à fond, le gain est faible. Chaque réglage dit honnêtement ce qu'il apporte dans l'appli.</p>
       </details>
 
+      <details id="latence">
+        <summary>Le Test de latence mesure-t-il ma latence en jeu ?</summary>
+        <p>Non. Il repère un pilote qui cause des saccades : pendant 30 secondes, PC au repos, il mesure le temps que prennent les pilotes (carte graphique, réseau, audio, USB…) et le minuteur de Windows, puis la connexion vers Paris, Francfort et Londres.</p>
+        <p>Il ne mesure pas ta latence en jeu (le délai entre ton clic et l'image), et il ne se lance pas si un jeu est ouvert.</p>
+      </details>
+
       <details id="modifications">
         <summary>Qu'est-ce qu'Unpark modifie exactement, et comment tout annuler ?</summary>
         <p>Seulement des réglages de Windows à l'effet réel : plan Équilibré et mode « Meilleures performances », Mode Jeu, Game Bar, jeux en fenêtre, confidentialité, et ce que tu choisis toi-même (programmes au démarrage, nettoyage…). Aucun service n'est coupé, aucune appli n'est désinstallée. La liste complète, avec l'effet réel de chacun, est dans la section <a href="/#fonctionnalites">Fonctionnalités</a>.
@@ -219,10 +225,11 @@
       <details id="rapport">
         <summary>Comment envoyer mon rapport de diagnostic au support ?</summary>
         <ol class="steps">
-          <li>Dans Unpark, ouvre la page <strong>Diagnostic</strong> et lance le <strong>Diagnostic rapide</strong>.</li>
+          <li>Dans Unpark, ouvre la page <strong>Diagnostic</strong> et clique sur <strong>« Lancer le diagnostic »</strong> (environ 1 minute).</li>
           <li>Clique sur <strong>« Copier le rapport »</strong>, puis colle-le (Ctrl+V) dans ton ticket sur le Discord.</li>
           <li>Ou, à partir de la v1.4.0 : <strong>« Partager le rapport »</strong> crée un lien <code>unpark.fr/r/…</code> à donner au support. Tu pourras le supprimer depuis <strong>« Mes rapports en ligne »</strong>.</li>
         </ol>
+        <p>Dans les deux cas, le rapport est <strong>anonymisé</strong> : nom du PC, nom d'utilisateur, chemins de fichiers, adresses IP et MAC, numéros de série et nom du Wi-Fi sont remplacés par « [masqué] ». Les numéros de version des pilotes restent visibles.</p>
         <p>Le journal du jour aide aussi : <strong>Paramètres → Ouvrir les journaux</strong>.</p>
       </details>
 
@@ -244,7 +251,8 @@
         <p><strong>Sur un PC portable</strong>, Unpark s'adapte :</p>
         <ul>
           <li>comme sur un PC fixe, plan <strong>Équilibré</strong> et mode « Meilleures performances » de Windows, mais <strong>seulement sur secteur</strong> : sur batterie, le mode choisi par Windows ne change pas ;</li>
-          <li><strong>Mode frais</strong> (désactivé par défaut) contre la chaleur et le bruit.</li>
+          <li><strong>Mode frais</strong> (désactivé par défaut) contre la chaleur et le bruit ;</li>
+          <li><strong>Garder actif</strong> (carte réseau et USB jamais mis en veille) est décoché par défaut, pour la batterie.</li>
         </ul>
         <p><strong>Version portable d'Unpark</strong> (<code>Unpark-vX.Y.Z.exe</code>) : le même programme en un seul fichier, sans installation. Mêmes réglages, mêmes mises à jour automatiques. Elle n'apparaît simplement pas dans les Applications installées.</p>
       </details>

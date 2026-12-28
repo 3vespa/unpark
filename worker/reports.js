@@ -346,7 +346,7 @@ export function previewMeta(view, url) {
   const gpus = c.gpus.map((g) => g.name).filter(Boolean).join(" + ") || null;
   const result = toCheck === 0 ? "Aucun problème" : `${toCheck} point${toCheck > 1 ? "s" : ""} à vérifier`;
   return {
-    siteName: `Unpark · Diagnostic ${view.advanced ? "avancé" : "rapide"}`,
+    siteName: `Unpark · Diagnostic${view.advanced ? " avancé" : ""}`,
     title: c.board || c.cpu || "Rapport Unpark",
     description: [c.cpu, gpus, ram, result].filter(Boolean).join(" · "),
     url,
@@ -440,7 +440,7 @@ function counts(report) {
 export function renderReport(report, { isPublic = false, url = null } = {}) {
   const parts = [];
   parts.push(`<h1>Rapport Unpark</h1>`);
-  parts.push(`<p class="lead">Diagnostic du ${esc(dateFr(report.diagnosedAt))} · Unpark ${esc(report.app)}</p>`);
+  parts.push(`<p class="lead">Diagnostic du ${esc(dateFr(report.diagnosedAt))} · Unpark ${esc(report.app)} · rapport anonymisé</p>`);
   parts.push(counts(report));
   parts.push(`<h2>Configuration</h2>${configRows(report.config, isPublic)}`);
   if (report.advanced) {
@@ -450,7 +450,7 @@ export function renderReport(report, { isPublic = false, url = null } = {}) {
     parts.push(`<ul class="checks">${a.results.map((x) => `<li>${dot(x.status)}<div><strong>${esc(x.title)}</strong> : ${esc(x.value)}` +
       `${!isPublic && x.explanation ? `<p>${esc(x.explanation)}</p>` : ""}</div></li>`).join("")}</ul>`);
   }
-  if (report.quick.length > 0) parts.push(`<h2>Diagnostic rapide</h2>`);
+  if (report.quick.length > 0) parts.push(`<h2>Diagnostic</h2>`);
   for (const s of report.quick) {
     parts.push(`<h3>${esc(s.title)}</h3><ul class="checks">${s.checks.map((k) => `<li>${dot(k.status)}<div><strong>${esc(k.title)}</strong>` +
       `${isPublic ? "" : ` : ${esc(k.value)}${k.explanation ? `<p>${esc(k.explanation)}</p>` : ""}`}</div></li>`).join("")}</ul>`);
