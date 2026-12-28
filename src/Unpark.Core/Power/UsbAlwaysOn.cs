@@ -6,7 +6,7 @@ namespace Unpark.Core.Power;
 
 /// <summary>
 /// « Périphériques USB toujours actifs » (section « Garder actif » de Réglages manuels, v1.7.0) : coupe la veille sélective USB du plan
-/// d'alimentation actif (sur secteur et sur batterie), par powercfg, comme Options d'alimentation → Paramètres USB. Le plan de Windows
+/// d'alimentation actif, sur secteur seulement (la batterie garde la valeur de Windows), par powercfg, comme Options d'alimentation → Paramètres USB. Le plan de Windows
 /// n'est pas copié : seule cette valeur change, et la valeur d'origine de chaque plan modifié est sauvegardée pour « Tout annuler ».
 /// Évite qu'une souris, un clavier ou un micro se déconnecte ; aucun gain de FPS. Jamais dans le mode Recommandé ; décoché par défaut
 /// sur portable (batterie).
@@ -22,7 +22,7 @@ public sealed class UsbAlwaysOnSetting(SettingContext ctx, IPowerApi power, ICom
     public string Name => "Périphériques USB toujours actifs";
     public string Description =>
         "Évite qu'une souris, un clavier ou un micro se déconnecte. Aucun gain de FPS. Windows ne met plus en veille les périphériques USB " +
-        "inutilisés (veille sélective USB du plan d'alimentation actif).";
+        "inutilisés quand le PC est branché (veille sélective USB du plan d'alimentation actif, sur secteur ; sur batterie, Windows garde sa valeur).";
     public bool RequiresRestart => false;
 
     public string? UnavailableReason() =>
@@ -33,19 +33,18 @@ public sealed class UsbAlwaysOnSetting(SettingContext ctx, IPowerApi power, ICom
     public bool IsApplied()
     {
         var scheme = power.GetActiveScheme();
-        return power.ReadAc(scheme, SubUsb, SelectiveSuspend) == 0 && power.ReadDc(scheme, SubUsb, SelectiveSuspend) is null or 0;
+        return power.ReadAc(scheme, SubUsb, SelectiveSuspend) == 0;
     }
 
     public void Apply()
     {
         var scheme = power.GetActiveScheme();
         var ac = power.ReadAc(scheme, SubUsb, SelectiveSuspend) ?? throw new InvalidOperationException("Le plan d'alimentation actif ne propose pas la veille sélective USB.");
-        var dc = power.ReadDc(scheme, SubUsb, SelectiveSuspend);
-        ctx.Backup.RecordOriginal(Id, Name, Prefix + scheme, BackupValue.OfText($"{ac}/{dc?.ToString() ?? "-"}"));
+        // Format « secteur/batterie » ; « - » = batterie jamais touchée (v1.7.0 : secteur seulement).
+        ctx.Backup.RecordOriginal(Id, Name, Prefix + scheme, BackupValue.OfText($"{ac}/-"));
         Powercfg($"/setacvalueindex {scheme} {SubUsb} {SelectiveSuspend} 0");
-        if (dc is not null) Powercfg($"/setdcvalueindex {scheme} {SubUsb} {SelectiveSuspend} 0");
         Powercfg($"/setactive {scheme}"); // prise en compte immédiate
-        ctx.Log.Info($"[{Name}] veille sélective USB désactivée sur « {power.GetSchemeName(scheme) ?? scheme.ToString()} » (avant : {ac}/{dc?.ToString() ?? "-"})");
+        ctx.Log.Info($"[{Name}] veille sélective USB désactivée sur secteur, plan « {power.GetSchemeName(scheme) ?? scheme.ToString()} » (avant : {ac}) ; batterie inchangée");
     }
 
     public void Revert()

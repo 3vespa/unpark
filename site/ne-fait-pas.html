@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ce qu'Unpark ne fait pas — Unpark</title>
-  <meta name="description" content="Les « astuces » d'optimisation de Windows qu'Unpark refuse, et pourquoi : services coupés, désinstallations, timer resolution, HPET, C-states, « BIOS optimisés », Nagle, MSI mode, nettoyeurs de registre…">
+  <meta name="description" content="Les « astuces » d'optimisation de Windows qu'Unpark refuse, et pourquoi : services coupés, désinstallations, timer resolution, HPET, C-states, « BIOS optimisés », Nagle, DNS, MSI mode, nettoyeurs de registre…">
   <meta name="theme-color" content="#0F1115">
   <link rel="canonical" href="https://unpark.fr/ne-fait-pas">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -78,6 +78,11 @@
           <h2>Nagle, TcpAckFrequency, TCPNoDelay</h2>
           <p class="muted"><em>« Moins de ping. »</em></p>
           <p>Ces clés ne touchent que le TCP. Les jeux en ligne utilisent l'UDP, et ceux qui utilisent le TCP coupent déjà Nagle eux-mêmes.</p>
+        </article>
+        <article class="card">
+          <h2>DNS personnalisés (1.1.1.1, 8.8.8.8…) pour le ping</h2>
+          <p class="muted"><em>« Un meilleur ping en jeu. »</em></p>
+          <p>Ils accélèrent la résolution des noms de sites, pas ton ping vers un serveur de jeu. Le jeu cherche l'adresse du serveur une seule fois, puis le ping dépend seulement du chemin jusqu'au serveur. Changer de DNS peut rester utile pour d'autres raisons (filtrage, panne du DNS de ta box).</p>
         </article>
         <article class="card">
           <h2>Network Throttling, SystemResponsiveness et priorités MMCSS « Games »</h2>

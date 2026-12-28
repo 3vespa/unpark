@@ -50,6 +50,10 @@ public static class NotDone
         new("Nagle, TcpAckFrequency, TCPNoDelay",
             "« Moins de ping. »",
             "Ces clés ne touchent que le TCP. Les jeux en ligne utilisent l'UDP, et ceux qui utilisent le TCP coupent déjà Nagle eux-mêmes."),
+        new("DNS personnalisés (1.1.1.1, 8.8.8.8…) pour le ping",
+            "« Un meilleur ping en jeu. »",
+            "Ils accélèrent la résolution des noms de sites, pas ton ping vers un serveur de jeu. Le jeu cherche l'adresse du serveur une seule fois, " +
+            "puis le ping dépend seulement du chemin jusqu'au serveur. Changer de DNS peut rester utile pour d'autres raisons (filtrage, panne du DNS de ta box)."),
         new("Network Throttling, SystemResponsiveness et priorités MMCSS « Games »",
             "« Le réseau et le processeur réservés au jeu. »",
             "Ces valeurs ne concernent que les programmes inscrits au planificateur multimédia de Windows (surtout l'audio et la vidéo). " +

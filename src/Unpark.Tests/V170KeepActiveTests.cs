@@ -147,7 +147,8 @@ public sealed class V170KeepActiveTests : IDisposable
         var engine = new SettingsEngine(Ctx, [usb], () => DateTime.UtcNow.AddHours(-1));
         Assert.True(engine.Apply(usb).Success);
         Assert.Equal(0u, _pc.ReadAc(PowerSettings.Balanced, UsbAlwaysOnSetting.SubUsb, UsbAlwaysOnSetting.SelectiveSuspend));
-        Assert.Equal(0u, _pc.ReadDc(PowerSettings.Balanced, UsbAlwaysOnSetting.SubUsb, UsbAlwaysOnSetting.SelectiveSuspend));
+        Assert.Equal(5u, _pc.ReadDc(PowerSettings.Balanced, UsbAlwaysOnSetting.SubUsb, UsbAlwaysOnSetting.SelectiveSuspend)); // batterie : valeur de Windows
+        Assert.DoesNotContain(_pc.Commands, c => c.StartsWith("/setdcvalueindex"));
         Assert.Equal(50u, _pc.ReadAc(PowerSettings.HighPerformance, UsbAlwaysOnSetting.SubUsb, UsbAlwaysOnSetting.SelectiveSuspend)); // autre plan intact
         Assert.True(usb.IsApplied());
 
@@ -188,7 +189,7 @@ public sealed class V170KeepActiveTests : IDisposable
         Assert.Contains(titles, t => t.StartsWith("Présenter ces réglages comme un gain de ping ou de FPS"));
         Assert.DoesNotContain(titles, t => t.Contains("Économies d'énergie de la carte réseau"));
         Assert.DoesNotContain(titles, t => t.Contains("Veille USB"));
-        Assert.Equal(23, titles.Count);
+        Assert.Equal(24, titles.Count);
 
         var app = File.ReadAllText(Path.Combine(Src(), "Unpark", "Services", "AppServices.cs"));
         Assert.Contains("new UsbAlwaysOnSetting(", app);
