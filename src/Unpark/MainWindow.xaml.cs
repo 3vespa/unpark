@@ -64,12 +64,12 @@ public partial class MainWindow : Window
         // Optimisation de lecteur en cours : prévenir avant de l'arrêter.
         if (DriveOptimizationViewModel.Running is { } running)
         {
-            if (!Dialogs.Confirm("Une optimisation de lecteur est en cours.\n\nQuitter Unpark l'arrête (sans risque pour tes fichiers). Quitter quand même ?"))
+            if (!Dialogs.Confirm("Un entretien de lecteur est en cours.\n\nQuitter Unpark l'arrête (sans risque pour tes fichiers). Quitter quand même ?"))
             {
                 e.Cancel = true;
                 return;
             }
-            AppServices.Current.Log.Info("Fermeture d'Unpark pendant une optimisation de lecteur : arrêt demandé");
+            AppServices.Current.Log.Info("Fermeture d'Unpark pendant un entretien de lecteur : arrêt demandé");
             running.Stop();
         }
         base.OnClosing(e);

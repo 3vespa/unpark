@@ -14,7 +14,7 @@
             <TextBlock Text="Diagnostic" Style="{StaticResource TitleText}" />
         </DockPanel>
         <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0" TextWrapping="Wrap"
-                   Text="En 1 minute : la stabilité de ton PC (écrans bleus, erreurs matérielles, plantages), puis un Test de latence de 30 secondes (pilotes, système, connexion aux serveurs de jeu). Unpark vérifie d'abord que ton PC est au repos. Lecture seule : rien n'est modifié, et rien n'est envoyé sans ton accord. Pour les réglages de base, vois le Bilan ; pour la liste des réglages de Windows changés par d'autres outils, vois UserDiag." />
+                   Text="En 1 minute : la stabilité de ton PC (écrans bleus, erreurs matérielles, plantages), puis un Test de latence de 30 secondes (pilotes, système, connexion aux serveurs de jeu) : il repère un pilote qui cause des saccades, il ne mesure pas ta latence en jeu. Unpark vérifie d'abord que ton PC est au repos. Lecture seule : rien n'est modifié, et rien n'est envoyé sans ton accord. Pour les réglages de base, vois le Bilan ; pour la liste des réglages de Windows changés par d'autres outils, vois UserDiag." />
         <Button Content="Mes rapports en ligne" Command="{Binding ShowSharedReportsCommand}" HorizontalAlignment="Left" Margin="0,12,0,0"
                 ToolTip="Liens créés depuis ce PC, avec le bouton Supprimer" />
 

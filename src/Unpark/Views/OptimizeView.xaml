@@ -2,9 +2,9 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel>
-        <TextBlock Text="Optimiser" Style="{StaticResource TitleText}" />
+        <TextBlock Text="Réglages recommandés" Style="{StaticResource TitleText}" />
         <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0" TextWrapping="Wrap"
-                   Text="Ton PC bien réglé, rien d'autre. Unpark vérifie chaque réglage et garde de quoi tout remettre comme avant. Pour régler point par point, va dans « Réglages »." />
+                   Text="Ton PC bien réglé, rien d'autre. Unpark vérifie chaque réglage et garde de quoi tout remettre comme avant. Pour régler point par point, va dans « Réglages manuels »." />
 
         <!-- Sauvegarde illisible au démarrage -->
         <Border Style="{StaticResource Card}" Margin="0,16,0,0" BorderBrush="{StaticResource DangerBrush}"

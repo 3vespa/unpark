@@ -46,14 +46,14 @@
 
         <!-- ===== Optimisation des lecteurs (équivalent de l'outil Windows « Optimiser les lecteurs ») ===== -->
         <StackPanel DataContext="{Binding Drives}" Margin="0,36,0,0">
-            <TextBlock Text="Optimisation des lecteurs" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+            <TextBlock Text="Entretien des lecteurs" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
             <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0"
                        Text="Entretien du disque : temps de chargement et longévité, aucun effet direct sur les FPS." />
             <TextBlock Style="{StaticResource DimText}" FontSize="12" Margin="0,4,0,0"
-                       Text="Comme l'outil de Windows, « Optimiser » choisit tout seul le bon traitement : TRIM pour un SSD, défragmentation pour un disque dur. Un SSD n'est jamais défragmenté. Tu peux utiliser le PC pendant l'optimisation." />
+                       Text="Comme l'outil de Windows « Optimiser les lecteurs », « Entretenir » choisit tout seul le bon traitement : TRIM pour un SSD, défragmentation pour un disque dur. Un SSD n'est jamais défragmenté. Tu peux utiliser le PC pendant l'entretien." />
 
             <WrapPanel Margin="0,20,0,0">
-                <Button Content="Tout optimiser" Style="{StaticResource AccentButton}" Command="{Binding OptimizeAllCommand}"
+                <Button Content="Tout entretenir" Style="{StaticResource AccentButton}" Command="{Binding OptimizeAllCommand}"
                         IsEnabled="{Binding IsIdle}" Margin="0,0,12,0" />
                 <Button Content="Arrêter" Command="{Binding StopCommand}" Margin="0,0,12,0"
                         Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" />
@@ -78,7 +78,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0" Text="Lecteur" Style="{StaticResource DimText}" FontSize="12" />
-                <TextBlock Grid.Column="1" Text="Dernière optimisation" Style="{StaticResource DimText}" FontSize="12" />
+                <TextBlock Grid.Column="1" Text="Dernier entretien" Style="{StaticResource DimText}" FontSize="12" />
                 <TextBlock Grid.Column="2" Text="État actuel" Style="{StaticResource DimText}" FontSize="12" />
                 <TextBlock Grid.Column="3" Width="218" />
             </Grid>
@@ -124,7 +124,7 @@
                                                     IsEnabled="{Binding AnalyzeEnabled}" />
                                         </Border>
                                         <Border Background="Transparent" ToolTip="{Binding OptimizeTip}">
-                                            <Button Content="Optimiser" Style="{StaticResource AccentButton}" Command="{Binding OptimizeCommand}" Padding="16,8" Width="110"
+                                            <Button Content="Entretenir" Style="{StaticResource AccentButton}" Command="{Binding OptimizeCommand}" Padding="16,8" Width="110"
                                                     IsEnabled="{Binding OptimizeEnabled}" />
                                         </Border>
                                     </StackPanel>

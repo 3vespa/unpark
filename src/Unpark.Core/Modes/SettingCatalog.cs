@@ -34,7 +34,7 @@ public static class SettingCatalog
         SettingTheme.Privacy => "Ce que Windows collecte, publicités, suggestions, tâches de télémétrie. C'est de la vie privée : aucun effet sur les FPS.",
         SettingTheme.MicrosoftApps => "Widgets, Edge en arrière-plan, Copilot… Désactiver sans désinstaller : stratégies officielles, rien n'est retiré.",
         _ => "Services de Windows (préchargement des applis, indexation de la recherche, impression…) et réglages système (Prefetch, maintenance automatique, réseau, jeux en fenêtré) " +
-             "changés par un autre optimiseur : remis à la valeur de Windows. Unpark ne désactive aucun service ici.",
+             "changés par un autre outil : remis à la valeur de Windows. Unpark ne désactive aucun service ici.",
     };
 
     /// <summary>Icône (Segoe MDL2 Assets) de chaque carte.</summary>

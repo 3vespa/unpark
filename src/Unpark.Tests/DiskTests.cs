@@ -150,9 +150,9 @@ public class DiskTests
     public void Etats_comme_l_outil_Windows()
     {
         Assert.Equal("OK", DiskOptimizer.StateText(MediaKind.Ssd, Now.AddDays(-3), null, Now));
-        Assert.Equal("Optimisation recommandée", DiskOptimizer.StateText(MediaKind.Ssd, Now.AddDays(-40), null, Now));
-        Assert.Equal("Optimisation recommandée", DiskOptimizer.StateText(MediaKind.Ssd, null, null, Now));
-        Assert.Equal("12 % fragmenté — optimisation recommandée", DiskOptimizer.StateText(MediaKind.Hdd, Now, 12, Now));
+        Assert.Equal("Entretien recommandé", DiskOptimizer.StateText(MediaKind.Ssd, Now.AddDays(-40), null, Now));
+        Assert.Equal("Entretien recommandé", DiskOptimizer.StateText(MediaKind.Ssd, null, null, Now));
+        Assert.Equal("12 % fragmenté — entretien recommandé", DiskOptimizer.StateText(MediaKind.Hdd, Now, 12, Now));
         Assert.Equal("OK (3 % fragmenté)", DiskOptimizer.StateText(MediaKind.Hdd, null, 3, Now));
         Assert.Equal("Analyse conseillée", DiskOptimizer.StateText(MediaKind.Hdd, null, null, Now));
         Assert.Equal("OK", DiskOptimizer.StateText(MediaKind.Hdd, Now.AddDays(-2), null, Now));

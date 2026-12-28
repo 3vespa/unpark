@@ -191,7 +191,7 @@ public sealed partial class DriveOptimizationViewModel : ObservableObject
         var todo = Rows.Where(r => r.CanOptimize).ToList();
         if (todo.Count == 0)
         {
-            Dialogs.Info("Aucun lecteur à optimiser : le type des lecteurs trouvés est inconnu.");
+            Dialogs.Info("Aucun lecteur à entretenir : le type des lecteurs trouvés est inconnu.");
             return Task.CompletedTask;
         }
         return OptimizeAsync(todo);

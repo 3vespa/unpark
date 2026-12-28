@@ -17,8 +17,8 @@ SITE = ROOT / "site"
 IMG = SITE / "guides" / "img"
 MAX_WIDTH = 1200
 
-HONEST = ("Ces réglages enlèvent ce qui freine. Le gain dépend de ton PC : vérifie avec le Test de latence d'Unpark "
-          "(Diagnostic) avant et après.")
+HONEST = ("Ces réglages enlèvent ce qui freine. Le gain dépend de ton PC : vérifie en jeu (FPS et 1 % low) avant et après. "
+          "Le Test de latence d'Unpark repère un pilote qui cause des saccades : il ne mesure pas ta latence en jeu.")
 
 # Chaque réglage : (fichier de capture sans extension, titre, où, valeur conseillée, pourquoi, texte alternatif[, capture partagée])
 # La capture partagée (facultative) : nom d'une capture d'un autre réglage qui montre aussi celui-ci.

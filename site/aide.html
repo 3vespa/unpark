@@ -162,7 +162,7 @@
         <p>Avant chaque modification, Unpark sauvegarde la valeur d'origine. Pour revenir en arrière :</p>
         <ol class="steps">
           <li><strong>Un seul réglage :</strong> bouton <strong>Annuler</strong> à côté du réglage.</li>
-          <li><strong>Tout :</strong> <strong>Optimiser → Tout annuler</strong> remet chaque réglage exactement comme avant.</li>
+          <li><strong>Tout :</strong> <strong>Réglages recommandés → Tout annuler</strong> remet chaque réglage exactement comme avant.</li>
           <li><strong>Si Unpark ne s'ouvre plus :</strong> point de restauration de Windows « Avant modifications Unpark » (menu Démarrer → « Créer un point de restauration » → Restauration du système).</li>
         </ol>
         <p>Ne reviennent pas : les fichiers supprimés par le Nettoyage, et les applis qu'une ancienne version a retirées (voir <a href="#maximal">Où est passé le mode Maximal ?</a>).</p>
@@ -174,8 +174,8 @@
           Couper des services ou désinstaller des applis n'apporte pas de gain mesurable en jeu, et ça peut casser des fonctions de Windows. Le détail est sur la page <a href="/ne-fait-pas">Ce qu'Unpark ne fait pas</a>.</p>
         <p>Si tu l'avais appliqué :</p>
         <ol class="steps">
-          <li><strong>Services et réglages :</strong> la page <strong>Optimiser</strong> (et le <strong>Diagnostic</strong>) liste les « Anciens réglages d'Unpark » encore en place, avec <strong>Remettre comme avant</strong> pour chacun. <strong>Tout annuler</strong> les remet aussi.</li>
-          <li><strong>Applis retirées :</strong> la page Optimiser les liste, avec <strong>Ouvrir dans le Store</strong> pour chacune. Unpark ouvre seulement la page de l'appli : clique sur « Obtenir » si tu la veux. Unpark ne réinstalle rien à ta place. Certaines (Cortana, Skype, Contacts, l'ancien Teams) n'existent plus dans le Store.</li>
+          <li><strong>Services et réglages :</strong> la page <strong>Réglages recommandés</strong> (et le <strong>Diagnostic</strong>) liste les « Anciens réglages d'Unpark » encore en place, avec <strong>Remettre comme avant</strong> pour chacun. <strong>Tout annuler</strong> les remet aussi.</li>
+          <li><strong>Applis retirées :</strong> la page Réglages recommandés les liste, avec <strong>Ouvrir dans le Store</strong> pour chacune. Unpark ouvre seulement la page de l'appli : clique sur « Obtenir » si tu la veux. Unpark ne réinstalle rien à ta place. Certaines (Cortana, Skype, Contacts, l'ancien Teams) n'existent plus dans le Store.</li>
         </ol>
         <p>Les autres réglages retirés en v1.7.0 sont traités de la même façon : intégrité de la mémoire désactivée, économies d'énergie de la carte réseau, dossiers de jeux exclus de l'indexation et tâches de télémétrie.</p>
       </details>
@@ -183,13 +183,13 @@
       <details id="plan-unpark">
         <summary>Où est passé le plan « Unpark Performance » ?</summary>
         <p>Depuis la v1.7.0, Unpark n'a plus de plan d'alimentation à lui (ni « Unpark Performance », ni « Unpark Portable »). Il utilise le réglage que recommande Windows : le plan <strong>Équilibré</strong> avec le mode <strong>« Meilleures performances »</strong> sur secteur. Désactiver le parcage des cœurs n'a pas de gain prouvé en jeu, et le PC consomme plus au repos.</p>
-        <p>Si tu avais un plan Unpark, la v1.7.0 passe toute seule sur Équilibré + Meilleures performances à son premier lancement, puis supprime les plans Unpark (c'est noté dans le journal). <strong>Optimiser → Tout annuler</strong> remet le plan que tu avais avant Unpark.</p>
+        <p>Si tu avais un plan Unpark, la v1.7.0 passe toute seule sur Équilibré + Meilleures performances à son premier lancement, puis supprime les plans Unpark (c'est noté dans le journal). <strong>Réglages recommandés → Tout annuler</strong> remet le plan que tu avais avant Unpark.</p>
       </details>
 
       <details id="services">
         <summary>Pourquoi Unpark ne coupe pas les services Windows ?</summary>
         <p>Parce que sur un PC récent avec un SSD, couper des services (SysMain, Windows Search, télémétrie, impression…) ne donne aucun gain de FPS mesurable. Par contre, on perd des fonctions (recherche, impression, point d'accès mobile), et des outils comme UserDiag le signalent.</p>
-        <p>Si un autre optimiseur a coupé un service, Unpark peut le remettre à sa valeur de Windows : <strong>Réglages → Services Windows → Remettre par défaut</strong>. La liste des autres « astuces » refusées est sur <a href="/ne-fait-pas">Ce qu'Unpark ne fait pas</a>.</p>
+        <p>Si un autre outil a coupé un service, Unpark peut le remettre à sa valeur de Windows : <strong>Réglages manuels → Services Windows → Remettre par défaut</strong>. La liste des autres « astuces » refusées est sur <a href="/ne-fait-pas">Ce qu'Unpark ne fait pas</a>.</p>
       </details>
 
       <details id="mise-a-jour">
@@ -202,7 +202,7 @@
           <li>À la question « Remettre les réglages Windows comme avant Unpark ? », réponds <strong>Oui</strong> pour tout annuler, ou <strong>Non</strong> pour garder tes réglages.</li>
           <li>Choisis ensuite si tu gardes ou supprimes les données d'Unpark (journaux, sauvegarde).</li>
         </ol>
-        <p><strong>Version portable :</strong> fais d'abord <strong>Optimiser → Tout annuler</strong> si tu veux revenir aux réglages d'origine, puis supprime le fichier, et le dossier <code>%AppData%\Unpark</code> si tu veux tout effacer.</p>
+        <p><strong>Version portable :</strong> fais d'abord <strong>Réglages recommandés → Tout annuler</strong> si tu veux revenir aux réglages d'origine, puis supprime le fichier, et le dossier <code>%AppData%\Unpark</code> si tu veux tout effacer.</p>
       </details>
 
       <details id="donnees">

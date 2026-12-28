@@ -193,11 +193,15 @@ public sealed class V164DiagnosticTests
     }
 
     [Fact]
-    public void Avant_de_jouer_texte_de_la_RAM_libre_avant_apres()
+    public void Avant_de_jouer_RAM_libre_pour_information_jamais_un_objectif()
     {
         var s = new IdleSample([], [], 0, Win, TotalMemory: 16UL * 1024 * 1024 * 1024, AvailableMemory: (ulong)(5.2 * Go));
         Assert.Equal("RAM libre : 5,2 Go sur 16 Go", IdleCheck.MemoryText(s));
-        Assert.Equal("RAM libre : avant 3,0 Go → maintenant 5,2 Go (sur 16 Go)", IdleCheck.MemoryText(s, (ulong)(3 * Go)));
+        // v1.7.0 : plus de « avant → maintenant » après une fermeture, et la phrase sur le cache de Windows.
+        Assert.StartsWith("Windows utilise la RAM libre comme cache, c'est normal", IdleCheck.RamCacheNote);
+        var vm = File.ReadAllText(Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(Here()))!, "Unpark", "ViewModels", "BeforeGamingViewModel.cs"));
+        Assert.DoesNotContain("_firstAvailable", vm);
+        Assert.DoesNotContain("→ maintenant", File.ReadAllText(Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(Here()))!, "Unpark.Core", "Idle", "IdleCheck.cs")));
         Assert.Null(IdleCheck.MemoryText(new IdleSample([], [], 0, Win)));
     }
 
@@ -414,4 +418,6 @@ public sealed class V164DiagnosticTests
     }
 
     private static string Src([CallerFilePath] string file = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, ".."));
+
+    private static string Here([System.Runtime.CompilerServices.CallerFilePath] string file = "") => file;
 }

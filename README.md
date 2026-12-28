@@ -37,13 +37,13 @@ Dans les deux cas, Unpark demande les droits administrateur à chaque lancement 
 2. Question séparée : **supprimer ou garder tes données** (sauvegarde « Tout annuler » dans `C:\ProgramData\Unpark`, journaux et préférences dans `%AppData%\Unpark`). Par défaut : garder. Si tu n'as pas remis les réglages, garde-les : sans la sauvegarde, ils ne pourront plus être annulés automatiquement.
 3. Unpark, ses raccourcis et son entrée dans les Applications installées sont supprimés. Seuls ses propres fichiers sont effacés, jamais le reste du dossier.
 
-Version portable : fais d'abord **Optimiser → Tout annuler** si tu veux remettre tes réglages, puis supprime l'exe.
+Version portable : fais d'abord **Réglages recommandés → Tout annuler** si tu veux remettre tes réglages, puis supprime l'exe.
 
-## 2. Le plus simple : le mode Recommandé (page Optimiser)
+## 2. Le plus simple : le mode Recommandé (page Réglages recommandés)
 
-Depuis la v1.5.0, le menu de gauche a cinq entrées : **Optimiser**, **Réglages**, **Diagnostic**, **Rapports** et **Paramètres**.
+Depuis la v1.5.0, le menu de gauche a cinq entrées : **Réglages recommandés**, **Réglages manuels**, **Diagnostic**, **Rapports** et **Paramètres**.
 
-1. Ouvre **Optimiser** (la page d'accueil d'Unpark).
+1. Ouvre **Réglages recommandés** (la page d'accueil d'Unpark).
 2. Clique sur **Appliquer le mode Recommandé** : la liste de ce qui va être fait s'affiche, valide-la. « Voir ce que fait le mode Recommandé » montre chaque réglage et son état (en place, sera appliqué, échoué).
 3. **Point de restauration** : à la première modification, Unpark propose d'en créer un. **Dis oui** (30 s à 1 min). Ce n'est proposé que si la protection du système est active : Unpark ne l'active jamais de force, et un échec de création ne bloque pas la modification (chaque réglage reste annulable).
 4. Le récapitulatif compte les réglages **appliqués et vérifiés**, ceux **en échec** (non appliqués, rien n'a été modifié) et ceux **ignorés** (indisponibles sur ce PC). Un réglage en échec reste affiché « Échoué : non appliqué », jamais « Appliqué ».
@@ -54,15 +54,15 @@ Le **mode Recommandé** applique tout ce qu'Unpark recommande (alimentation adap
 **Plus de mode Maximal (v1.7.0).** Nouvelle ligne : « Ton PC bien réglé, rien d'autre ». Unpark ne garde que le mode Recommandé et les réglages à l'effet réel et prouvé. Il ne coupe plus aucun service et ne désinstalle plus aucune appli. Ce qui a été retiré, et pourquoi, est dans **Paramètres → Ce qu'Unpark ne fait pas** et sur https://unpark.fr/ne-fait-pas.
 
 Si une ancienne version a appliqué le mode Maximal ou un réglage retiré (Intégrité de la mémoire, économies de la carte réseau, dossiers de jeux exclus de l'indexation, tâches de télémétrie, effets visuels) :
-- la page Optimiser affiche une carte **« Anciens réglages d'Unpark »**, avec « Remettre comme avant » sur chaque ligne ;
+- la page Réglages recommandés affiche une carte **« Anciens réglages d'Unpark »**, avec « Remettre comme avant » sur chaque ligne ;
 - le Diagnostic les liste dans la section « Anciens réglages d'Unpark » ;
 - **Tout annuler** les remet aussi.
 
 Les applis retirées par une ancienne version sont listées dans la carte **« Applis retirées par une ancienne version »** : « Ouvrir dans le Store » ouvre leur page dans le Microsoft Store, et tu les réinstalles toi-même. Unpark ne réinstalle rien à ta place.
 
-« Fin de tâche » au clic droit de la barre des tâches reste proposé en option (Réglages → Jeux) : du confort, aucun effet sur les FPS.
+« Fin de tâche » au clic droit de la barre des tâches reste proposé en option (Réglages manuels → Jeux) : du confort, aucun effet sur les FPS.
 
-La page **Réglages** présente chaque réglage un par un, en cartes par thème (Jeux et performances, Alimentation, Confidentialité, Applis Microsoft, Services Windows, Démarrage, Nettoyage), avec une recherche et un filtre Recommandés / Optionnels. Les Infos système sont en bas du Diagnostic.
+La page **Réglages manuels** présente chaque réglage un par un, en cartes par thème (Jeux et performances, Alimentation, Confidentialité, Applis Microsoft, Services Windows, Démarrage, Nettoyage), avec une recherche et un filtre Recommandés / Optionnels. Les Infos système sont en bas du Diagnostic.
 
 ## 3. Ce que fait Unpark
 
@@ -83,9 +83,9 @@ Unpark ne garde que des réglages à l'effet reconnu, et dit honnêtement ce que
 | **Envoi des mises à jour à d'autres PC désactivé** (décoché par défaut) | Optimisation de la distribution : Windows n'envoie plus de morceaux de mises à jour à d'autres PC, la connexion montante reste libre. Les mises à jour arrivent toujours. Stratégie officielle `DODownloadMode = 0` : Paramètres affiche « Certains paramètres sont gérés par votre organisation » sur cette page tant que c'est actif (c'est normal, la mention disparaît avec « Annuler »). | ✅ stratégie retirée |
 | **Démarrage** | Windows démarre plus vite ; en jeu, utile seulement si ces programmes consomment en fond. Les programmes des anti-triche et de Sécurité Windows ne peuvent pas être désactivés. | ✅ réactiver remet l'état d'origine |
 | **Nettoyage** | Espace disque uniquement, aucun effet sur les FPS (corbeille décochée par défaut). | ❌ fichiers supprimés pour de bon |
-| **Optimisation des lecteurs** (Réglages → Nettoyage) | Entretien du disque : temps de chargement et longévité, aucun effet direct sur les FPS. TRIM pour un SSD, défragmentation pour un disque dur, jamais de défragmentation sur un SSD. | — entretien normal de Windows ; l'activation de l'optimisation planifiée, elle, est annulable ✅ |
-| **Confidentialité** (Réglages → Confidentialité) | **Vie privée, aucun effet sur les FPS.** Réglages de Paramètres → Confidentialité et sécurité : identifiant de publicité, contenu suggéré dans Paramètres, suivi des lancements d'applis, liste des langues pour les sites, dictionnaire personnel de saisie, données de diagnostic facultatives, expériences personnalisées, demandes de commentaires, historique des activités, programme d'amélioration de l'expérience utilisateur, recherche web Bing et points forts de la recherche, recommandations et astuces du menu Démarrer, de l'écran de verrouillage et des notifications, Recall (si présent), autorisations des applis (informations de compte, contacts, calendrier, historique des appels, tâches, diagnostics d'application) et envoi P2P des mises à jour. Décochés par défaut, avec un avertissement : contacts, calendrier et tâches (Courrier, Calendrier, Outlook, Teams), fichiers récents du menu Démarrer, reconnaissance vocale en ligne ; décochées aussi : données de diagnostic d'Edge. | ✅ chacun, et « Tout annuler » |
-| **Désactiver sans désinstaller** (Réglages → Applis Microsoft) | Stratégies officielles, rien n'est désinstallé, tout décoché par défaut : Widgets (Windows 11) ou Actualités et centres d'intérêt (Windows 10), Edge en arrière-plan, démarrage rapide d'Edge, barre latérale d'Edge (Copilot). | ✅ chacun, et « Tout annuler » |
+| **Optimisation des lecteurs** (Réglages manuels → Nettoyage) | Entretien du disque : temps de chargement et longévité, aucun effet direct sur les FPS. TRIM pour un SSD, défragmentation pour un disque dur, jamais de défragmentation sur un SSD. | — entretien normal de Windows ; l'activation de l'optimisation planifiée, elle, est annulable ✅ |
+| **Confidentialité** (Réglages manuels → Confidentialité) | **Vie privée, aucun effet sur les FPS.** Réglages de Paramètres → Confidentialité et sécurité : identifiant de publicité, contenu suggéré dans Paramètres, suivi des lancements d'applis, liste des langues pour les sites, dictionnaire personnel de saisie, données de diagnostic facultatives, expériences personnalisées, demandes de commentaires, historique des activités, programme d'amélioration de l'expérience utilisateur, recherche web Bing et points forts de la recherche, recommandations et astuces du menu Démarrer, de l'écran de verrouillage et des notifications, Recall (si présent), autorisations des applis (informations de compte, contacts, calendrier, historique des appels, tâches, diagnostics d'application) et envoi P2P des mises à jour. Décochés par défaut, avec un avertissement : contacts, calendrier et tâches (Courrier, Calendrier, Outlook, Teams), fichiers récents du menu Démarrer, reconnaissance vocale en ligne ; décochées aussi : données de diagnostic d'Edge. | ✅ chacun, et « Tout annuler » |
+| **Désactiver sans désinstaller** (Réglages manuels → Applis Microsoft) | Stratégies officielles, rien n'est désinstallé, tout décoché par défaut : Widgets (Windows 11) ou Actualités et centres d'intérêt (Windows 10), Edge en arrière-plan, démarrage rapide d'Edge, barre latérale d'Edge (Copilot). | ✅ chacun, et « Tout annuler » |
 | **Diagnostic** | Deux niveaux : **rapide** (30-45 s) et **avancé** (5 min, voir [Diagnostic avancé](#diagnostic-avancé)), avec partage facultatif du rapport (voir [Rapports en ligne](#rapports-en-ligne)). Lecture seule : RAM (XMP/EXPO, double canal), fréquence de l'écran, pilote graphique, erreurs, disques, réseau (voir [Réseau](#réseau-diagnostic-et-gaming))… avec des corrections directement sur la ligne (voir ci-dessous). **« Copier le rapport »** pour Discord. | ✅ la fréquence de l'écran (« Tout annuler ») |
 | **Infos système** | Processeur, carte graphique, mémoire, disques… Bouton **« Copier le résumé »**. | — |
 
@@ -109,13 +109,13 @@ Sur un portable, le mode ne se règle que PC branché : sur batterie, Windows ga
 
 Ce qu'Unpark ne fait **jamais**, parce que c'est inutile ou risqué : désactiver Windows Defender, le pare-feu ou Windows Update, « nettoyer la RAM », réglages réseau du registre « anti-ping », désactivation de services au hasard, commandes bcdedit (HPET, dynamic tick…), résolution de la minuterie, effets visuels « performances » (aucun effet en jeu).
 
-### Optimisation des lecteurs (Réglages → Nettoyage)
+### Entretien des lecteurs (Réglages manuels → Nettoyage)
 
 C'est l'outil Windows « Optimiser les lecteurs », dans Unpark :
 
-1. La liste montre chaque lecteur : type (SSD ou disque dur), date de dernière optimisation et état (« OK », « 12 % fragmenté »…).
+1. La liste montre chaque lecteur : type (SSD ou disque dur), date du dernier entretien et état (« OK », « 12 % fragmenté »…).
 2. **Analyser** (disques durs seulement, comme dans Windows) mesure la fragmentation sans rien modifier.
-3. **Optimiser** ou **Tout optimiser** fait automatiquement le bon traitement : **TRIM** pour un SSD, **défragmentation** pour un disque dur. Un SSD n'est **jamais** défragmenté. Un lecteur de type inconnu (clé USB, disque virtuel) n'est pas touché.
+3. **Entretenir** ou **Tout entretenir** fait automatiquement le bon traitement : **TRIM** pour un SSD, **défragmentation** pour un disque dur. Un SSD n'est **jamais** défragmenté. Un lecteur de type inconnu (clé USB, disque virtuel) n'est pas touché.
 4. Une barre de progression s'affiche dans la ligne du lecteur ; tu peux continuer à utiliser le PC, ou cliquer sur **Arrêter** (sans risque pour tes fichiers).
 5. En bas : l'**optimisation planifiée** de Windows (activée et sa fréquence). Si elle est coupée, **Activer** la relance ; c'est annulable.
 
@@ -153,7 +153,7 @@ Sur la ligne du problème, sans changer de page :
 - **RAM limitée par la plateforme** (v1.4.4) : avec un processeur Intel de bureau de 6e à 10e génération sur une carte mère qui n'est pas en chipset Z (H110, B150, B250, H310, B360, B365, H370, H410, B460…), la RAM ne peut pas dépasser la vitesse officielle du processeur, même avec XMP : 2133 MT/s (6e génération), 2400 (7e, et Core i3 de 8e et 9e génération), 2666 (Core i5 / i7 / i9 de 8e et 9e, Core i3 / i5 de 10e) ou 2933 (Core i7 / i9 de 10e), Pentium et Celeron compris. À ce maximum, la ligne « Vitesse (XMP / EXPO) » est **verte** : « limité par le processeur et la carte mère, c'est le maximum possible », sans guide XMP. Le chipset est lu dans le nom de la carte mère : s'il est illisible (PC de marque), rien n'est supposé. Le diagnostic avancé ne conseille pas non plus d'activer XMP dans ce cas.
 - **Pilote graphique ancien** : **« Mettre à jour »** ouvre la page officielle de NVIDIA, AMD ou Intel selon ta carte. Unpark ne télécharge et n'installe jamais de pilote.
 - **Intégrité de la mémoire désactivée alors que Riot Vanguard est installé** : ligne en **orange** avec un bouton **« Réactiver »**. Si c'est Unpark qui l'avait désactivée, le bouton annule ce réglage (valeur d'origine remise, redémarrage nécessaire). Sinon, Unpark n'y touche pas lui-même : il ouvre **Sécurité Windows → Isolation du noyau**, où tu la réactives. Le rapport copié le signale aussi. Si elle est activée, la ligne est verte et Unpark ne propose pas de la désactiver.
-- **Modifications d'autres optimiseurs** (v1.4.2, section Windows) : Unpark détecte les modifications déconseillées faites par un autre optimiseur ou une version modifiée de Windows. Ce sont des services désactivés (stratégie de diagnostic `DPS`, spouleur d'impression `Spooler`, `SysMain`, gestion radio `RmSvc`), la maintenance automatique coupée (`MaintenanceDisabled`), les priorités « Games » du planificateur multimédia (MMCSS) modifiées, ou des délais d'arrêt raccourcis (`WaitToKillServiceTimeout`, `WaitToKillAppTimeout`, `HungAppTimeout`, `AutoEndTasks`). Chacune s'affiche sur une ligne **orange**, avec son explication et un bouton **« Remettre par défaut »**. Ce bouton remet la valeur de Windows (les valeurs que Windows ne définit pas, comme `AutoEndTasks`, `HungAppTimeout` et `WaitToKillAppTimeout`, sont supprimées) : sauvegarde avant, relecture après, redémarrage demandé si besoin. Le bouton **« Annuler »** de la ligne remet la valeur d'avant ; depuis la v1.6.0, **Tout annuler** garde la valeur de Windows (il ne remet jamais ce qu'avait fait l'autre outil) et le dit dans sa confirmation. Aucun réglage d'Unpark n'écrit ces valeurs, et un service n'est jamais désactivé : la seule valeur écrite pour un service est son type de démarrage dans Windows (automatique ou manuel), par le gestionnaire de services de Windows (`ChangeServiceConfig`, comme `sc config`, relu avec `QueryServiceConfig` ; v1.4.3), jamais directement dans le registre, où certaines clés de service sont protégées. Aucune modification : une ligne verte.
+- **Modifications d'autres outils** (v1.4.2, section Windows) : Unpark détecte les modifications déconseillées faites par un autre outil ou une version modifiée de Windows. Ce sont des services désactivés (stratégie de diagnostic `DPS`, spouleur d'impression `Spooler`, `SysMain`, gestion radio `RmSvc`), la maintenance automatique coupée (`MaintenanceDisabled`), les priorités « Games » du planificateur multimédia (MMCSS) modifiées, ou des délais d'arrêt raccourcis (`WaitToKillServiceTimeout`, `WaitToKillAppTimeout`, `HungAppTimeout`, `AutoEndTasks`). Chacune s'affiche sur une ligne **orange**, avec son explication et un bouton **« Remettre par défaut »**. Ce bouton remet la valeur de Windows (les valeurs que Windows ne définit pas, comme `AutoEndTasks`, `HungAppTimeout` et `WaitToKillAppTimeout`, sont supprimées) : sauvegarde avant, relecture après, redémarrage demandé si besoin. Le bouton **« Annuler »** de la ligne remet la valeur d'avant ; depuis la v1.6.0, **Tout annuler** garde la valeur de Windows (il ne remet jamais ce qu'avait fait l'autre outil) et le dit dans sa confirmation. Aucun réglage d'Unpark n'écrit ces valeurs, et un service n'est jamais désactivé : la seule valeur écrite pour un service est son type de démarrage dans Windows (automatique ou manuel), par le gestionnaire de services de Windows (`ChangeServiceConfig`, comme `sc config`, relu avec `QueryServiceConfig` ; v1.4.3), jamais directement dans le registre, où certaines clés de service sont protégées. Aucune modification : une ligne verte.
   - **v1.4.5**, boutons sur des lignes existantes : « Captures de la Xbox Game Bar » en orange si l'enregistrement en arrière-plan est actif, bouton **« Couper l'enregistrement »** (`HistoricalCaptureEnabled = 0`, valeur de Windows) ; « Envoi des mises à jour à d'autres PC » en orange si Paramètres est réglé sur « PC sur Internet » (`DownloadMode = 3` dans le profil du service réseau `S-1-5-20`), bouton **« Repasser sur réseau local »** (`1`, valeur de Windows ; rien si une stratégie existe). Déjà par défaut : aucune modification. « Tout annuler » remet l'ancienne valeur.
   - **v1.4.5**, en orange aussi : Windows Search (`WSearch`) désactivé **ou en manuel** (remis en automatique), Prefetch coupé (`EnablePrefetcher` différent de 3, remis à 3).
   - **v1.4.5**, en **simple information grise**, jamais comptés comme un problème (« réglage sans effet mesurable, modifié par un autre outil »), avec le même bouton « Remettre par défaut » : Nagle (`TcpAckFrequency`, `TCPNoDelay` sur une carte réseau : supprimées, Windows ne les définit pas), Network Throttling (`NetworkThrottlingIndex`, remis à 10), regroupement des services (`SvcHostSplitThresholdInKB`, remis à 0x380000). S'il n'y a que ces lignes grises, la ligne verte reste affichée.
@@ -169,7 +169,7 @@ Lignes ajoutées au Diagnostic (lecture seule, sans nouveau menu) :
 
 Les corrections passent par les réglages déjà présents dans **Gaming** (jeux en fenêtré, captures de la Game Bar, souris décochée par défaut) et par le nouveau réglage « Dossiers de jeux exclus de l'indexation ». Pas de minuteur système (timer resolution), pas de priorité forcée sur le jeu, aucun réglage des overlays ou des jeux modifié par Unpark.
 
-### Confidentialité (Réglages → Confidentialité)
+### Confidentialité (Réglages manuels → Confidentialité)
 
 Section « Confidentialité » (depuis la v1.5.0 : carte de la page Réglages), présentée comme de la **vie privée** : aucun de ces réglages ne change les FPS.
 
@@ -196,7 +196,7 @@ Section « Confidentialité » (depuis la v1.5.0 : carte de la page Réglages), 
   - Non repris, faute de source Microsoft fiable : suggestions d'applis du menu Partager (`EnablePromotionalAppsForShare` : sens de la valeur contradictoire selon les sources ; la stratégie officielle est réservée à Entreprise et Éducation) et `ShowCopilotNudges` (introuvable dans la documentation).
   - Jamais repris (sans effet ou contraires à un Windows sain) : SysMain, Prefetch, Windows Search en manuel, maintenance automatique, rapport d'erreurs, Smart App Control, VBS / HVCI, BitLocker, mises à jour « sécurité uniquement », Nagle, Network Throttling, priorités MMCSS, `SvcHostSplitThresholdInKB`.
 - Contacts, calendrier et tâches : décochés par défaut, avec une confirmation (Courrier, Calendrier, Outlook, Teams ou To Do peuvent en avoir besoin). Historique des appels : à laisser si tu passes tes appels avec « Lien avec le téléphone ».
-- Chaque réglage est sauvegardé avant d'être changé ; « Annuler la confidentialité » (section) ou « Tout annuler » (Optimiser ou Paramètres) remet l'état d'origine exact.
+- Chaque réglage est sauvegardé avant d'être changé ; « Annuler la confidentialité » (section) ou « Tout annuler » (Réglages recommandés ou Paramètres) remet l'état d'origine exact.
 - Diagnostic, section Windows : ligne « Confidentialité » (nombre de réglages en place parmi ceux proposés sur ce PC, simple information) avec un bouton vers la section.
 
 ### Réseau (Diagnostic et Gaming)
@@ -216,7 +216,7 @@ Section **Réseau** du Diagnostic (lecture seule, sans nouveau menu) :
 - **Optimisations pour les jeux en fenêtré coupées** (`SwapEffectUpgradeEnable=0`, v1.4.6) : orange avec **« Remettre par défaut »**, qui retire seulement ce choix (les autres, comme le VRR, sont gardés) ; le bouton « Annuler » de la ligne le remet (« Tout annuler » garde la valeur de Windows depuis la v1.6.0).
 - **Ping sous charge (bufferbloat)**, seulement quand tu cliques sur **« Tester »** : ping au repos, puis pendant un téléchargement et un envoi qui remplissent la connexion (serveur de test de débit de Cloudflare, environ 25 s, jusqu'à 1 à 2 Go sur une fibre rapide). Un avertissement sur le volume de données s'affiche avant, et le test est **bloqué si Windows marque la connexion comme limitée** (forfait mobile). Vert jusqu'à +30 ms, orange jusqu'à +100 ms, rouge au-delà, avec un conseil pour activer la **QoS** sur les box françaises (Freebox, Livebox, box SFR, Bbox) quand le résultat est mauvais.
 
-Dans **Réglages → Jeux et performances** et le **mode Recommandé** : « Économies d'énergie de la carte réseau désactivées » (coché) ; « Envoi des mises à jour à d'autres PC désactivé » (décoché, avec l'explication de la mention « géré par votre organisation ») et « Wi-Fi : roaming réduit et 5 GHz préféré » (décoché, optionnel). Tout s'annule, un par un ou avec « Tout annuler ».
+Dans **Réglages manuels → Jeux et performances** et le **mode Recommandé** : « Économies d'énergie de la carte réseau désactivées » (coché) ; « Envoi des mises à jour à d'autres PC désactivé » (décoché, avec l'explication de la mention « géré par votre organisation ») et « Wi-Fi : roaming réduit et 5 GHz préféré » (décoché, optionnel). Tout s'annule, un par un ou avec « Tout annuler ».
 
 Ce qu'Unpark **ne fait pas** : aucun réglage TCP caché (Nagle, `TcpAckFrequency`, `NetworkThrottlingIndex`…), dont l'effet en jeu n'est pas démontré ; aucun pilote. Les propriétés des cartes sont changées par les commandes officielles de Windows (`Set-NetAdapterAdvancedProperty`, puis un seul `Restart-NetAdapter` par carte).
 
@@ -287,11 +287,11 @@ Ces garanties sont vérifiées par des tests automatiques à chaque compilation 
 Trois niveaux, du plus simple au plus radical :
 
 1. **Un seul réglage** : bouton **Annuler** à côté du réglage.
-2. **Tout d'un coup** : **Optimiser → Tout annuler** (ou **Paramètres → Tout annuler**). Unpark remet chaque réglage **exactement** comme il était avant, pas une valeur « par défaut ».
+2. **Tout d'un coup** : **Réglages recommandés → Tout annuler** (ou **Paramètres → Tout annuler**). Unpark remet chaque réglage **exactement** comme il était avant, pas une valeur « par défaut ».
 3. **Si Unpark ne s'ouvre plus** : utilise le point de restauration de Windows.
    Démarrer → tape **« Créer un point de restauration »** → bouton **Restauration du système** → choisis **« Avant modifications Unpark »**.
 
-> Le nettoyage et les applis retirées par une ancienne version ne reviennent pas avec « Tout annuler ». Les applis se réinstallent depuis le Microsoft Store (page Optimiser → « Applis retirées par une ancienne version » → « Ouvrir dans le Store »).
+> Le nettoyage et les applis retirées par une ancienne version ne reviennent pas avec « Tout annuler ». Les applis se réinstallent depuis le Microsoft Store (page Réglages recommandés → « Applis retirées par une ancienne version » → « Ouvrir dans le Store »).
 
 ## 7. En cas de souci
 

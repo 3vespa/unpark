@@ -403,13 +403,19 @@ public static class IdleCheck
 
     private static string MBps(double v) => v.ToString("0", Fr) + " Mo/s";
 
-    /// <summary>RAM libre : « 5,2 Go libres sur 16 Go » (et « avant … → maintenant … » après une fermeture).</summary>
-    public static string? MemoryText(IdleSample s, ulong? before = null)
+    /// <summary>
+    /// RAM libre, pour information seulement : « RAM libre : 5,2 Go sur 16 Go ». Depuis la v1.7.0, plus de comparaison après une
+    /// fermeture (avant, puis maintenant) : libérer de la RAM n'est pas un objectif (<see cref="RamCacheNote"/>).
+    /// </summary>
+    public static string? MemoryText(IdleSample s)
     {
         if (s.TotalMemory is not > 0 || s.AvailableMemory is not { } free) return null;
-        var now = $"RAM libre : {Size(free)} sur {Math.Round(s.TotalMemory.Value / Gb):0} Go";
-        return before is { } b && b != free ? $"RAM libre : avant {Size(b)} → maintenant {Size(free)} (sur {Math.Round(s.TotalMemory.Value / Gb):0} Go)" : now;
+        return $"RAM libre : {Size(free)} sur {Math.Round(s.TotalMemory.Value / Gb):0} Go";
     }
+
+    /// <summary>Affiché sous la RAM libre : peu de RAM libre n'est pas un problème en soi.</summary>
+    public const string RamCacheNote =
+        "Windows utilise la RAM libre comme cache, c'est normal : peu de RAM libre n'est pas un problème. Seul un programme lourd inutile pendant la partie vaut d'être fermé.";
 
     /// <summary>Installateur ou programme de mise à jour (d'après son nom).</summary>
     public static bool IsInstaller(string name) =>

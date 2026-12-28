@@ -52,7 +52,7 @@ public sealed class DiskOptimizer(IDiskSystem system, IActionLog log, Func<DateT
         try { return system.LastOptimizations(); }
         catch (Exception e)
         {
-            log.Warn($"Dates de dernière optimisation illisibles : {e.Message}");
+            log.Warn($"Dates du dernier entretien illisibles : {e.Message}");
             return new Dictionary<char, DateTime>();
         }
     }
@@ -103,10 +103,10 @@ public sealed class DiskOptimizer(IDiskSystem system, IActionLog log, Func<DateT
     public OptimizeResult Optimize(VolumeInfo volume, IProgress<OptimizeProgress>? progress, CancellationToken cancel)
     {
         if (OperationFor(volume.Media) is not { } op)
-            return new(false, false, $"{volume.Letter}: type de disque inconnu : pas d'optimisation automatique (utilise l'outil Windows « Optimiser les lecteurs »).");
+            return new(false, false, $"{volume.Letter}: type de disque inconnu : pas d'entretien automatique (utilise l'outil Windows « Optimiser les lecteurs »).");
 
         var args = DefragArguments(volume.Letter, volume.Media);
-        log.Info($"Optimisation de {volume.Letter}: ({volume.MediaText}) : {OperationName(op)} — defrag.exe {args}");
+        log.Info($"Entretien de {volume.Letter}: ({volume.MediaText}) : {OperationName(op)} — defrag.exe {args}");
         var lastLine = "";
         int code;
         try
@@ -120,26 +120,26 @@ public sealed class DiskOptimizer(IDiskSystem system, IActionLog log, Func<DateT
         }
         catch (OperationCanceledException)
         {
-            log.Info($"Optimisation de {volume.Letter}: arrêtée par l'utilisateur");
-            return new(false, true, $"{volume.Letter}: optimisation arrêtée. Rien n'est abîmé : Windows reprendra lors d'une prochaine optimisation.");
+            log.Info($"Entretien de {volume.Letter}: arrêté par l'utilisateur");
+            return new(false, true, $"{volume.Letter}: entretien arrêté. Rien n'est abîmé : Windows reprendra lors d'un prochain entretien.");
         }
         catch (Exception e)
         {
-            log.Error($"Optimisation de {volume.Letter}: impossible", e);
-            return new(false, false, $"{volume.Letter}: optimisation impossible ({e.Message}).");
+            log.Error($"Entretien de {volume.Letter}: impossible", e);
+            return new(false, false, $"{volume.Letter}: entretien impossible ({e.Message}).");
         }
 
         if (cancel.IsCancellationRequested)
         {
-            log.Info($"Optimisation de {volume.Letter}: arrêtée par l'utilisateur");
-            return new(false, true, $"{volume.Letter}: optimisation arrêtée. Rien n'est abîmé : Windows reprendra lors d'une prochaine optimisation.");
+            log.Info($"Entretien de {volume.Letter}: arrêté par l'utilisateur");
+            return new(false, true, $"{volume.Letter}: entretien arrêté. Rien n'est abîmé : Windows reprendra lors d'un prochain entretien.");
         }
         if (code != 0)
         {
-            log.Warn($"Optimisation de {volume.Letter}: defrag.exe a renvoyé 0x{code:X8} ({lastLine})");
-            return new(false, false, $"{volume.Letter}: Windows a refusé l'optimisation (code 0x{code:X8}).{(lastLine.Length > 0 ? $" {lastLine}" : "")}");
+            log.Warn($"Entretien de {volume.Letter}: defrag.exe a renvoyé 0x{code:X8} ({lastLine})");
+            return new(false, false, $"{volume.Letter}: Windows a refusé l'entretien (code 0x{code:X8}).{(lastLine.Length > 0 ? $" {lastLine}" : "")}");
         }
-        log.Info($"Optimisation de {volume.Letter}: terminée ({OperationName(op)})");
+        log.Info($"Entretien de {volume.Letter}: terminé ({OperationName(op)})");
         return new(true, false, $"{volume.Letter}: {OperationName(op)} terminé.");
     }
 
@@ -159,11 +159,11 @@ public sealed class DiskOptimizer(IDiskSystem system, IActionLog log, Func<DateT
     /// <summary>Texte « État actuel », comme dans l'outil Windows.</summary>
     public static string StateText(MediaKind media, DateTime? last, int? fragmentation, DateTime now) => media switch
     {
-        MediaKind.Unknown => "Type inconnu : non optimisé par Unpark",
-        MediaKind.Ssd => last is { } d && now - d <= RetrimMaxAge ? "OK" : "Optimisation recommandée",
+        MediaKind.Unknown => "Type inconnu : non entretenu par Unpark",
+        MediaKind.Ssd => last is { } d && now - d <= RetrimMaxAge ? "OK" : "Entretien recommandé",
         _ => fragmentation switch
         {
-            { } f when f >= FragmentationThreshold => $"{f} % fragmenté — optimisation recommandée",
+            { } f when f >= FragmentationThreshold => $"{f} % fragmenté — entretien recommandé",
             { } f => $"OK ({f} % fragmenté)",
             null => last is { } d && now - d <= RetrimMaxAge ? "OK" : "Analyse conseillée",
         },

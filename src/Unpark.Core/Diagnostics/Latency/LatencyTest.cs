@@ -34,6 +34,8 @@ public static class LatencyRules
     public static readonly TimeSpan Duration = TimeSpan.FromSeconds(30);
 
     public const string DriversTitle = "Pilotes (DPC/ISR)";
+    /// <summary>Ce que le test mesure, et ce qu'il ne mesure pas (v1.7.0).</summary>
+    public const string Scope = "Ce test repère un pilote qui cause des saccades : il ne mesure pas ta latence en jeu.";
     public const string SystemTitle = "Système (réveil des programmes)";
     public const string NetworkTitle = "Connexion (serveurs de jeu)";
 
@@ -93,7 +95,7 @@ public static class LatencyRules
             LatencyGrade.Correct => $"Correct pour jouer. Le plus lent est {worst.Driver}.",
             _ => $"Le pilote {worst.Driver} a bloqué un cœur pendant {Us(worst.MaxUs)} d'un coup. {DriverAdvice(worst.Driver)}",
         };
-        return new(DriversTitle, grade, value, $"{text} {thresholds}{lost}");
+        return new(DriversTitle, grade, value, $"{text} {thresholds}{lost} {Scope}");
     }
 
     public static string Us(double us) => us >= 1000 ? (us / 1000).ToString("0.0#", Fr) + " ms" : Math.Round(us).ToString("0", Fr) + " µs";

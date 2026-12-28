@@ -89,7 +89,7 @@ public sealed partial class OptimizeViewModel : PageViewModel
 {
     private static AppServices S => AppServices.Current;
 
-    public OptimizeViewModel() : base("Optimiser", "")
+    public OptimizeViewModel() : base("Réglages recommandés", "")
     {
         S.StateChanged += () => _ = RefreshAsync();
         foreach (var app in S.RemovedApps.History().OrderBy(a => a.DisplayName, StringComparer.CurrentCultureIgnoreCase))
@@ -134,7 +134,7 @@ public sealed partial class OptimizeViewModel : PageViewModel
         }
         catch (Exception e)
         {
-            S.Log.Error("Optimiser : lecture des réglages impossible", e);
+            S.Log.Error("Réglages recommandés : lecture des réglages impossible", e);
         }
         await RefreshAsync();
     }
@@ -146,7 +146,7 @@ public sealed partial class OptimizeViewModel : PageViewModel
         try { legacy = await Task.Run(S.LegacySettings); }
         catch (Exception e)
         {
-            S.Log.Warn($"Optimiser : anciens réglages illisibles ({e.Message})");
+            S.Log.Warn($"Réglages recommandés : anciens réglages illisibles ({e.Message})");
             legacy = [];
         }
         LegacyItems.Clear();

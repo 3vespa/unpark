@@ -169,7 +169,7 @@ public static class MaximalSettings
                 defaultChecked: false),
             new MaximalRegistrySetting(ctx, EdgeId, "Edge allégé",
                 "Stratégies officielles de Microsoft Edge : assistant d'achat, Microsoft Rewards, écran de premier lancement, campagne « navigateur par défaut » " +
-                "et pages d'erreur en ligne désactivés. Complète les réglages d'Edge de la page Réglages.",
+                "et pages d'erreur en ligne désactivés. Complète les réglages d'Edge de la page Réglages manuels.",
                 requiresRestart: false,
                 [
                     Edge("EdgeShoppingAssistantEnabled", 0), Edge("ShowMicrosoftRewards", 0), Edge("HideFirstRunExperience", 1),

@@ -16,7 +16,7 @@ Unpark ne garde que le **mode Recommandé** et les réglages Windows à l'effet 
 
 ### Gardé
 
-- « **Fin de tâche** » au clic droit de la barre des tâches, en option dans Réglages → Jeux : du confort, aucun effet sur les FPS.
+- « **Fin de tâche** » au clic droit de la barre des tâches, en option dans Réglages manuels → Jeux : du confort, aucun effet sur les FPS.
 
 ### Alimentation : le réglage officiel de Windows
 
@@ -29,12 +29,23 @@ Unpark ne garde que le **mode Recommandé** et les réglages Windows à l'effet 
 
 ### Pour ceux qui ont utilisé une ancienne version
 
-- Nouvelle carte **« Anciens réglages d'Unpark »** dans Optimiser : chaque ancien réglage encore en place, avec « Remettre comme avant ». Le Diagnostic les liste aussi, et **Tout annuler** les remet.
+- Nouvelle carte **« Anciens réglages d'Unpark »** dans Réglages recommandés : chaque ancien réglage encore en place, avec « Remettre comme avant ». Le Diagnostic les liste aussi, et **Tout annuler** les remet.
 - Nouvelle carte **« Applis retirées par une ancienne version »** : « Ouvrir dans le Store » ouvre la page de l'appli dans le Microsoft Store. Unpark ne réinstalle rien à ta place.
 
 ### Nouveau : « Ce qu'Unpark ne fait pas »
 
 Dans Paramètres et sur unpark.fr/ne-fait-pas : 21 tweaks connus et pourquoi Unpark ne les fait pas (services coupés, désinstallations, SysMain, timer resolution, ISLC, HPET et bcdedit, Nagle, SystemResponsiveness, priorité temps réel, FilterKeys, MSI mode, nettoyeurs de registre, plans d'alimentation personnalisés et « miracles », « Performances maximales » NVIDIA en global, OS custom…).
+
+### Nouveaux noms
+
+- Les menus s'appellent maintenant **Réglages recommandés** (avant : Optimiser) et **Réglages manuels** (avant : Réglages).
+- Unpark ne parle plus d'« optimisation » : il règle Windows. Les noms officiels de Windows restent (« Optimiser les lecteurs », « Optimisation de la distribution », « Optimisations pour les jeux en fenêtre »).
+- L'outil des lecteurs devient « **Entretien des lecteurs** », avec le bouton « Entretenir » (TRIM ou défragmentation, comme avant).
+
+### Textes plus justes
+
+- **Test de latence** : il repère un pilote qui cause des saccades. Il ne mesure pas ta latence en jeu, et l'appli, le site et les guides le disent.
+- **Avant de jouer** : la RAM libre est affichée pour information, sans « avant → maintenant » après une fermeture. Une phrase explique que Windows utilise la RAM libre comme cache, et que c'est normal.
 
 ### Autres changements
 

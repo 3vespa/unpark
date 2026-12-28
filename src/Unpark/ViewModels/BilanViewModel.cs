@@ -227,7 +227,7 @@ public sealed partial class BilanViewModel : PageViewModel
         {
             case RefreshRateFix { Rate: var r }:
                 if (RefreshRateFlow.Run(r, out var previousHz))
-                    row.MarkFixed($"{r.TargetHz} Hz (le maximum)", $"Réglé à {r.TargetHz} Hz par Unpark. Pour revenir à {previousHz} Hz : Optimiser → Tout annuler.");
+                    row.MarkFixed($"{r.TargetHz} Hz (le maximum)", $"Réglé à {r.TargetHz} Hz par Unpark. Pour revenir à {previousHz} Hz : Réglages recommandés → Tout annuler.");
                 break;
             case SettingFix f:
                 if (S.Gaming.FirstOrDefault(x => x.Id == f.SettingId) is not { } setting)
@@ -238,7 +238,7 @@ public sealed partial class BilanViewModel : PageViewModel
                 await SafetyFlow.ApplyAsync(setting);
                 if (!await Task.Run(setting.IsApplied)) return; // échec ou abandon : le récapitulatif l'a déjà expliqué
                 row.MarkFixed("Corrigé" + (f.RequiresRestart ? " (après redémarrage)" : ""),
-                    "Corrigé par Unpark" + (f.RequiresRestart ? " : redémarre le PC pour qu'il prenne effet" : "") + ". Pour revenir en arrière : Optimiser → Tout annuler.");
+                    "Corrigé par Unpark" + (f.RequiresRestart ? " : redémarre le PC pour qu'il prenne effet" : "") + ". Pour revenir en arrière : Réglages recommandés → Tout annuler.");
                 break;
         }
         Recount();

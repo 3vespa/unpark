@@ -48,7 +48,7 @@
         </Style>
     </UserControl.Resources>
     <StackPanel>
-        <TextBlock Text="Réglages" Style="{StaticResource TitleText}" />
+        <TextBlock Text="Réglages manuels" Style="{StaticResource TitleText}" />
         <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0" TextWrapping="Wrap"
                    Text="Tous les réglages d'Unpark, un par un, rangés par thème. Chaque réglage est sauvegardé avant d'être changé, relu après, et « Tout annuler » remet tout comme avant. Rien n'est désinstallé ici." />
 

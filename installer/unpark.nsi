@@ -80,7 +80,7 @@ VIAddVersionKey /LANG=1036 "LegalCopyright" "${PUBLISHER}"
 
 ; ---------- Pages de l'installateur ----------
 !define MUI_WELCOMEPAGE_TITLE "Bienvenue dans l'installation d'Unpark"
-!define MUI_WELCOMEPAGE_TEXT "Unpark v${VERSION} : optimisation PC gaming pour Windows 10 et 11.$\r$\n$\r$\nRien n'est modifié sur ton PC pendant l'installation : les réglages se choisissent ensuite dans l'appli, et tout s'annule avec « Tout annuler ».$\r$\n$\r$\nUne version d'Unpark est déjà installée ? Elle sera mise à jour, en gardant tes réglages.$\r$\n$\r$\nClique sur Suivant pour continuer."
+!define MUI_WELCOMEPAGE_TEXT "Unpark v${VERSION} : ton PC bien réglé, rien d'autre (Windows 10 et 11).$\r$\n$\r$\nRien n'est modifié sur ton PC pendant l'installation : les réglages se choisissent ensuite dans l'appli, et tout s'annule avec « Tout annuler ».$\r$\n$\r$\nUne version d'Unpark est déjà installée ? Elle sera mise à jour, en gardant tes réglages.$\r$\n$\r$\nClique sur Suivant pour continuer."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
 Page custom OptionsPage OptionsLeave

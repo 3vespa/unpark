@@ -41,7 +41,7 @@ public static class WindowsDefaults
     public const string IdPrefix = "defaut-windows.";
 
     private const string NotUnpark =
-        " Ce n'est pas un réglage d'Unpark : il vient d'un autre optimiseur ou d'une version modifiée de Windows. " +
+        " Ce n'est pas un réglage d'Unpark : il vient d'un autre outil ou d'une version modifiée de Windows. " +
         "« Remettre par défaut » remet la valeur de Windows (sauvegardée avant, « Tout annuler » sait revenir en arrière).";
 
     private const string NoEffectText =
@@ -64,7 +64,7 @@ public static class WindowsDefaults
         // v1.4.5 : Windows Search (automatique dans Windows) signalé aussi en manuel : l'index n'est plus tenu à jour.
         Service("wsearch", "WSearch", "Windows Search (indexation)", 2,
             "Désactivé ou en manuel : la recherche du menu Démarrer, de l'Explorateur et d'Outlook devient lente ou incomplète. " +
-            "Aucun gain de FPS (pour éviter l'indexation pendant le jeu, exclus plutôt tes dossiers de jeux : Réglages → Jeux et performances).",
+            "Aucun gain de FPS : l'indexeur de Windows se met déjà en retrait quand le PC est utilisé.",
             flagged: start => start is ServiceDisabled or ServiceManual),
 
         new(IdPrefix + "prefetch", "Prefetch (préchargement des programmes)",
@@ -190,7 +190,7 @@ public static class WindowsDefaults
                 v => v is null || string.Equals(v.Text?.Trim(), value, StringComparison.OrdinalIgnoreCase));
         DefaultValue[] values = [Dword("GPU Priority", 8), Dword("Priority", 2), Text("Scheduling Category", "Medium"), Text("SFIO Priority", "Normal")];
         return new(IdPrefix + "mmcss-jeux", "Priorités « Games » du planificateur multimédia (MMCSS)",
-            "Modifiées : réglage d'optimiseur sans gain prouvé, qui peut faire grésiller le son ou ralentir le reste du PC pendant le jeu." +
+            "Modifiées : réglage d'un autre outil, sans gain prouvé, qui peut faire grésiller le son ou ralentir le reste du PC pendant le jeu." +
             NotUnpark + " Redémarrage nécessaire.",
             true, values, _ => true, r => Mismatches(r, values));
     }

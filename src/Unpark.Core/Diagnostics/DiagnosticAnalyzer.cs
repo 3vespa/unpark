@@ -98,7 +98,7 @@ public static class DiagnosticAnalyzer
             "Fréquence de l'écran, XMP / EXPO, pilote graphique, emplacement des jeux, espace libre, applis au démarrage, Mode Jeu, planification GPU et VRR : " +
             "tout est dans le Bilan du PC.") { Action = new OpenBilanAction() },
         new(UserDiagTitle, DiagStatus.Info, "Voir avec UserDiag",
-            "Pour la liste des réglages de Windows changés par d'autres optimiseurs (services, registre, tâches), utilise UserDiag, un outil gratuit fait pour ça. " +
+            "Pour la liste des réglages de Windows changés par d'autres outils (services, registre, tâches), utilise UserDiag, un outil gratuit fait pour ça. " +
             "Unpark ne refait pas ce travail.") { Action = new OpenWebPageAction(UserDiagUrl, "Ouvrir UserDiag") },
     ];
 
@@ -485,7 +485,7 @@ public static class DiagnosticAnalyzer
             checks.Add(ms
                 ? new("Veille moderne (S0 faible consommation)", DiagStatus.Info, "Oui",
                     "Ce PC utilise la veille moderne : Windows n'y accepte souvent que le plan d'alimentation Équilibré. C'est ce qu'Unpark utilise " +
-                    "sur tous les PC, avec le mode d'alimentation de Windows « Meilleures performances » (Réglages → Alimentation).", DiagFix.PowerPlan)
+                    "sur tous les PC, avec le mode d'alimentation de Windows « Meilleures performances » (Réglages manuels → Alimentation).", DiagFix.PowerPlan)
                 : new("Veille moderne (S0 faible consommation)", DiagStatus.Info, "Non (veille classique)",
                     "Veille classique : rien de particulier à régler pour l'alimentation."));
 
@@ -636,7 +636,7 @@ public static class DiagnosticAnalyzer
         if (fast)
             return [new(title, DiagStatus.Info, "Démarrage rapide actif" + file,
                 "« Arrêter » ne ferme pas complètement Windows : il met son cœur en veille prolongée et le reprend au démarrage suivant. " +
-                "« Vrai arrêt du PC » (Réglages → Alimentation) le rend complet : démarrage propre, utile après une mise à jour de pilote" +
+                "« Vrai arrêt du PC » (Réglages manuels → Alimentation) le rend complet : démarrage propre, utile après une mise à jour de pilote" +
                 (w.IsLaptop ? "." : ", et sur un PC fixe hiberfil.sys est supprimé.") + " Aucun effet sur les FPS ; annulable.", DiagFix.Gaming)];
         return [new(title, DiagStatus.Green, hibernation ? "Arrêt complet (veille prolongée disponible)" + file : "Arrêt complet (veille prolongée désactivée)",
             "« Arrêter » éteint vraiment Windows : chaque démarrage repart de zéro.")];
@@ -655,7 +655,7 @@ public static class DiagnosticAnalyzer
             : $"{applied} réglage(s) sur {total} en place";
         return [new("Confidentialité", DiagStatus.Info, value,
             "Réglages de vie privée de Paramètres → Confidentialité et sécurité (identifiant de publicité, données de diagnostic facultatives, " +
-            "historique des activités, autorisations des applis…). Aucun effet sur les FPS. Page Réglages → Confidentialité pour les voir et les changer, " +
+            "historique des activités, autorisations des applis…). Aucun effet sur les FPS. Page Réglages manuels → Confidentialité pour les voir et les changer, " +
             "chacun annulable." + home, DiagFix.Privacy)];
     }
 
@@ -673,7 +673,7 @@ public static class DiagnosticAnalyzer
             .OfType<DiagCheck>().ToList();
         if (lines.All(l => l.Status == DiagStatus.Info))
             lines.Insert(0, new("Réglages système de Windows", DiagStatus.Green, "Valeurs de Windows",
-                "Aucune modification déconseillée d'un autre optimiseur : services de diagnostic, d'impression, de préchargement des applis, de gestion radio " +
+                "Aucune modification déconseillée d'un autre outil : services de diagnostic, d'impression, de préchargement des applis, de gestion radio " +
                 "et de recherche actifs, Prefetch et maintenance automatique actifs, priorités du planificateur multimédia et délais d'arrêt de Windows."));
         return lines;
     }

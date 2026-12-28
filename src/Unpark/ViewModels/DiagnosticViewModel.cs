@@ -129,7 +129,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
         if (!RefreshRateFlow.Run(r, out var previousHz)) return;
         Status = DiagStatus.Green;
         Value = $"{r.TargetHz} Hz (max {r.TargetHz} Hz) en {r.Width}×{r.Height}";
-        Explanation = $"Réglé à {r.TargetHz} Hz par Unpark. Pour revenir à {previousHz} Hz : Optimiser → Tout annuler.";
+        Explanation = $"Réglé à {r.TargetHz} Hz par Unpark. Pour revenir à {previousHz} Hz : Réglages recommandés → Tout annuler.";
         Action = null;
         _changed();
     }
@@ -179,7 +179,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
         Status = DiagStatus.Green;
         Value = action.Done ?? "Valeur de Windows remise";
         Explanation = "Remise par Unpark" + (setting.RequiresRestart ? " : redémarre le PC pour qu'elle prenne effet" : "") +
-                      ". Pour revenir à l'ancienne valeur : Optimiser → Tout annuler.";
+                      ". Pour revenir à l'ancienne valeur : Réglages recommandés → Tout annuler.";
         Action = null;
         _changed();
     }

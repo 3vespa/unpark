@@ -65,7 +65,7 @@ public sealed partial class PowerPlanViewModel : PageViewModel
             });
             ActiveText = $"Plan actif : {active}";
             OldPlanNote = old.Count == 0 ? null
-                : $"{string.Join(" et ", old)} (ancienne version d'Unpark) est encore installé. Retire-le depuis Optimiser → « Anciens réglages d'Unpark » " +
+                : $"{string.Join(" et ", old)} (ancienne version d'Unpark) est encore installé. Retire-le depuis Réglages recommandés → « Anciens réglages d'Unpark » " +
                   "(« Remettre comme avant ») ou avec « Tout annuler » : ton plan d'avant revient.";
             Error = null;
         }

@@ -29,7 +29,7 @@ public sealed class ScheduledOptimizationSetting(SettingContext ctx, IScheduledO
 
     public string Id => "disk.scheduled";
     public string Name => "Optimisation planifiée de Windows";
-    public string Description => "Windows optimise tes lecteurs automatiquement (TRIM des SSD, défragmentation des disques durs) pendant l'entretien automatique. Activée par défaut sur Windows ; à réactiver si elle a été coupée.";
+    public string Description => "Windows entretient tes lecteurs automatiquement (TRIM des SSD, défragmentation des disques durs) pendant l'entretien automatique. Activée par défaut sur Windows ; à réactiver si elle a été coupée.";
     public bool RequiresRestart => false;
 
     public string? UnavailableReason() => api.Read() is null ? "La tâche d'optimisation planifiée de Windows est introuvable sur ce PC." : null;

@@ -21,7 +21,8 @@ public sealed record BeforeGamingSection(string Title, IReadOnlyList<IdleBlocker
 public sealed partial class BeforeGamingViewModel : ObservableObject
 {
     private static AppServices S => AppServices.Current;
-    private ulong? _firstAvailable;
+    /// <summary>« Windows utilise la RAM libre comme cache, c'est normal » (sous la RAM libre).</summary>
+    public string MemoryNote => IdleCheck.RamCacheNote;
     private IReadOnlyCollection<string>? _libraryExes;
 
     public ObservableCollection<BeforeGamingSection> Sections { get; } = [];
@@ -68,8 +69,7 @@ public sealed partial class BeforeGamingViewModel : ObservableObject
 
     private void Show(IdleSample sample, IReadOnlyList<IdleBlocker> blockers)
     {
-        MemoryText = IdleCheck.MemoryText(sample, _firstAvailable);
-        _firstAvailable ??= sample.AvailableMemory;
+        MemoryText = IdleCheck.MemoryText(sample);
         Title = IdleCheck.BeforeGamingSummary(blockers);
         IsReady = blockers.All(b => b.Kind == IdleKind.Game);
         Games.Clear();

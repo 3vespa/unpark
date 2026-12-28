@@ -34,7 +34,7 @@ public sealed partial class TweaksViewModel : PageViewModel
     private static AppServices S => AppServices.Current;
     public const string StartupKey = "startup", CleanupKey = "cleanup", BiosKey = "bios";
 
-    public TweaksViewModel() : base("Réglages", "")
+    public TweaksViewModel() : base("Réglages manuels", "")
     {
         foreach (var theme in Enum.GetValues<SettingTheme>())
             Cards.Add(new TweakCardViewModel(theme.ToString(), SettingCatalog.Title(theme), SettingCatalog.Summary(theme), SettingCatalog.Icon(theme),
@@ -128,7 +128,7 @@ public sealed partial class TweaksViewModel : PageViewModel
         }
         catch (Exception e)
         {
-            S.Log.Error("Réglages : lecture du catalogue impossible", e);
+            S.Log.Error("Réglages manuels : lecture du catalogue impossible", e);
         }
         UpdateVisible();
         await RefreshAsync();
