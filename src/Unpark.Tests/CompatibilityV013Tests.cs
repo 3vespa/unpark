@@ -67,9 +67,9 @@ public class CompatibilityV013Tests : IDisposable
         reg.Values[new RegPath(RegHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Run", "Steam")] = RegValue.String("steam.exe");
         var original = reg.Values.ToDictionary(kv => kv.Key, kv => kv.Value);
         foreach (var s in GamingSettings.Create(scratch, ui, 26200).Where(s => s.Id != GamingSettings.AccessibilityShortcutsId)) s.Apply(); // absent de la v0.13.0
+        new PowerModeSetting(scratch, pc, pc).Apply(); // v0.13.0 : réglait le mode sans changer de plan (avant le plan Portable)
         new UnparkPowerPlan(scratch, pc, pc, PowerSettings.PortableProfile).Apply();
         new CoolModeSetting(scratch, pc, pc).Apply();
-        new PowerModeSetting(scratch, pc).Apply();
         var startupScratch = new StartupService(scratch, new FakeTasks(), new StartupFolders("", ""));
         startupScratch.Toggle(startupScratch.List().Single(), enable: false).Setting.Apply();
         Assert.Equal(PowerSettings.UnparkPortable, pc.Active);
@@ -79,7 +79,7 @@ public class CompatibilityV013Tests : IDisposable
         var ctx = new SettingContext(reg, backup, _log);
         var startup = new StartupService(ctx, new FakeTasks(), new StartupFolders("", ""));
         var engine = new SettingsEngine(ctx,
-            [new UnparkPowerPlan(ctx, pc, pc), new UnparkPowerPlan(ctx, pc, pc, PowerSettings.PortableProfile), new PowerModeSetting(ctx, pc),
+            [new UnparkPowerPlan(ctx, pc, pc), new UnparkPowerPlan(ctx, pc, pc, PowerSettings.PortableProfile), new PowerModeSetting(ctx, pc, pc),
              new CoolModeSetting(ctx, pc, pc), .. GamingSettings.Create(ctx, ui, 26200)],
             () => DateTime.MinValue, startup.Resolve);
         Assert.All(engine.RevertAll(), r => Assert.True(r.Success, r.Message));

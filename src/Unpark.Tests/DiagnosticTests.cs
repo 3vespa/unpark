@@ -249,7 +249,8 @@ public class DiagnosticAnalyzerTests
         var hags = DiagnosticAnalyzer.Windows(w with { ActivePlan = "Unpark Performance" }, gtx);
         Assert.Equal(DiagStatus.Info, hags.Single(c => c.Title.StartsWith("Planification GPU")).Status);
         Assert.Contains("Effet quasi nul", hags.Single(c => c.Title.StartsWith("Planification GPU")).Explanation);
-        Assert.Equal(DiagStatus.Green, hags.Single(c => c.Title == "Plan d'alimentation").Status);
+        // v1.7.0 : un plan personnalisé n'est plus « vert » : simple information (pas de gain prouvé, plus de consommation au repos).
+        Assert.Equal(DiagStatus.Info, hags.Single(c => c.Title == "Plan d'alimentation").Status);
     }
 
     [Fact]

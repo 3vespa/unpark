@@ -41,10 +41,8 @@ public class ModernStandbyTests : IDisposable
         var form = DeviceDetection.Read(_pc, _reg, []);
         Assert.False(form.IsLaptop);
         Assert.True(form.ModernStandby);
-        Assert.Equal(PowerChoice.PowerMode, form.Choice);
-        // Sans veille moderne, rien ne change pour un PC fixe.
         _pc.ModernStandby = false;
-        Assert.Equal(PowerChoice.Performance, DeviceDetection.Read(_pc, _reg, []).Choice);
+        Assert.False(DeviceDetection.Read(_pc, _reg, []).ModernStandby);
     }
 
     [Fact]
@@ -95,7 +93,7 @@ public class ModernStandbyTests : IDisposable
         Assert.Equal(DiagFix.PowerPlan, ms.Fix);
         Assert.Equal("Non (veille classique)", Line("Veille moderne (S0 faible consommation)", false).Value);
         Assert.Equal(DiagStatus.Info, Line("Plan d'alimentation", true).Status);     // PC fixe en veille moderne : plus d'orange
-        Assert.Equal(DiagStatus.Orange, Line("Plan d'alimentation", false).Status);  // PC fixe classique : inchangé
+        Assert.Equal(DiagStatus.Info, Line("Plan d'alimentation", false).Status);    // mode sur secteur non lu : information
         // Lecture impossible : pas de ligne (rien d'inventé).
         Assert.DoesNotContain(DiagnosticAnalyzer.Windows(new WindowsData("x", true, null, null, 3, 2, [], false, 0), []),
             c => c.Title.StartsWith("Veille moderne"));

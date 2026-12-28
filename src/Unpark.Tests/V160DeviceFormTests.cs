@@ -36,12 +36,8 @@ public sealed class V160DeviceFormTests
     private static DeviceForm DesktopModernStandby => new(false, true, [], [35], false);
     private static DeviceForm LaptopModernStandby => new(true, true, [], [31], true);
 
-    private static string RecommendedPower(DeviceForm d) => d.Choice switch
-    {
-        PowerChoice.PortablePlan => Portable,
-        PowerChoice.PowerMode => Mode,
-        _ => Unpark,
-    };
+    // v1.7.0 : plan Équilibré + « Meilleures performances » sur tous les PC ; plans Unpark retirés.
+    private static string RecommendedPower(DeviceForm d) => Mode;
 
     private static List<string> PowerIds(DeviceForm d) =>
         SettingCatalog.Build(Settings, RecommendedPower(d), false, d).Where(e => e.Theme == SettingTheme.Power).Select(e => e.Setting.Id).Order().ToList();
@@ -49,50 +45,27 @@ public sealed class V160DeviceFormTests
     private static List<string> HealthyIds(DeviceForm d) =>
         HealthyMode.Select(SettingCatalog.Build(Settings, RecommendedPower(d), false, d)).Select(e => e.Setting.Id).ToList();
 
-    [Fact]
-    public void PC_fixe_seulement_Unpark_Performance_et_l_arret_complet()
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void Tous_les_PC_plan_Equilibre_et_Meilleures_performances_jamais_de_plan_Unpark(bool laptop, bool modernStandby)
     {
-        var d = Desktop;
-        Assert.Equal([Shutdown, Unpark], PowerIds(d));
-        Assert.Contains(Unpark, HealthyIds(d));
-        Assert.Equal("Non concerné : PC portable uniquement", d.NotConcerned(Portable));
-        Assert.Equal("Non concerné : PC portable uniquement", d.NotConcerned(Cool));
-        Assert.Equal("Non concerné : PC en veille moderne uniquement", d.NotConcerned(Mode));
-        Assert.Null(d.NotConcerned(Unpark));
-    }
-
-    [Fact]
-    public void Portable_plan_Unpark_Portable_et_Mode_frais()
-    {
-        var d = Laptop;
-        Assert.Equal([Cool, Portable, Shutdown], PowerIds(d));
-        Assert.Contains(Portable, HealthyIds(d));
+        var d = new DeviceForm(laptop, modernStandby, [], [laptop ? 10 : 3], laptop);
+        Assert.Equal(laptop ? [Cool, Mode, Shutdown] : [Mode, Shutdown], PowerIds(d));
+        Assert.Contains(Mode, HealthyIds(d));
         Assert.DoesNotContain(Unpark, HealthyIds(d));
-        Assert.Equal("Non concerné : PC fixe uniquement", d.NotConcerned(Unpark));
-    }
-
-    [Fact]
-    public void Veille_moderne_sur_PC_fixe_mode_d_alimentation_seulement()
-    {
-        var d = DesktopModernStandby;
-        Assert.Equal([Mode, Shutdown], PowerIds(d));
-        Assert.Contains(Mode, HealthyIds(d));
-        Assert.Contains("veille moderne", d.NotConcerned(Unpark));
-    }
-
-    [Fact]
-    public void Veille_moderne_sur_portable_mode_d_alimentation_et_Mode_frais()
-    {
-        var d = LaptopModernStandby;
-        Assert.Equal([Cool, Mode, Shutdown], PowerIds(d));
-        Assert.Contains(Mode, HealthyIds(d));
+        Assert.DoesNotContain(Portable, HealthyIds(d));
+        Assert.Null(d.NotConcerned(Mode));
+        Assert.Equal(laptop ? null : "Non concerné : PC portable uniquement", d.NotConcerned(Cool));
     }
 
     [Fact]
     public void Sans_forme_connue_rien_n_est_ecarte()
     {
         // Appelants qui ne connaissent pas la forme du PC (anciens tests) : comportement d'avant.
-        Assert.Equal(5, SettingCatalog.Build(Settings, Unpark, false).Count(e => e.Theme == SettingTheme.Power));
+        Assert.Equal(3, SettingCatalog.Build(Settings, Mode, false).Count(e => e.Theme == SettingTheme.Power)); // plans Unpark retirés (v1.7.0)
     }
 
     [Fact]
@@ -107,17 +80,15 @@ public sealed class V160DeviceFormTests
     public void PC_fixe_reglages_portables_appliques_par_erreur_listes_dans_les_anciens_reglages()
     {
         // Capture de l'utilisateur : Unpark Portable, « Meilleures performances » et Mode frais tous « En place (Unpark) » sur un PC fixe.
-        // v1.7.0 : ils sont listés dans « Anciens réglages d'Unpark » (page Optimiser et Diagnostic), avec « Remettre comme avant ».
+        // v1.7.0 : les plans Unpark sont retirés (listés dans « Anciens réglages d'Unpark ») ; le Mode frais ne concerne toujours pas un PC fixe ;
+        // « Meilleures performances » concerne désormais tous les PC : jamais listé.
         var inBackup = new HashSet<string> { Portable, Mode, Cool, Unpark };
         var items = RetiredSettings.Applied(Settings, inBackup.Contains, Desktop);
-        Assert.Equal([Cool, Mode, Portable], items.Select(i => i.Id).Order());
-        Assert.All(items, i => Assert.StartsWith("Ne correspond pas à ce PC (Non concerné", i.Reason));
-        // Unpark Performance concerne ce PC : jamais listé.
-        Assert.DoesNotContain(items, i => i.Id == Unpark);
-        // Rien d'appliqué : rien d'affiché.
+        Assert.Equal([Cool, Portable, Unpark], items.Select(i => i.Id).Order());
+        Assert.StartsWith("Ne correspond pas à ce PC (Non concerné", items.Single(i => i.Id == Cool).Reason);
+        Assert.All(items.Where(i => i.Id != Cool), i => Assert.Contains("plan Équilibré et le mode « Meilleures performances »", i.Reason));
         Assert.Empty(RetiredSettings.Applied(Settings, _ => false, Desktop));
-        // Portable sans veille moderne : le plan de PC fixe et le mode de la veille moderne ne le concernent pas.
-        Assert.Equal([Mode, Unpark], RetiredSettings.Applied(Settings, inBackup.Contains, Laptop).Select(i => i.Id).Order());
+        Assert.Equal([Portable, Unpark], RetiredSettings.Applied(Settings, inBackup.Contains, Laptop).Select(i => i.Id).Order());
     }
 
     [Fact]
@@ -144,7 +115,6 @@ public sealed class V160DeviceFormTests
         var form = DeviceDetection.Read(power, new FakeRegistry(), []);
         Assert.False(form.IsLaptop);
         Assert.False(form.ModernStandby);
-        Assert.Equal(PowerChoice.Performance, form.Choice);
         Assert.Equal("PC fixe, sans veille moderne", form.Summary);
         Assert.Contains("Boîtier SMBIOS : 3 (bureau)", form.Basis);
         Assert.Contains("batterie : oui", form.Basis);
@@ -164,7 +134,7 @@ public sealed class V160DeviceFormTests
         mini.Chassis.Add(35);
         var m = DeviceDetection.Read(mini, new FakeRegistry(), []);
         Assert.Equal("PC fixe, avec veille moderne", m.Summary); // avant : la veille moderne d'un PC fixe n'était pas notée dans le journal
-        Assert.Equal(PowerChoice.PowerMode, m.Choice);
+        Assert.True(m.ModernStandby);
 
         var unknown = new FakePower { FailChassis = true };
         Assert.Contains("Boîtier SMBIOS : non lu", DeviceDetection.Read(unknown, new FakeRegistry(), []).Basis);

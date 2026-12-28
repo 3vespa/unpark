@@ -44,14 +44,14 @@ public sealed class V150ModesTests : IDisposable
     {
         var settings = new List<ISetting>
         {
-            new Stub(UnparkPowerPlan.SettingId), new Stub("power.portable"), new Stub(CoolModeSetting.SettingId), new Stub(TrueShutdownSetting.SettingId),
+            new Stub(UnparkPowerPlan.SettingId), new Stub("power.portable"), new Stub(PowerModeSetting.SettingId), new Stub(CoolModeSetting.SettingId), new Stub(TrueShutdownSetting.SettingId),
             new Stub(GamingSettings.GameModeId), new Stub(GamingSettings.HagsId), new Stub(GamingSettings.MouseId), new Stub(GamingSettings.MemoryIntegrityId),
             new Stub(GamingSettings.AccessibilityShortcutsId), new Stub(NetworkSettings.NicPowerSavingId), new Stub(NetworkSettings.WifiRoamingId),
             new Stub(NetworkSettings.DeliveryOptimizationId), new Stub(GamingSettings.VisualFxId), new Stub("disk.scheduled"), new Stub("dynamic.autostart"),
         };
         settings.AddRange(PrivacySettings.Create(Ctx, PrivacyEnvironment.All, new Tasks()));
         settings.AddRange(WindowsDefaults.Create(Ctx, new FakeServiceConfig()));
-        return SettingCatalog.Build(settings, UnparkPowerPlan.SettingId, hags);
+        return SettingCatalog.Build(settings, PowerModeSetting.SettingId, hags);
     }
 
     [Fact]
@@ -59,7 +59,8 @@ public sealed class V150ModesTests : IDisposable
     {
         var all = Catalog();
         var sain = HealthyMode.Select(all).Select(e => e.Setting.Id).ToHashSet();
-        Assert.Contains(UnparkPowerPlan.SettingId, sain);
+        Assert.Contains(PowerModeSetting.SettingId, sain);       // v1.7.0 : plan Équilibré + « Meilleures performances »
+        Assert.DoesNotContain(all, e => e.Setting.Id is UnparkPowerPlan.SettingId or "power.portable"); // anciens plans : seulement pour annuler
         Assert.Contains(GamingSettings.GameModeId, sain);
         Assert.Contains(GamingSettings.AccessibilityShortcutsId, sain);
         // v1.7.0 : retirés (aucun gain mesurable, effet non prouvé), gardés seulement pour annuler.
@@ -67,7 +68,7 @@ public sealed class V150ModesTests : IDisposable
         Assert.DoesNotContain("privacy.tasks.telemetry", sain);
         Assert.DoesNotContain(all, e => SettingCatalog.IsRetired(e.Setting.Id));
         Assert.DoesNotContain("debloat.widgets", sain);         // décoché par défaut dans Unpark : reste un choix de la page Réglages
-        Assert.DoesNotContain("power.portable", sain);           // un seul réglage d'alimentation : celui adapté au PC
+        Assert.DoesNotContain("power.portable", sain);
         Assert.DoesNotContain(TrueShutdownSetting.SettingId, sain);
         Assert.DoesNotContain(GamingSettings.MemoryIntegrityId, sain); // jamais, même marqué recommandé un jour
         Assert.DoesNotContain(GamingSettings.MouseId, sain);

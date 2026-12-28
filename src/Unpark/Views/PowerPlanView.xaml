@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:v="clr-namespace:Unpark.Views">
     <StackPanel>
-        <TextBlock Text="Plan d'alimentation" Style="{StaticResource TitleText}" />
+        <TextBlock Text="Alimentation" Style="{StaticResource TitleText}" />
         <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0" Text="{Binding Intro}" />
 
         <!-- Erreur de lecture -->
@@ -21,80 +21,23 @@
             </StackPanel>
         </Border>
 
-        <!-- Portable avec Unpark Performance : proposition, jamais automatique -->
-        <Border Style="{StaticResource Card}" Margin="0,16,0,0" BorderBrush="{StaticResource WarnBrush}"
-                Visibility="{Binding ShowUpgrade, Converter={StaticResource BoolToVis}}">
+        <!-- Plan actif, et ancien plan Unpark encore installé -->
+        <Border Style="{StaticResource Card}" Margin="0,16,0,0">
             <StackPanel>
-                <TextBlock Text="Un plan plus adapté aux portables existe" Style="{StaticResource BodyText}" FontWeight="SemiBold" />
-                <TextBlock Style="{StaticResource DimText}" Margin="0,4,0,0"
-                           Text="Unpark Performance est installé : il garde le processeur à fond en permanence sur secteur, ce qui fait chauffer un portable. Unpark Portable donne la même puissance quand un jeu la demande, et laisse le processeur se reposer le reste du temps. Rien ne change sans ton accord." />
-                <WrapPanel Margin="0,12,0,0">
-                    <Button Content="Passer à Unpark Portable" Style="{StaticResource AccentButton}" Command="{Binding UpgradeCommand}" />
-                </WrapPanel>
+                <TextBlock Text="{Binding ActiveText}" Style="{StaticResource BodyText}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding OldPlanNote}" Style="{StaticResource DimText}" Margin="0,4,0,0" TextWrapping="Wrap"
+                           Foreground="{StaticResource WarnBrush}" Visibility="{Binding OldPlanNote, Converter={StaticResource NullToCollapsed}}" />
             </StackPanel>
         </Border>
 
-        <!-- Veille moderne : mode d'alimentation de Windows au lieu d'un plan -->
-        <StackPanel Margin="0,16,0,0" Visibility="{Binding ShowPowerMode, Converter={StaticResource BoolToVis}}">
+        <!-- Plan Équilibré + mode « Meilleures performances » (tous les PC) -->
+        <StackPanel Margin="0,16,0,0">
             <v:SettingCard DataContext="{Binding PowerModeItem}" />
         </StackPanel>
 
         <!-- Mode frais : portables seulement, désactivé par défaut -->
         <StackPanel Margin="0,16,0,0" Visibility="{Binding IsLaptop, Converter={StaticResource BoolToVis}}">
             <v:SettingCard DataContext="{Binding CoolModeItem}" />
-        </StackPanel>
-
-        <StackPanel Visibility="{Binding ShowPlan, Converter={StaticResource BoolToVis}}">
-        <!-- État et boutons -->
-        <Border Style="{StaticResource Card}" Margin="0,16,0,0">
-            <StackPanel>
-                <TextBlock Text="{Binding ActiveText}" Style="{StaticResource BodyText}" FontWeight="SemiBold" />
-                <TextBlock Text="{Binding UnparkText}" Style="{StaticResource DimText}" Margin="0,4,0,0" />
-                <TextBlock Text="{Binding PreviousText}" Style="{StaticResource DimText}" Margin="0,2,0,0" />
-                <WrapPanel Margin="0,16,0,0">
-                    <Button Content="Installer et activer" Style="{StaticResource AccentButton}" Command="{Binding InstallCommand}" Margin="0,0,12,8" />
-                    <Button Content="Revenir à mon ancien plan" Command="{Binding SwitchBackCommand}" Margin="0,0,12,8"
-                            IsEnabled="{Binding UnparkActive}" />
-                    <Button Content="{Binding RemoveText}" Command="{Binding RemoveCommand}" Margin="0,0,12,8"
-                            IsEnabled="{Binding Installed}" />
-                </WrapPanel>
-            </StackPanel>
-        </Border>
-
-        <!-- Réglages -->
-        <TextBlock Text="Ce que le plan règle" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,28,0,0" />
-        <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="20,12">
-            <ItemsControl ItemsSource="{Binding Rows}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Grid Margin="0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="150" />
-                                <ColumnDefinition Width="150" />
-                                <ColumnDefinition Width="28" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="{Binding Label}" Style="{StaticResource BodyText}" />
-                            <TextBlock Grid.Column="1" Text="{Binding Target}" Style="{StaticResource BodyText}" Foreground="{StaticResource AccentBrush}" />
-                            <TextBlock Grid.Column="2" Text="{Binding Current, StringFormat=Actuel : {0}}" Style="{StaticResource DimText}" />
-                            <TextBlock Grid.Column="3" Text="{Binding StateIcon}" FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Ok}" Value="True">
-                                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </Grid>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </Border>
-        <TextBlock Style="{StaticResource DimText}" Margin="0,12,0,0" FontSize="12" Text="{Binding TableNote}" />
         </StackPanel>
     </StackPanel>
 </UserControl>

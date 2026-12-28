@@ -32,8 +32,8 @@ public class InterfaceGuardTests
     {
         string[] approved =
         [
-            "Rapport copié", "Résumé copié", "{plan.Profile.PlanName} est installé et actif", "Plan « {name} » réactivé",
-            "Plan {plan.Profile.PlanName} supprimé", "summaryText", "Tout est annulé",
+            // v1.7.0 : plus de boutons de plan Unpark (installer, revenir, supprimer) sur la page Alimentation.
+            "Rapport copié", "Résumé copié", "summaryText", "Tout est annulé",
             "ResultText", "result.Message", "Envoi supprimé d'unpark.fr",
         ];
         var calls = Files("*.cs")

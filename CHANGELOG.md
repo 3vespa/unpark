@@ -17,7 +17,15 @@ Unpark ne garde que le **mode Recommandé** et les réglages Windows à l'effet 
 ### Gardé
 
 - « **Fin de tâche** » au clic droit de la barre des tâches, en option dans Réglages → Jeux : du confort, aucun effet sur les FPS.
-- Le plan d'alimentation n'a pas changé : il sera mesuré avant toute décision.
+
+### Alimentation : le réglage officiel de Windows
+
+- Les plans **Unpark Performance** et **Unpark Portable** sont retirés.
+- Le mode Recommandé active le plan **Équilibré** de Windows et le mode d'alimentation **« Meilleures performances »** sur secteur (Paramètres → Système → Alimentation). C'est le même réglage sur tous les PC : PC fixe, portable, veille moderne, Ryzen X3D.
+- Sur un portable, la batterie garde le mode choisi par Windows.
+- **Si tu avais un plan Unpark** : au premier lancement, Unpark passe tout seul sur Équilibré + Meilleures performances et supprime ses plans. C'est noté dans le journal. « Tout annuler » remet le plan que tu avais avant Unpark.
+- Pourquoi : désactiver le parcage des cœurs n'a pas de gain prouvé en jeu, et le PC consomme plus au repos.
+- **Diagnostic** : Équilibré + Meilleures performances est en vert ; un plan personnalisé (Performances élevées, Bitsum, Ultimate, ancien plan Unpark) est une simple information.
 
 ### Pour ceux qui ont utilisé une ancienne version
 
@@ -26,7 +34,7 @@ Unpark ne garde que le **mode Recommandé** et les réglages Windows à l'effet 
 
 ### Nouveau : « Ce qu'Unpark ne fait pas »
 
-Dans Paramètres et sur unpark.fr/ne-fait-pas : 21 tweaks connus et pourquoi Unpark ne les fait pas (services coupés, désinstallations, SysMain, timer resolution, ISLC, HPET et bcdedit, Nagle, SystemResponsiveness, priorité temps réel, FilterKeys, MSI mode, nettoyeurs de registre, plans d'alimentation « miracles », « Performances maximales » NVIDIA en global, OS custom…).
+Dans Paramètres et sur unpark.fr/ne-fait-pas : 21 tweaks connus et pourquoi Unpark ne les fait pas (services coupés, désinstallations, SysMain, timer resolution, ISLC, HPET et bcdedit, Nagle, SystemResponsiveness, priorité temps réel, FilterKeys, MSI mode, nettoyeurs de registre, plans d'alimentation personnalisés et « miracles », « Performances maximales » NVIDIA en global, OS custom…).
 
 ### Autres changements
 

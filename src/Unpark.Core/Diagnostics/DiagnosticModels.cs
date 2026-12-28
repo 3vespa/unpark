@@ -71,7 +71,10 @@ public sealed record WindowsData(
     bool? FastStartup = null,
     long? HiberfilBytes = null,
     IReadOnlyList<ChangedDefault>? ChangedDefaults = null,
-    bool WindowedOptimizationsForcedOff = false);
+    bool WindowedOptimizationsForcedOff = false,
+    // v1.7.0 : plan Équilibré actif (par son GUID, le nom dépend de la langue), et mode d'alimentation sur secteur (null : PC sur batterie ou illisible).
+    bool? BalancedActive = null,
+    Guid? AcPowerMode = null);
 
 /// <summary>Valeur de Windows changée par un autre optimiseur ou un Windows modifié (voir WindowsDefaults) : identifiant et valeur lue.</summary>
 public sealed record ChangedDefault(string Id, string Value);

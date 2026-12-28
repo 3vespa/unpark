@@ -30,7 +30,7 @@ public static class SettingCatalog
     public static string Summary(SettingTheme t) => t switch
     {
         SettingTheme.Games => "Mode Jeu, Game Bar, carte graphique, souris, réseau.",
-        SettingTheme.Power => "Plan d'alimentation, mode de performances, arrêt complet.",
+        SettingTheme.Power => "Plan Équilibré et mode « Meilleures performances » de Windows, arrêt complet.",
         SettingTheme.Privacy => "Ce que Windows collecte, publicités, suggestions, tâches de télémétrie. C'est de la vie privée : aucun effet sur les FPS.",
         SettingTheme.MicrosoftApps => "Widgets, Edge en arrière-plan, Copilot… Désactiver sans désinstaller : stratégies officielles, rien n'est retiré.",
         _ => "Services de Windows (préchargement des applis, indexation de la recherche, impression…) et réglages système (Prefetch, maintenance automatique, réseau, jeux en fenêtré) " +
@@ -69,7 +69,7 @@ public static class SettingCatalog
     /// </summary>
     public static bool IsRetired(string id) =>
         id is GamingSettings.MemoryIntegrityId or NetworkSettings.NicPowerSavingId or GameFoldersIndexingSetting.SettingId or TelemetryTasksId
-            or GamingSettings.VisualFxId
+            or GamingSettings.VisualFxId or UnparkPowerPlan.SettingId or DeviceForm.PortablePlanId
         || (id.StartsWith(MaximalMode.IdPrefix, StringComparison.Ordinal) && id != MaximalSettings.EndTaskId);
 
     /// <summary>

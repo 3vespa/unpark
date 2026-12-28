@@ -21,6 +21,10 @@ public sealed record PowerPlanStatus(
     IReadOnlyList<PowerSettingState> Settings);
 
 /// <summary>
+/// **Retiré en v1.7.0** (remplacé par le plan Équilibré et le mode « Meilleures performances » de Windows, <see cref="PowerModeSetting"/>) :
+/// gardé seulement pour annuler et pour le passage automatique (<see cref="PowerPlanMigration"/>). Jamais proposé ni appliqué
+/// (<c>SettingCatalog.IsRetired</c>, <c>SettingsEngine</c> le refuse).
+///
 /// Plan Unpark, selon son profil (PowerSettings.PerformanceProfile par défaut, ou PortableProfile).
 ///
 /// Plan « Unpark Performance » : copie de Performances élevées, comme le plan Bitsum Highest Performance de ParkControl
@@ -148,6 +152,38 @@ public sealed class UnparkPowerPlan(SettingContext ctx, IPowerApi power, IComman
         // 4. Activation (nécessaire aussi pour que les nouvelles valeurs du plan actif soient prises en compte).
         Powercfg($"/setactive {U}");
         if (power.GetActiveScheme() != U) throw new InvalidOperationException($"Windows n'a pas activé le plan {_p.PlanName}.");
+    }
+
+    /// <summary>Plan actif d'avant Unpark noté dans la sauvegarde, s'il en existe un (jamais un plan Unpark).</summary>
+    public Guid? PreviousScheme() =>
+        Guid.TryParse(ctx.Backup.GetOriginal(Id, PreviousKey)?.Text, out var g) && g != PowerSettings.Unpark && g != PowerSettings.UnparkPortable && g != Guid.Empty
+            ? g : null;
+
+    /// <summary>
+    /// Passage à la v1.7.0 : recache les paramètres rendus visibles, supprime le plan (même s'il existait avant la sauvegarde : c'est un plan
+    /// d'Unpark) et oublie sa sauvegarde. Le plan ne doit plus être actif (un autre plan est activé avant).
+    /// </summary>
+    public void Retire()
+    {
+        if (power.GetActiveScheme() == U) throw new InvalidOperationException($"Le plan {_p.PlanName} est encore actif : il ne peut pas être supprimé.");
+        foreach (var def in _p.Settings)
+        {
+            if (ctx.Backup.GetOriginal(Id, AttrPrefix + $"{def.SubGroup}/{def.Setting}")?.Text == "caché")
+                Powercfg($"-attributes {def.SubArg} {def.SettingArg} +ATTRIB_HIDE");
+        }
+        if (IsInstalled())
+        {
+            Powercfg($"/delete {U}");
+            ctx.Log.Info($"[{Name}] plan {_p.PlanName} supprimé");
+        }
+        ctx.Backup.RemoveEntry(Id);
+    }
+
+    /// <summary>Active un autre plan (passage à la v1.7.0, quand Équilibré n'existe pas).</summary>
+    public void ActivateOther(Guid scheme)
+    {
+        Powercfg($"/setactive {scheme}");
+        ctx.Log.Info($"[{Name}] plan « {power.GetSchemeName(scheme) ?? scheme.ToString()} » activé");
     }
 
     /// <summary>« Revenir à mon ancien plan » : réactive le plan d'avant, en gardant le plan Unpark installé.</summary>

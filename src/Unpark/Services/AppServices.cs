@@ -47,9 +47,10 @@ public sealed class AppServices
             // Veille USB désactivée par l'ancien mode Maximal (v1.6.0 à v1.6.6) : gardée tant que sa sauvegarde existe (« Remettre comme avant » la remet).
             KeepValue = (def, value) => Unpark.Core.Modes.MaximalSettings.KeepPowerValue(def, value, Backup),
         };
-        // Portables : plan Unpark Portable, ou mode d'alimentation de Windows en veille moderne ; Mode frais en option.
+        // Anciens plans Unpark Performance et Portable (retirés en v1.7.0) : gardés seulement pour annuler et pour le passage automatique.
         PortablePlan = new UnparkPowerPlan(Context, Power, Commands, PowerSettings.PortableProfile);
-        PowerMode = new PowerModeSetting(Context, Power);
+        // v1.7.0 : plan Équilibré + mode « Meilleures performances » sur secteur, sur tous les PC ; Mode frais en option sur portable.
+        PowerMode = new PowerModeSetting(Context, Power, Commands);
         CoolMode = new CoolModeSetting(Context, Power, Commands);
         var systemUi = new WindowsSystemUiApi();
         Network = new WindowsNetworkApi(Commands);
@@ -198,13 +199,25 @@ public sealed class AppServices
     /// <summary>Portable ou PC fixe, veille moderne, logiciels du constructeur (lu une seule fois, hors du fil de l'interface).</summary>
     public Task<DeviceForm> DeviceFormAsync() => _device.Value;
 
-    /// <summary>Réglage d'alimentation adapté à ce PC : Unpark Performance, Unpark Portable, ou mode « Meilleures performances ».</summary>
-    public async Task<ISetting> RecommendedPowerAsync() => (await DeviceFormAsync()).Choice switch
+    /// <summary>Réglage d'alimentation du mode Recommandé (v1.7.0, tous les PC) : plan Équilibré + mode « Meilleures performances ».</summary>
+    public Task<ISetting> RecommendedPowerAsync() => Task.FromResult<ISetting>(PowerMode);
+
+    /// <summary>
+    /// Passage à la v1.7.0, au lancement : ancien plan Unpark → plan Équilibré + « Meilleures performances », plans Unpark supprimés
+    /// (journal). Sans effet s'il n'y a plus de plan Unpark. Une erreur est notée, jamais bloquante.
+    /// </summary>
+    public void MigratePowerPlans()
     {
-        PowerChoice.PortablePlan => PortablePlan,
-        PowerChoice.PowerMode => PowerMode,
-        _ => PowerPlan,
-    };
+        try
+        {
+            var dependents = RetiredMaximal.Where(s => s is Unpark.Core.Modes.MaximalPowerSetting).ToList();
+            if (PowerPlanMigration.Run(Context, Power, PowerMode, [PowerPlan, PortablePlan], dependents) is not null) NotifyChanged();
+        }
+        catch (Exception e)
+        {
+            Log.Error("[Passage à la v1.7.0] plans Unpark non remplacés (visibles dans « Anciens réglages d'Unpark »)", e);
+        }
+    }
 
     private readonly Lazy<Task<HagsAdvice>> _hags;
     /// <summary>Conseil HAGS selon la carte graphique (lu une seule fois).</summary>

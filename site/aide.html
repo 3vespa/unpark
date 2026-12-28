@@ -151,13 +151,13 @@
       <details id="fps">
         <summary>Est-ce que ça donne plus de FPS ?</summary>
         <p>Souvent un peu, parfois pas du tout. Unpark ne fait pas de miracle : il n'existe pas de réglage caché qui double les FPS.</p>
-        <p>Ce qu'il fait vraiment : corriger les réglages oubliés (écran réglé à 60 Hz au lieu de 144, XMP désactivé, mauvais plan d'alimentation, programmes inutiles au démarrage) et rendre le jeu plus stable (meilleurs « 1 % low », moins de saccades), surtout quand le processeur limite.
+        <p>Ce qu'il fait vraiment : corriger les réglages oubliés (écran réglé à 60 Hz au lieu de 144, XMP désactivé, mode d'alimentation en économie, programmes inutiles au démarrage) et rendre le jeu plus stable (meilleurs « 1 % low », moins de saccades), surtout quand le processeur limite.
           Si ta carte graphique est déjà à fond, le gain est faible. Chaque réglage dit honnêtement ce qu'il apporte dans l'appli.</p>
       </details>
 
       <details id="modifications">
         <summary>Qu'est-ce qu'Unpark modifie exactement, et comment tout annuler ?</summary>
-        <p>Seulement des réglages de Windows à l'effet réel : plan d'alimentation, Mode Jeu, Game Bar, jeux en fenêtre, confidentialité, et ce que tu choisis toi-même (programmes au démarrage, nettoyage…). Aucun service n'est coupé, aucune appli n'est désinstallée. La liste complète, avec l'effet réel de chacun, est dans la section <a href="/#fonctionnalites">Fonctionnalités</a>.
+        <p>Seulement des réglages de Windows à l'effet réel : plan Équilibré et mode « Meilleures performances », Mode Jeu, Game Bar, jeux en fenêtre, confidentialité, et ce que tu choisis toi-même (programmes au démarrage, nettoyage…). Aucun service n'est coupé, aucune appli n'est désinstallée. La liste complète, avec l'effet réel de chacun, est dans la section <a href="/#fonctionnalites">Fonctionnalités</a>.
           Le Diagnostic, lui, ne modifie rien.</p>
         <p>Avant chaque modification, Unpark sauvegarde la valeur d'origine. Pour revenir en arrière :</p>
         <ol class="steps">
@@ -178,6 +178,12 @@
           <li><strong>Applis retirées :</strong> la page Optimiser les liste, avec <strong>Ouvrir dans le Store</strong> pour chacune. Unpark ouvre seulement la page de l'appli : clique sur « Obtenir » si tu la veux. Unpark ne réinstalle rien à ta place. Certaines (Cortana, Skype, Contacts, l'ancien Teams) n'existent plus dans le Store.</li>
         </ol>
         <p>Les autres réglages retirés en v1.7.0 sont traités de la même façon : intégrité de la mémoire désactivée, économies d'énergie de la carte réseau, dossiers de jeux exclus de l'indexation et tâches de télémétrie.</p>
+      </details>
+
+      <details id="plan-unpark">
+        <summary>Où est passé le plan « Unpark Performance » ?</summary>
+        <p>Depuis la v1.7.0, Unpark n'a plus de plan d'alimentation à lui (ni « Unpark Performance », ni « Unpark Portable »). Il utilise le réglage que recommande Windows : le plan <strong>Équilibré</strong> avec le mode <strong>« Meilleures performances »</strong> sur secteur. Désactiver le parcage des cœurs n'a pas de gain prouvé en jeu, et le PC consomme plus au repos.</p>
+        <p>Si tu avais un plan Unpark, la v1.7.0 passe toute seule sur Équilibré + Meilleures performances à son premier lancement, puis supprime les plans Unpark (c'est noté dans le journal). <strong>Optimiser → Tout annuler</strong> remet le plan que tu avais avant Unpark.</p>
       </details>
 
       <details id="services">
@@ -237,8 +243,7 @@
         <summary>Portable : quelles différences ?</summary>
         <p><strong>Sur un PC portable</strong>, Unpark s'adapte :</p>
         <ul>
-          <li>plan <strong>Unpark Portable</strong> au lieu d'Unpark Performance : toute la puissance quand un jeu la demande, et sur batterie, les valeurs du plan Équilibré ;</li>
-          <li>sur les portables en veille moderne, mode « Meilleures performances » de Windows à la place ;</li>
+          <li>comme sur un PC fixe, plan <strong>Équilibré</strong> et mode « Meilleures performances » de Windows, mais <strong>seulement sur secteur</strong> : sur batterie, le mode choisi par Windows ne change pas ;</li>
           <li><strong>Mode frais</strong> (désactivé par défaut) contre la chaleur et le bruit.</li>
         </ul>
         <p><strong>Version portable d'Unpark</strong> (<code>Unpark-vX.Y.Z.exe</code>) : le même programme en un seul fichier, sans installation. Mêmes réglages, mêmes mises à jour automatiques. Elle n'apparaît simplement pas dans les Applications installées.</p>

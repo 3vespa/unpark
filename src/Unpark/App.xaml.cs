@@ -90,6 +90,9 @@ public partial class App : Application
             return;
         }
 
+        // v1.7.0 : ancien plan Unpark → plan Équilibré + « Meilleures performances » (une seule fois, noté dans le journal).
+        AppServices.Current.MigratePowerPlans();
+
         try
         {
             new MainWindow().Show();

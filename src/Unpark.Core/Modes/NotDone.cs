@@ -70,11 +70,12 @@ public static class NotDone
         new("Effets visuels « performances »",
             "« Windows plus fluide. »",
             "Aucun effet dans un jeu en plein écran : les effets ne concernent que le bureau."),
-        new("Plans d'alimentation « miracles »",
-            "« 0 latence, plus de FPS. »",
-            "Ils reprennent les réglages des plans de Windows, parfois en coupant les états de repos du processeur : plus de chaleur, " +
-            "parfois moins de boost sur les processeurs récents, sans gain mesuré. Le plan d'Unpark lui-même est en cours de mesure : " +
-            "s'il n'apporte rien de clair, il sera remplacé par le mode « Meilleures performances » de Windows."),
+        new("Plans d'alimentation personnalisés et « miracles » (Bitsum Highest Performance, Performances élevées, Performances optimales/Ultimate)",
+            "« Tous les cœurs réveillés, 0 latence, plus de FPS. »",
+            "Désactiver le parcage des cœurs n'a pas de gain prouvé en jeu, et le PC consomme plus au repos. " +
+            "Windows recommande Équilibré + Meilleures performances. " +
+            "Les plans « miracles » coupent parfois aussi les états de repos du processeur : plus de chaleur, et parfois moins de boost sur les processeurs récents. " +
+            "Unpark a lui-même retiré ses plans en v1.7.0."),
         new("« Performances maximales » NVIDIA en global",
             "« La carte toujours à fond. »",
             "La carte reste à haute fréquence même au bureau : plus de chaleur et de consommation. En jeu, elle monte déjà toute seule. " +

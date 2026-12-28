@@ -274,12 +274,20 @@ public sealed class WindowsDiagnostics(
         try { modernStandby = power.IsModernStandby(); }
         catch { modernStandby = null; }
         var build = Safe("version de Windows", () => (object)WindowsVersionInfo.Read(registry).Build) is int b ? b : 0;
+        bool? balanced;
+        try { balanced = power.GetActiveScheme() == Unpark.Core.Power.PowerSettings.Balanced; }
+        catch { balanced = null; }
+        Guid? acMode;
+        try { acMode = power.IsOnAcPower() ? power.GetActualOverlay() : null; }
+        catch { acMode = null; }
         var folders = games.Select(g => g.Path).ToList();
         // Overlays et programmes lourds : noms de la liste des processus, sans ouvrir aucun processus.
         var names = new List<string>();
         foreach (var p in Process.GetProcesses()) using (p) names.Add(p.ProcessName);
         return new WindowsData(plan, gameMode, hags, hvci, startupEnabled, cpu, top, power.HasBattery(), highPerf, vanguard, modernStandby,
             WindowsBuild: build,
+            BalancedActive: balanced,
+            AcPowerMode: acMode,
             WindowedOptimizations: Unpark.Core.Gaming.GamingState.WindowedOptimizations(registry, build),
             WindowedOptimizationsForcedOff: Unpark.Core.Gaming.GamingState.WindowedOptimizationsForcedOff(registry, build),
             GameBarCaptures: Unpark.Core.Gaming.GamingState.GameBarCaptures(registry),

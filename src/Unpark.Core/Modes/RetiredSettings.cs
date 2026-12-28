@@ -37,6 +37,9 @@ public static class RetiredSettings
                 "Économies d'énergie de la carte réseau coupées par une ancienne version d'Unpark : aucun gain mesurable sur le ping.",
             GameFoldersIndexingSetting.SettingId or SettingCatalog.TelemetryTasksId =>
                 "Appliqué par une ancienne version d'Unpark : effet faible ou non prouvé.",
+            UnparkPowerPlan.SettingId or DeviceForm.PortablePlanId =>
+                "Plan d'alimentation d'une ancienne version d'Unpark : remplacé par le plan Équilibré et le mode « Meilleures performances » de Windows. " +
+                "« Remettre comme avant » le supprime et réactive ton plan d'avant.",
             GamingSettings.VisualFxId or MaximalSettings.VisualFxId =>
                 "Effets visuels changés par une ancienne version d'Unpark : aucun effet en jeu.",
             _ when id.StartsWith(MaximalMode.IdPrefix + "service.", StringComparison.Ordinal) || id == MaximalSettings.UpdatersId || id == MaximalSettings.LocationId =>

@@ -36,7 +36,7 @@ public class LaptopPowerTests : IDisposable
     private UnparkPowerPlan Portable() => new(_ctx, _pc, _pc, PowerSettings.PortableProfile);
     private UnparkPowerPlan Performance() => new(_ctx, _pc, _pc);
     private CoolModeSetting Cool() => new(_ctx, _pc, _pc);
-    private PowerModeSetting Mode() => new(_ctx, _pc);
+    private PowerModeSetting Mode() => new(_ctx, _pc, _pc);
     private static PowerSettingDef Def(string label) => PowerSettings.Portable.Single(d => d.Label.StartsWith(label));
 
     // ---------- Détection ----------
@@ -59,16 +59,15 @@ public class LaptopPowerTests : IDisposable
         _pc.Chassis.Add(3);
         var form = DeviceDetection.Read(_pc, _reg, []);
         Assert.False(form.IsLaptop);
-        Assert.Equal(PowerChoice.Performance, form.Choice);
     }
 
     [Fact]
     public void Portable_classique_plan_Unpark_Portable_veille_moderne_mode_d_alimentation()
     {
         _pc.Chassis.Add(10);
-        Assert.Equal(PowerChoice.PortablePlan, DeviceDetection.Read(_pc, _reg, []).Choice);
+        Assert.True(DeviceDetection.Read(_pc, _reg, []).IsLaptop);
         _pc.ModernStandby = true;
-        Assert.Equal(PowerChoice.PowerMode, DeviceDetection.Read(_pc, _reg, []).Choice);
+        Assert.True(DeviceDetection.Read(_pc, _reg, []).ModernStandby);
     }
 
     [Fact]
@@ -327,10 +326,11 @@ public class LaptopPowerTests : IDisposable
         Unpark.Core.Diagnostics.DiagCheck Plan(string name, bool laptop) => Unpark.Core.Diagnostics.DiagnosticAnalyzer
             .Windows(new Unpark.Core.Diagnostics.WindowsData(name, true, null, null, 3, 2, [], laptop, 0), [])
             .Single(c => c.Title == "Plan d'alimentation");
+        // v1.7.0 : le réglage conseillé est Équilibré + « Meilleures performances » sur tous les PC ; plan Unpark : simple information.
         Assert.Equal(Unpark.Core.Diagnostics.DiagStatus.Info, Plan("Utilisation normale", laptop: true).Status);
-        Assert.Contains("Unpark Portable", Plan("Utilisation normale", laptop: true).Explanation);
-        Assert.Equal(Unpark.Core.Diagnostics.DiagStatus.Orange, Plan("Utilisation normale", laptop: false).Status);
-        Assert.Equal(Unpark.Core.Diagnostics.DiagStatus.Green, Plan("Unpark Portable", laptop: true).Status);
+        Assert.Contains("Meilleures performances", Plan("Utilisation normale", laptop: true).Explanation);
+        Assert.DoesNotContain("Unpark Portable", Plan("Utilisation normale", laptop: true).Explanation);
+        Assert.Equal(Unpark.Core.Diagnostics.DiagStatus.Info, Plan("Unpark Portable", laptop: true).Status);
     }
 
     // ---------- Tout annuler ----------

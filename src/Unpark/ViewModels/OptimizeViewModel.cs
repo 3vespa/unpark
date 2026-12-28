@@ -174,7 +174,7 @@ public sealed partial class OptimizeViewModel : PageViewModel
             return;
         }
         var lines = todo.Select(i => $"• {i.ThemeTitle} : {i.Name}" + (i.RequiresRestart ? " (redémarrage requis)" : "")).ToList();
-        var laptop = IsLaptop ? "\n\nPortable : le plan Unpark chauffe davantage le PC sur secteur ; sur batterie, il garde des réglages économes." : "";
+        var laptop = IsLaptop ? "\n\nPortable : « Meilleures performances » seulement sur secteur ; sur batterie, Windows garde son mode." : "";
         if (!Dialogs.Confirm($"Le mode Recommandé va appliquer {todo.Count} réglage(s) :\n\n{string.Join("\n", lines)}{laptop}\n\n" +
                              "Rien n'est désinstallé, aucun service n'est coupé : tout reste annulable avec « Tout annuler ». Continuer ?"))
             return;

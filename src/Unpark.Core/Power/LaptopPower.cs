@@ -5,17 +5,6 @@ using Unpark.Core.Settings;
 
 namespace Unpark.Core.Power;
 
-/// <summary>Ce qu'Unpark propose sur la page Plan d'alimentation, selon le PC.</summary>
-public enum PowerChoice
-{
-    /// <summary>PC fixe : plan Unpark Performance (rien ne change par rapport aux versions précédentes).</summary>
-    Performance,
-    /// <summary>Portable : plan Unpark Portable.</summary>
-    PortablePlan,
-    /// <summary>PC en veille moderne (portable ou fixe) : aucun plan forcé, mode d'alimentation de Windows « Meilleures performances » sur secteur.</summary>
-    PowerMode,
-}
-
 /// <summary>Forme du PC, lue une fois (WMI, batterie, veille moderne, logiciels du constructeur).</summary>
 /// <param name="Chassis">Types de boîtier SMBIOS lus (Win32_SystemEnclosure.ChassisTypes), pour expliquer la détection.</param>
 /// <param name="HasBattery">Batterie détectée (null : non lue).</param>
@@ -24,8 +13,6 @@ public sealed record DeviceForm(bool IsLaptop, bool ModernStandby, IReadOnlyList
 {
     public static DeviceForm Desktop { get; } = new(false, false, []);
 
-    /// <summary>Veille moderne d'abord (Windows n'y accepte souvent que le plan Équilibré, portable comme fixe), puis portable ou fixe.</summary>
-    public PowerChoice Choice => ModernStandby ? PowerChoice.PowerMode : IsLaptop ? PowerChoice.PortablePlan : PowerChoice.Performance;
 
     /// <summary>Ce qu'Unpark a détecté, en clair (Infos système).</summary>
     public string Summary => $"{(IsLaptop ? "PC portable" : "PC fixe")}, {(ModernStandby ? "avec" : "sans")} veille moderne";
@@ -42,17 +29,11 @@ public sealed record DeviceForm(bool IsLaptop, bool ModernStandby, IReadOnlyList
     }
 
     /// <summary>
-    /// Réglage d'alimentation qui ne concerne pas ce PC (raison affichable), null sinon. Un seul plan par PC : Unpark Performance sur un
-    /// PC fixe sans veille moderne, Unpark Portable sur un portable sans veille moderne, mode « Meilleures performances » en veille moderne.
-    /// Mode frais : portables seulement. Les autres réglages concernent tous les PC.
+    /// Réglage d'alimentation qui ne concerne pas ce PC (raison affichable), null sinon. Depuis la v1.7.0, le plan Équilibré et le mode
+    /// « Meilleures performances » concernent tous les PC (les plans Unpark sont retirés) ; seul le Mode frais est réservé aux portables.
     /// </summary>
     public string? NotConcerned(string settingId) => settingId switch
     {
-        UnparkPowerPlan.SettingId when Choice != PowerChoice.Performance =>
-            ModernStandby ? "Non concerné : PC en veille moderne (le mode d'alimentation de Windows le remplace)" : "Non concerné : PC fixe uniquement",
-        PortablePlanId when Choice != PowerChoice.PortablePlan =>
-            ModernStandby ? "Non concerné : PC en veille moderne (le mode d'alimentation de Windows le remplace)" : "Non concerné : PC portable uniquement",
-        PowerModeSetting.SettingId when Choice != PowerChoice.PowerMode => "Non concerné : PC en veille moderne uniquement",
         CoolModeSetting.SettingId when !IsLaptop => "Non concerné : PC portable uniquement",
         _ => null,
     };
@@ -150,23 +131,26 @@ public static class OemPowerSoftware
 }
 
 /// <summary>
-/// PC en veille moderne (portable ou fixe) : Windows n'accepte souvent que le plan Équilibré. Unpark ne force aucun plan et
-/// règle plutôt le mode d'alimentation de Windows (Paramètres → Système → Alimentation) sur « Meilleures performances »
-/// quand le PC est branché.
+/// Réglage d'alimentation du mode Recommandé depuis la v1.7.0, sur tous les PC (fixe, portable, veille moderne, Ryzen X3D) : le plan
+/// **Équilibré** de Windows, avec le mode d'alimentation **« Meilleures performances »** quand le PC est branché (Paramètres → Système →
+/// Alimentation). C'est le réglage que Microsoft recommande ; il remplace les plans Unpark Performance et Unpark Portable.
 ///
-/// Uniquement par l'API de Windows qu'utilise Paramètres (PowerGetActualOverlayScheme / PowerSetActiveOverlayScheme) :
-/// AUCUNE écriture dans le registre (la v1.0.2 écrivait HKLM\…\Power\User\PowerSchemes, refusé même en administrateur).
-/// Le mode réglé est celui de la source actuelle : Windows garde un mode séparé pour la batterie. Le réglage ne se fait donc
-/// que PC branché (sinon on changerait le mode « sur batterie »), et l'annulation aussi.
-/// Sauvegarde : le mode en vigueur avant Unpark (GUID ; Guid.Empty = « Équilibré / recommandé »).
+/// Plan : powercfg /setactive (plan de Windows, jamais modifié). Mode : uniquement par l'API qu'utilise Paramètres
+/// (PowerGetActualOverlayScheme / PowerSetActiveOverlayScheme), AUCUNE écriture dans le registre (la v1.0.2 écrivait
+/// HKLM\…\Power\User\PowerSchemes, refusé même en administrateur). Windows garde un mode séparé pour la batterie : le mode ne se règle
+/// que PC branché (sinon on changerait le mode « sur batterie », qui garde la valeur de Windows), et l'annulation aussi.
+/// Sauvegarde : le plan actif d'avant Unpark (s'il n'était pas Équilibré) et le mode en vigueur avant Unpark (Guid.Empty = « Équilibré / recommandé »).
+/// Plan Équilibré absent (constructeur qui l'a remplacé par son plan) : le plan actif est gardé, seul le mode est réglé.
 /// </summary>
-public sealed class PowerModeSetting(SettingContext ctx, IPowerApi power) : ISetting, Unpark.Core.Gaming.IConditionalSetting
+public sealed class PowerModeSetting(SettingContext ctx, IPowerApi power, ICommandRunner commands) : ISetting, Unpark.Core.Gaming.IConditionalSetting
 {
     public const string SettingId = "power.mode";
     /// <summary>Mode « Meilleures performances » (GUID de Windows).</summary>
     public static readonly Guid BestPerformance = new("ded574b5-45a0-4f42-8737-46345c09c238");
     /// <summary>Mode d'origine sauvegardé par la v1.0.3 et suivantes.</summary>
     public const string OriginalKey = "text:power.mode.original";
+    /// <summary>Plan actif d'avant Unpark (v1.7.0), remis par « Annuler » et « Tout annuler ».</summary>
+    public const string PreviousSchemeKey = "text:power.mode.previousScheme";
     /// <summary>
     /// Clé lue seulement (jamais écrite) : sauvegarde laissée par la v1.0.2, qui y avait noté la valeur d'origine du registre
     /// (ActiveOverlayAcPowerScheme). Valeur absente = mode « recommandé » (Guid.Empty).
@@ -178,10 +162,10 @@ public sealed class PowerModeSetting(SettingContext ctx, IPowerApi power) : ISet
         "Branche ton PC sur secteur, puis réessaie : le mode « sur secteur » ne se règle que PC branché (Windows garde un mode séparé pour la batterie).";
 
     public string Id => SettingId;
-    public string Name => "Mode d'alimentation « Meilleures performances » sur secteur";
+    public string Name => "Plan Équilibré et mode « Meilleures performances »";
     public string Description =>
-        "Ton PC utilise la veille moderne : Windows n'y accepte souvent que le plan Équilibré, donc Unpark ne force aucun plan. " +
-        "Il règle le mode d'alimentation de Windows sur « Meilleures performances » quand le PC est branché, comme Paramètres → Système → Alimentation. Sur batterie, rien ne change.";
+        "Le réglage que recommande Windows : le plan Équilibré, avec le mode d'alimentation « Meilleures performances » quand le PC est branché " +
+        "(Paramètres → Système → Alimentation). Le processeur monte à fond dès qu'un jeu le demande et se repose le reste du temps. Sur batterie, rien ne change.";
     public bool RequiresRestart => false;
 
     private bool OnAc()
@@ -190,17 +174,42 @@ public sealed class PowerModeSetting(SettingContext ctx, IPowerApi power) : ISet
         catch { return true; } // état de la batterie illisible : PC fixe le plus souvent
     }
 
+    private bool BalancedExists() => power.ListSchemes().Contains(PowerSettings.Balanced) || power.GetSchemeName(PowerSettings.Balanced) is not null;
+
     public string? UnavailableReason() => OnAc() ? null : PlugInMessage;
 
-    /// <summary>Mode en vigueur sur secteur = « Meilleures performances » (lisible seulement PC branché).</summary>
-    public bool IsApplied() => OnAc() && power.GetActualOverlay() == BestPerformance;
+    /// <summary>Plan Équilibré actif (s'il existe) et mode « Meilleures performances » sur secteur (lisible seulement PC branché).</summary>
+    public bool IsApplied() =>
+        OnAc() && (power.GetActiveScheme() == PowerSettings.Balanced || !BalancedExists()) && power.GetActualOverlay() == BestPerformance;
+
+    /// <summary>Note le plan d'avant Unpark (jamais écrasé : la première valeur reste). Sert aussi au passage depuis un ancien plan Unpark.</summary>
+    public void RecordPreviousScheme(Guid scheme) =>
+        ctx.Backup.RecordOriginal(Id, Name, PreviousSchemeKey, BackupValue.OfText(scheme.ToString()));
+
+    /// <summary>Active le plan Équilibré s'il existe (sauvegarde du plan d'avant). true s'il est actif ensuite.</summary>
+    public bool ActivateBalanced()
+    {
+        var active = power.GetActiveScheme();
+        if (active == PowerSettings.Balanced) return true;
+        if (!BalancedExists())
+        {
+            ctx.Log.Info($"[{Name}] plan Équilibré absent de ce PC (plan du constructeur) : plan « {power.GetSchemeName(active) ?? active.ToString()} » gardé");
+            return false;
+        }
+        RecordPreviousScheme(active);
+        Powercfg($"/setactive {PowerSettings.Balanced}");
+        if (power.GetActiveScheme() != PowerSettings.Balanced) throw new InvalidOperationException("Windows n'a pas activé le plan Équilibré.");
+        ctx.Log.Info($"[{Name}] plan « {power.GetSchemeName(active) ?? active.ToString()} » → « Équilibré »");
+        return true;
+    }
 
     public void Apply()
     {
         if (!OnAc()) throw new InvalidOperationException(PlugInMessage);
+        ActivateBalanced();
         var current = power.GetActualOverlay();
         ctx.Backup.RecordOriginal(Id, Name, OriginalKey, BackupValue.OfText(current.ToString()));
-        power.SetOverlay(BestPerformance);
+        if (current != BestPerformance) power.SetOverlay(BestPerformance);
         var now = power.GetActualOverlay();
         if (now != BestPerformance)
             throw new InvalidOperationException(
@@ -216,20 +225,42 @@ public sealed class PowerModeSetting(SettingContext ctx, IPowerApi power) : ISet
             ctx.Log.Info($"[{Name}] rien à annuler (aucune sauvegarde)");
             return;
         }
-        // Sauvegarde de la v1.0.2 d'abord : c'est l'état d'avant Unpark (une tentative ratée n'avait rien changé).
-        Guid original;
+        // 1. Mode d'alimentation (seulement s'il a été réglé). Sauvegarde de la v1.0.2 d'abord : c'est l'état d'avant Unpark.
+        Guid? original = null;
         if (ctx.Backup.GetOriginal(Id, LegacyAcOverlayPath.BackupKey) is { } legacy)
             original = legacy.Exists && Guid.TryParse(legacy.Registry?.Text ?? legacy.Text, out var g) ? g : Guid.Empty;
-        else if (Guid.TryParse(ctx.Backup.GetOriginal(Id, OriginalKey)?.Text, out var o))
-            original = o;
-        else
-            original = Guid.Empty;
+        else if (ctx.Backup.GetOriginal(Id, OriginalKey) is { } o)
+            original = Guid.TryParse(o.Text, out var og) ? og : Guid.Empty;
+        if (original is { } mode)
+        {
+            if (!OnAc()) throw new InvalidOperationException(PlugInMessage.Replace("puis réessaie", "puis relance « Annuler » ou « Tout annuler »"));
+            var current = power.GetActualOverlay();
+            if (current != mode) power.SetOverlay(mode);
+            ctx.Log.Info($"[{Name}] mode d'alimentation sur secteur remis à l'origine : {OverlayName(current)} → {OverlayName(mode)}");
+        }
 
-        if (!OnAc()) throw new InvalidOperationException(PlugInMessage.Replace("puis réessaie", "puis relance « Annuler » ou « Tout annuler »"));
-        var current = power.GetActualOverlay();
-        if (current != original) power.SetOverlay(original);
-        ctx.Log.Info($"[{Name}] mode d'alimentation sur secteur remis à l'origine : {OverlayName(current)} → {OverlayName(original)}");
+        // 2. Plan d'avant Unpark, s'il existe encore (jamais un ancien plan Unpark, supprimé).
+        if (Guid.TryParse(ctx.Backup.GetOriginal(Id, PreviousSchemeKey)?.Text, out var previous))
+        {
+            var exists = power.ListSchemes().Contains(previous) || power.GetSchemeName(previous) is not null;
+            if (previous == PowerSettings.Unpark || previous == PowerSettings.UnparkPortable)
+                ctx.Log.Info($"[{Name}] ancien plan Unpark noté comme plan d'avant : Équilibré gardé");
+            else if (!exists)
+                ctx.Log.Info($"[{Name}] plan d'avant Unpark ({previous}) introuvable : plan actif gardé");
+            else if (power.GetActiveScheme() != previous)
+            {
+                Powercfg($"/setactive {previous}");
+                ctx.Log.Info($"[{Name}] plan d'avant Unpark remis : « {power.GetSchemeName(previous) ?? previous.ToString()} »");
+            }
+        }
         ctx.Backup.RemoveEntry(Id);
+    }
+
+    private void Powercfg(string args)
+    {
+        var result = commands.Run("powercfg.exe", args);
+        ctx.Log.Info($"[{Name}] powercfg {args} → {(result.Ok ? "OK" : $"code {result.ExitCode} {result.Text}")}");
+        if (!result.Ok) throw new InvalidOperationException($"powercfg {args} a échoué : {result.Text}");
     }
 
     /// <summary>Nom lisible d'un mode d'alimentation de Windows (journal et messages).</summary>

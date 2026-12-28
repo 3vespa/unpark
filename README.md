@@ -70,8 +70,7 @@ Unpark ne garde que des réglages à l'effet reconnu, et dit honnêtement ce que
 
 | Réglage | Ce qu'il apporte vraiment | Annulable ? |
 | --- | --- | --- |
-| **Plan d'alimentation Unpark Performance** (PC fixe) | Gain réel mais modeste : surtout de meilleurs 1 % low dans les jeux limités par le processeur ; souvent nul si la carte graphique limite. Réglages de performance alignés sur le plan « Bitsum Highest Performance » de ParkControl (détail ci-dessous). | ✅ « Revenir à mon ancien plan » ou « Supprimer le plan Unpark » |
-| **Unpark Portable** (portable) | Meilleur compromis performances / chaleur : toute la puissance quand un jeu la demande, processeur au repos sinon. Sur batterie, valeurs du plan Équilibré. PC en veille moderne (portable ou fixe) : mode « Meilleures performances » de Windows à la place (voir ci-dessous). | ✅ |
+| **Plan Équilibré + mode « Meilleures performances »** (tous les PC, v1.7.0) | Le réglage que recommande Windows : le processeur monte à fond dès qu'un jeu le demande et se repose le reste du temps. Sur un portable, seulement sur secteur : la batterie garde le mode de Windows. | ✅ plan d'avant Unpark et mode d'origine remis |
 | **Mode frais** (portable, désactivé par défaut) | Moins de chaleur et de bruit, mais moins de performances en jeu. Utile pour la bureautique ou si ton portable surchauffe. | ✅ |
 | **Mode Jeu** | Priorité au jeu, pas de mises à jour installées pendant la partie. Effet faible mais réel. | ✅ |
 | **Enregistrement en arrière-plan (Game Bar)** | Quelques % de FPS récupérés s'il était actif, rien sinon. | ✅ |
@@ -90,59 +89,23 @@ Unpark ne garde que des réglages à l'effet reconnu, et dit honnêtement ce que
 | **Diagnostic** | Deux niveaux : **rapide** (30-45 s) et **avancé** (5 min, voir [Diagnostic avancé](#diagnostic-avancé)), avec partage facultatif du rapport (voir [Rapports en ligne](#rapports-en-ligne)). Lecture seule : RAM (XMP/EXPO, double canal), fréquence de l'écran, pilote graphique, erreurs, disques, réseau (voir [Réseau](#réseau-diagnostic-et-gaming))… avec des corrections directement sur la ligne (voir ci-dessous). **« Copier le rapport »** pour Discord. | ✅ la fréquence de l'écran (« Tout annuler ») |
 | **Infos système** | Processeur, carte graphique, mémoire, disques… Bouton **« Copier le résumé »**. | — |
 
-### Plan d'alimentation : ce qui est réglé
+### Alimentation (v1.7.0)
 
-Créé à partir de **Performances élevées** (comme le plan Bitsum Highest Performance de ParkControl), puis réglé avec les mêmes valeurs que ce plan pour tout ce qui touche aux performances, **sur secteur** :
+Unpark n'a plus de plan d'alimentation à lui. Sur **tous les PC** (fixe, portable, veille moderne, Ryzen X3D, sans exception), le mode Recommandé :
+- active le plan **Équilibré** de Windows (sans le modifier) ;
+- règle le mode d'alimentation **« Meilleures performances »** sur secteur, comme Paramètres → Système → Alimentation (API de Windows, aucune écriture dans le registre).
 
-| Groupe | Valeurs |
-| --- | --- |
-| Processeur | État minimal et maximal 100 % (cœurs efficaces compris), mode boost Agressif, inactivité du processeur activée (le processeur se repose toujours entre deux tâches) |
-| Stationnement des cœurs | Cœurs actifs minimum et maximum 100 % (aucun cœur stationné), intervalle de contrôle 15 ms. Depuis la v1.5.0, les réglages fins du stationnement repris de Bitsum (seuil de simultanéité, délais, règles de réveil) ne sont plus écrits : avec 100 % de cœurs actifs, ils n'ont aucun effet |
-| Périphériques | PCI Express (ASPM) désactivé, suspension sélective USB activée (valeur de Windows), Wi-Fi en performances maximales, disque dur jamais arrêté |
-| Veille | Jamais sur secteur |
+Sur un portable, le mode ne se règle que PC branché : sur batterie, Windows garde son propre mode. Si le constructeur a remplacé Équilibré par son plan, ce plan est gardé et seul le mode est réglé.
 
-Avec 100 % de cœurs actifs minimum, aucun cœur n'est jamais stationné : les réglages fins du stationnement n'ont alors presque plus d'effet, ils sont là pour un plan identique.
+**Pourquoi** : désactiver le parcage des cœurs (Unpark Performance, Bitsum Highest Performance, Performances élevées, Performances optimales/Ultimate) n'a pas de gain prouvé en jeu, et le PC consomme plus au repos. Voir « Ce qu'Unpark ne fait pas ».
 
-Non modifiés (valeurs de Windows) : affichage, luminosité, multimédia, fond d'écran, batterie. Sur batterie, un portable garde les valeurs du plan Équilibré. Le plan s'appelle toujours « Unpark Performance », avec son propre identifiant.
-
-Plan déjà installé par une version précédente : la page **Plan d'alimentation** indique les réglages à mettre à jour ; **Installer et activer** les applique.
-
-### Portables : Unpark Portable, veille moderne et Mode frais
-
-Sur un **portable**, la page Plan d'alimentation propose **Unpark Portable** au lieu d'Unpark Performance (même page, pas de nouveau menu). Sur un PC fixe, rien ne change.
-
-**Détection** : type de boîtier déclaré par le PC (WMI). Boîtier de PC fixe = PC fixe, même avec une batterie (onduleur USB). Boîtier inconnu : présence d'une batterie.
-
-**Unpark Portable** est une copie du plan **Équilibré** (le plan réglé par le constructeur, et le seul toujours présent), réglée ainsi **sur secteur** :
-
-| Paramètre | Valeur | Pourquoi |
-| --- | --- | --- |
-| État minimal du processeur | 5 % | Au repos, le processeur baisse fréquence et tension : la plus grosse source de chaleur évitée (Unpark Performance : 100 %) |
-| État maximal du processeur | 100 % (99 % en Mode frais) | Toute la puissance quand un jeu la demande |
-| Mode boost | Agressif | Le turbo démarre tout de suite, sans rester permanent (le processeur redescend au repos) |
-| Préférence performances / énergie (EPP) | 20 | Sur les processeurs récents, c'est ce réglage qui pilote la fréquence : réactif, mais le processeur ralentit quand rien ne tourne (Équilibré : ~33 à 50 ; Performances élevées : 0). Absent sur les processeurs plus anciens |
-| Cœurs actifs minimum | 50 % | Stationnement modéré : la moitié des cœurs reste prête, les autres dorment au repos et se réveillent quand la charge monte |
-| Cœurs actifs maximum | 100 % | Tous les cœurs disponibles en jeu |
-| Délai avant de réveiller des cœurs | 1 intervalle | Pas de saccade quand la charge monte |
-| États de repos du processeur | Activés | Indispensables pour refroidir |
-| Mise en veille, arrêt du disque | Jamais | Pas de veille ni de micro-gel pendant une session de jeu |
-| Wi-Fi | Performances maximales | Latence plus stable (déjà la valeur d'Équilibré sur secteur) |
-
-Tout le reste garde la valeur d'Équilibré, notamment **ASPM** (le désactiver fait chauffer pour un gain quasi nul) et la suspension USB. **Sur batterie** : valeurs du plan Équilibré.
-
-Unpark Performance déjà installé sur un portable ? La page affiche **« Un plan plus adapté aux portables existe »** avec un bouton **Passer à Unpark Portable**. Rien ne change sans ce clic.
-
-**Veille moderne** (S0 faible consommation : `powercfg /a` affiche « Veille (Mode faible consommation S0) ») : beaucoup de portables récents, mais aussi des PC fixes (mini-PC, tout-en-un, certaines cartes mères), n'acceptent que le plan Équilibré. Unpark la détecte sur **tous les PC**, portables comme fixes : il ne crée alors aucun plan et règle le **mode d'alimentation de Windows** sur **« Meilleures performances » quand le PC est branché** (Paramètres → Système → Alimentation). Il passe par la même fonction de Windows que Paramètres (`PowerSetActiveOverlayScheme`, mode d'origine lu avec `PowerGetActualOverlayScheme` et remis par « Tout annuler ») : aucune écriture dans le registre. Windows garde un mode séparé pour la batterie : le réglage et son annulation se font donc PC branché (sinon Unpark demande de le brancher). Sur batterie, rien ne change. Le Diagnostic affiche aussi une ligne « Veille moderne », et le plan Équilibré n'y est plus signalé en orange sur ces PC.
-
-Si un plan Unpark doit quand même être créé sur un tel PC, Équilibré est copié en premier, et le plan est retrouvé même quand Windows le cache de la liste des plans. En cas de refus, le message reprend la réponse exacte de `powercfg`.
-
-**Plan du constructeur à la place d'Équilibré** (v1.4.4, par exemple un portable avec un seul plan « EXM ») : si aucun plan de Windows ne peut être copié, Unpark copie le plan actif, puis un autre plan du PC, et y écrit ses réglages. Sur batterie, il reprend les valeurs de ce plan du constructeur au lieu de celles d'Équilibré, introuvable. « Revenir à mon ancien plan » et « Tout annuler » réactivent le plan d'avant ; s'il a été supprimé et qu'Équilibré n'existe pas, un autre plan du PC.
+**Si tu avais un plan Unpark** (Unpark Performance ou Unpark Portable) : au premier lancement de la 1.7.0, Unpark passe tout seul sur Équilibré + Meilleures performances, supprime les plans Unpark et recache les paramètres qu'il avait rendus visibles. Le journal le note (« [Passage à la v1.7.0] »). **Tout annuler** remet le plan que tu avais **avant** Unpark, et le mode d'origine.
 
 **Mode frais** (portables seulement, désactivé par défaut) : plafonne l'état maximal du processeur à **99 %**, sur secteur et sur batterie, ce qui coupe le turbo sur la plupart des processeurs. Moins de chaleur et de bruit, mais moins de performances en jeu. Utile pour la bureautique ou si ton portable surchauffe. Il s'applique au plan actif.
 
 **Logiciels du constructeur** (Armoury Crate, Lenovo Vantage, MSI Center, Omen Gaming Hub, Alienware Command Center, PredatorSense / NitroSense, Gigabyte Control Center) : ils gèrent souvent les ventilateurs et les profils de puissance. S'ils sont détectés, la page conseille de régler aussi le profil dans ce logiciel. Unpark ne lutte jamais contre eux : il ne réapplique rien dans ton dos, et si le logiciel change le plan ou le mode, son choix l'emporte.
 
-**Tout annuler** remet l'état d'origine : ancien plan, suppression d'Unpark Portable, mode d'alimentation d'origine, état maximal d'origine si le Mode frais l'avait changé.
+**Tout annuler** remet l'état d'origine : plan d'avant Unpark, mode d'alimentation d'origine, état maximal d'origine si le Mode frais l'avait changé.
 
 Ce qu'Unpark ne fait **jamais**, parce que c'est inutile ou risqué : désactiver Windows Defender, le pare-feu ou Windows Update, « nettoyer la RAM », réglages réseau du registre « anti-ping », désactivation de services au hasard, commandes bcdedit (HPET, dynamic tick…), résolution de la minuterie, effets visuels « performances » (aucun effet en jeu).
 
@@ -287,7 +250,7 @@ Ces garanties sont vérifiées par des tests automatiques à chaque compilation 
 
 | Réglage | Risque pour les anti-triche | Ce qui est fait |
 | --- | --- | --- |
-| Plan d'alimentation Unpark Performance (cœurs, états du processeur, boost, ASPM, USB, disque, Wi-Fi) | Aucun | Réglages d'alimentation uniquement |
+| Plan Équilibré et mode « Meilleures performances » | Aucun | Plan de Windows (`powercfg /setactive`) et API de Paramètres, rien d'écrit dans le registre |
 | Mode Jeu, enregistrement Game Bar, jeux en fenêtre | Aucun | — |
 | HAGS (planification GPU) | Aucun | Fonction d'affichage, pas de sécurité |
 | Accélération de la souris | Aucun | — |
@@ -323,7 +286,7 @@ Ces garanties sont vérifiées par des tests automatiques à chaque compilation 
 
 Trois niveaux, du plus simple au plus radical :
 
-1. **Un seul réglage** : bouton **Annuler** à côté du réglage (ou « Supprimer le plan Unpark »).
+1. **Un seul réglage** : bouton **Annuler** à côté du réglage.
 2. **Tout d'un coup** : **Optimiser → Tout annuler** (ou **Paramètres → Tout annuler**). Unpark remet chaque réglage **exactement** comme il était avant, pas une valeur « par défaut ».
 3. **Si Unpark ne s'ouvre plus** : utilise le point de restauration de Windows.
    Démarrer → tape **« Créer un point de restauration »** → bouton **Restauration du système** → choisis **« Avant modifications Unpark »**.
@@ -398,7 +361,7 @@ Résultats : tableau à l'écran et fichier CSV sur le Bureau. Un exe qui plante
 
 `scripts/power-variants.ps1` crée des plans de test sans passer par l'appli, pour les comparer en jeu avec le même protocole. PowerShell en administrateur : `-Installer`, puis `-Utiliser Equilibre|Unpark|V1|V2|V3` avant chaque série, `-Exporter` (valeurs réelles de chaque plan, fichier sur le Bureau), et `-Retirer` à la fin (plan et mode d'origine remis, plans de test supprimés).
 
-- **Equilibre** : plan Équilibré de Windows, mode par défaut. **Unpark** : Unpark Performance actuel.
+- **Equilibre** : plan Équilibré de Windows, mode par défaut. **Unpark** : ancien plan Unpark Performance (retiré de l'appli en v1.7.0).
 - **V1** : Équilibré + mode « Meilleures performances ». **V2** : copie d'Équilibré avec les cœurs jamais stationnés + « Meilleures performances ». **V3** : V2 + préférence performances/énergie à 10 et boost « Agressif ».
 - Protocole : même jeu, même scène, mêmes réglages graphiques ; 1 minute d'attente après chaque changement de plan ; au moins 5 passages par variante, en alternant l'ordre (A B C D E, puis E D C B A) pour ne pas avantager une variante par la chaleur ; noter FPS moyen et 1 % low de chaque passage, plus la température et la fréquence du processeur (HWiNFO).
 
