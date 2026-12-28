@@ -25,7 +25,7 @@ namespace Unpark.Core.Diagnostics;
 public sealed class WindowsDiagnostics(
     IRegistry registry, IPowerApi power, StartupService startup, ICommandRunner commands, IActionLog log, INetworkApi network,
     Unpark.Core.Gaming.ISearchIndexApi searchIndex, IServiceConfigApi services, Unpark.Core.Privacy.IScheduledTaskApi? tasks = null,
-    Func<string, bool>? appliedByMaximal = null)
+    Func<IReadOnlyList<LegacySettingData>>? legacy = null)
 {
     private const string PingTarget = NetworkLatency.PingTarget;
 
@@ -57,7 +57,8 @@ public sealed class WindowsDiagnostics(
         var windows = Safe("Windows", () => ReadWindows(null, [], games, indexed));
 
         log.Info("Diagnostic : terminé");
-        return new DiagnosticData(DateTime.Now, version, ram, displays, gpus, stability, disks, volumes, games, windows, network, board, shaderCache, amdChipset);
+        return new DiagnosticData(DateTime.Now, version, ram, displays, gpus, stability, disks, volumes, games, windows, network, board, shaderCache, amdChipset,
+            Legacy: ReadLegacy());
     }
 
     private T? Safe<T>(string what, Func<T> read) where T : class
@@ -309,7 +310,7 @@ public sealed class WindowsDiagnostics(
             {
                 var withServices = new ServiceStartRegistry(registry, services); // services lus par QueryServiceConfig
                 return (IReadOnlyList<ChangedDefault>)WindowsDefaults.Changed(withServices)
-                    .Select(id => new ChangedDefault(id, WindowsDefaults.Find(id)!.Describe(withServices), appliedByMaximal?.Invoke(id) == true)).ToList();
+                    .Select(id => new ChangedDefault(id, WindowsDefaults.Find(id)!.Describe(withServices))).ToList();
             }));
     }
 
@@ -386,8 +387,11 @@ public sealed class WindowsDiagnostics(
                     },
                 };
         }
-        return d with { Windows = windows, Network = net };
+        return d with { Windows = windows, Network = net, Legacy = ReadLegacy() };
     }
+
+    /// <summary>Anciens réglages d'Unpark encore en place (v1.7.0), relus à chaque diagnostic et après chaque changement.</summary>
+    private IReadOnlyList<LegacySettingData>? ReadLegacy() => legacy is null ? null : Safe("anciens réglages d'Unpark", legacy);
 
     private sealed record AdapterTuning(IReadOnlyList<string> PowerSaving, IReadOnlyList<string> WifiTuning);
 

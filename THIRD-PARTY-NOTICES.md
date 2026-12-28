@@ -2,9 +2,10 @@
 
 ## WinUtil (Chris Titus Tech)
 
-Le mode Maximal d'Unpark (v1.6.0) reprend des idées de WinUtil : « Fin de tâche » au clic droit de la barre des tâches, écran bleu détaillé,
+L'ancien mode Maximal d'Unpark (v1.6.0 à v1.6.6, retiré en v1.7.0) reprenait des idées de WinUtil : « Fin de tâche » au clic droit de la barre des tâches, écran bleu détaillé,
 télémétrie de PowerShell 7 coupée, Brave allégé, services Windows en manuel. Chaque élément est réécrit en C# dans Unpark
 (`src/Unpark.Core/Modes/MaximalSettings.cs`), et chaque valeur est vérifiée à part (documentation de Microsoft, de Brave).
+Depuis la v1.7.0, ce code sert seulement à remettre ces anciens réglages comme avant, sauf « Fin de tâche », toujours proposé en option.
 
 Dépôt : https://github.com/ChrisTitusTech/winutil
 

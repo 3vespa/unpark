@@ -68,6 +68,30 @@
             </StackPanel>
         </Border>
 
+        <!-- v1.7.0 : « Ce qu'Unpark ne fait pas » (même liste que la page du site /ne-fait-pas) -->
+        <TextBlock Text="Ce qu'Unpark ne fait pas" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,28,0,0" />
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+            <StackPanel>
+                <TextBlock Text="{Binding NotDoneIntro}" Style="{StaticResource DimText}" TextWrapping="Wrap" />
+                <WrapPanel Margin="0,12,0,0">
+                    <Button Content="{Binding NotDoneButtonText}" Command="{Binding ToggleNotDoneCommand}" Margin="0,0,12,0" />
+                    <Button Content="Voir sur le site" Command="{Binding OpenWebCommand}" CommandParameter="https://unpark.fr/ne-fait-pas" />
+                </WrapPanel>
+                <ItemsControl ItemsSource="{Binding NotDoneItems}" Margin="0,8,0,0"
+                              Visibility="{Binding ShowNotDone, Converter={StaticResource BoolToVis}}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,12,0,0">
+                                <TextBlock Text="{Binding Title}" Style="{StaticResource BodyText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Promise}" Style="{StaticResource DimText}" FontSize="12" FontStyle="Italic" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Why}" Style="{StaticResource BodyText}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
         <!-- À propos : aide en ligne et contacts (s'ouvrent dans le navigateur, seulement sur clic) -->
         <TextBlock Text="À propos" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,28,0,0" />
         <Border Style="{StaticResource Card}" Margin="0,12,0,0">

@@ -1,9 +1,9 @@
 namespace Unpark.Core.Modes;
 
 /// <summary>
-/// Liste protégée du mode Maximal (choix de l'utilisateur, 10/12/2026) : les logiciels RGB et de périphériques (souris, clavier, casque),
+/// Liste protégée (créée pour l'ancien mode Maximal, choix de l'utilisateur du 10/12/2026) : les logiciels RGB et de périphériques (souris, clavier, casque),
 /// leurs services, leurs entrées de démarrage, leurs tâches et leurs programmes de mise à jour ne sont jamais touchés ni mis en manuel.
-/// Après le mode Maximal, le RGB et les profils de périphériques marchent exactement comme avant. Unpark ne touche jamais aux pilotes.
+/// Le RGB et les profils de périphériques marchent exactement comme avant. Unpark ne touche jamais aux pilotes.
 /// Reconnaissance par l'éditeur ou par des mots du nom, du nom affiché ou du chemin : les noms exacts des services changent d'une version
 /// à l'autre, donc la liste est volontairement large (dans le doute, on ne touche pas).
 /// </summary>
@@ -49,7 +49,7 @@ public static class PeripheralSoftware
     }
 
     public const string Reason =
-        "Logiciel RGB ou de périphérique (souris, clavier, casque) : jamais touché par le mode Maximal, pour que l'éclairage et les profils marchent comme avant.";
+        "Logiciel RGB ou de périphérique (souris, clavier, casque) : jamais touché par Unpark, pour que l'éclairage et les profils marchent comme avant.";
 
     /// <summary>
     /// Le mot apparaît-il dans le texte ? Les mots courts (3 lettres ou moins, ou en majuscules comme « CAM », « LED », « Via ») doivent être

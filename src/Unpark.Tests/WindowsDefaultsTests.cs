@@ -216,17 +216,11 @@ public sealed class WindowsDefaultsTests : IDisposable
         var offenders = new[] { "Unpark", "Unpark.Core" }
             .SelectMany(p => Directory.EnumerateFiles(Path.Combine(Src(), p), "*.cs", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
-            // v1.6.0 (règle 3 du 10/12/2026) : le mode Maximal peut désactiver le Spouleur (sans imprimante) et SysMain (option orange),
-            // sur un choix explicite, par le gestionnaire de services ; le Diagnostic affiche alors « appliqué par le mode Maximal ».
-            .Where(f => Path.GetFileName(f) is not ("WindowsDefaults.cs" or "MaximalSettings.cs" or "MaximalMode.cs") && pattern.IsMatch(File.ReadAllText(f)))
+            // Ancien mode Maximal (retiré en v1.7.0) : ses réglages restent seulement pour être remis comme avant (jamais appliqués :
+            // SettingsEngine refuse les réglages retirés). NotDone.cs : texte de « Ce qu'Unpark ne fait pas » seulement (voir V170Tests).
+            .Where(f => Path.GetFileName(f) is not ("WindowsDefaults.cs" or "MaximalSettings.cs" or "MaximalMode.cs" or "NotDone.cs") && pattern.IsMatch(File.ReadAllText(f)))
             .Select(Path.GetFileName).ToList();
         Assert.Empty(offenders);
-    }
-
-    [Fact]
-    public void Obtenir_de_l_aide_n_est_plus_proposee_par_le_Debloat()
-    {
-        Assert.Equal(AppPolicy.Never, AppCatalog.PolicyOf("Microsoft.GetHelp"));
     }
 
     private static WindowsData Data(IReadOnlyList<ChangedDefault> changed) =>

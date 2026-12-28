@@ -28,9 +28,6 @@
             <DataTemplate DataType="{x:Type vm:BiosToolViewModel}">
                 <v:BiosToolView />
             </DataTemplate>
-            <DataTemplate DataType="{x:Type vm:DebloatViewModel}">
-                <v:DebloatView />
-            </DataTemplate>
             <DataTemplate DataType="{x:Type vm:InfoViewModel}">
                 <v:InfoView />
             </DataTemplate>

@@ -119,6 +119,7 @@ public class SessionUserTests : IDisposable
         var settings = GamingSettings.Create(ctx, ui, 22631).Concat(privacy)
             .Append(new Unpark.Core.Network.DeliveryOptimizationSetting(ctx))
             .Where(s => s is RegistrySetting or WarnedPrivacySetting or WindowedGamesSetting)
+            .Where(s => !Unpark.Core.Modes.SettingCatalog.IsRetired(s.Id)) // v1.7.0 : jamais appliqués (voir V170RecommendedOnlyTests)
             .ToList();
         Assert.True(settings.Count >= 20);
         _reg.Values[MemoryIntegritySetting.EnabledPath] = RegValue.DWord(1); // activée : sinon déjà « en place » (absente = désactivée)
@@ -242,24 +243,6 @@ public class SessionUserTests : IDisposable
         _reg.Values[new RegPath(RegHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders", "Startup")] =
             RegValue.String(@"D:\Joueur\Startup");
         Assert.Equal(@"D:\Joueur\Startup", StartupFolders.For(Elevated, _reg).User);
-    }
-
-    // ---------- Debloat ----------
-
-    [Fact]
-    public void Appli_encore_installee_apres_le_retrait_est_un_echec()
-    {
-        var appx = new FakeAppx().Add("Microsoft.BingNews", "Microsoft News").Add("king.com.CandyCrushSaga");
-        var news = appx.Packages[0].FullName;
-        appx.IgnoreRemove.Add(news);
-        var service = new DebloatService(appx, _log, Path.Combine(_dir.Path, "debloat.json"));
-
-        var results = service.Remove(service.Candidates());
-
-        Assert.False(results.Single(r => r.App.Package.FullName == news).Success);
-        Assert.Contains("toujours installée", results.Single(r => r.App.Package.FullName == news).Error);
-        Assert.True(results.Single(r => r.App.Package.Name == "king.com.CandyCrushSaga").Success);
-        Assert.Equal(["king.com.CandyCrushSaga"], service.History().Select(h => h.Name));
     }
 
     private sealed class LiveOnlyMouse : ISystemUiApi

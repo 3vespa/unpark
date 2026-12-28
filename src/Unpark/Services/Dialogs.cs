@@ -67,14 +67,6 @@ public static class Dialogs
         window.ShowDialog();
     }
 
-    /// <summary>« Mode Maximal : choisir et appliquer » : true seulement sur « Appliquer la sélection » (Annuler, Échap, fermeture : false).</summary>
-    public static bool ChooseMaximal(object viewModel)
-    {
-        var window = new MaximalChoiceDialog(viewModel);
-        ShowOwned(window);
-        return window.DialogResult == true;
-    }
-
     /// <summary>« Ton PC n'est pas au repos » : Revérifier, Continuer quand même ou Annuler (Échap, fermeture : Annuler).</summary>
     public static ViewModels.IdleChoice ChooseIdle(ViewModels.IdleCheckViewModel viewModel)
     {

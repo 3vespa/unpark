@@ -156,24 +156,6 @@ public class AntiCheatTests : IDisposable
         Assert.Null(AntiCheat.StartupProtection("Steam", @"""C:\Steam\steam.exe"" -silent"));
     }
 
-    // ---------- Debloat ----------
-
-    [Fact]
-    public void Debloat_jamais_un_jeu_un_anti_triche_ou_une_appli_inconnue()
-    {
-        var appx = new FakeAppx()
-            .Add("RiotGames.Valorant").Add("Microsoft.624F8B84B80", "Forza Horizon 5") // jeu Game Pass : nom inconnu
-            .Add("EasyAntiCheat.Service").Add("BethesdaSoftworks.Starfield").Add("Microsoft.SecHealthUI")
-            .Add("Microsoft.GamingServices").Add("Microsoft.XboxIdentityProvider").Add("Microsoft.BingNews");
-        var service = new DebloatService(appx, _log, Path.Combine(_dir.Path, "debloat.json"));
-        Assert.Equal(["Microsoft.BingNews"], service.Candidates().Select(c => c.Package.Name));
-
-        // Double sécurité : même forcé, refusé.
-        var forced = appx.Packages.Where(p => p.Name != "Microsoft.BingNews").Select(p => new DebloatCandidate(p, p.Name, AppPolicy.Recommended));
-        Assert.All(service.Remove(forced), r => Assert.False(r.Success));
-        Assert.Empty(appx.Removed);
-    }
-
     // ---------- 3. Garanties techniques (sources) ----------
 
     private static string Src([CallerFilePath] string file = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, ".."));
@@ -207,7 +189,7 @@ public class AntiCheatTests : IDisposable
     [Fact]
     public void Aucune_commande_qui_touche_a_la_securite_de_Windows()
     {
-        Assert.Empty(Offenders(@"bcdedit|testsigning|nointegritychecks|hypervisorlaunchtype|Set-MpPreference|Add-MpPreference|DisableAntiSpyware|DisableRealtimeMonitoring|Disable-WindowsOptionalFeature|Clear-Tpm|Disable-TpmAutoProvisioning|Confirm-SecureBootUEFI|manage-bde|reagentc"));
+        Assert.Empty(Offenders(@"bcdedit|testsigning|nointegritychecks|hypervisorlaunchtype|Set-MpPreference|Add-MpPreference|DisableAntiSpyware|DisableRealtimeMonitoring|Disable-WindowsOptionalFeature|Clear-Tpm|Disable-TpmAutoProvisioning|Confirm-SecureBootUEFI|manage-bde|reagentc", "*.cs", "NotDone.cs")); // NotDone.cs : texte de « Ce qu'Unpark ne fait pas » (v1.7.0)
         // DISM : seulement dans MaximalSettings.cs, et seulement pour le stockage réservé (option orange du mode Maximal, commande documentée).
         Assert.Empty(Offenders(@"\bdism(\.exe)?\b", "*.cs", "MaximalSettings.cs"));
         var maximal = File.ReadAllText(AppSources("*.cs").Single(f => Path.GetFileName(f) == "MaximalSettings.cs"));

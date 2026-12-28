@@ -74,6 +74,13 @@ public sealed class SettingsEngine(
 
     private OperationResult ApplyCore(ISetting setting)
     {
+        // v1.7.0 : un réglage retiré (ancien mode Maximal, services, Intégrité de la mémoire, carte réseau, indexation, tâches de télémétrie,
+        // effets visuels) n'est jamais appliqué : il ne peut plus qu'être remis comme avant.
+        if (Modes.SettingCatalog.IsRetired(setting.Id))
+        {
+            Log.Warn($"Refusé : {setting.Name} ({setting.Id}) — réglage retiré, seulement annulable");
+            return new(false, $"« {setting.Name} » n'est plus proposé par Unpark : il peut seulement être remis comme avant.");
+        }
         Log.Info($"Appliquer : {setting.Name} ({setting.Id})");
         try
         {

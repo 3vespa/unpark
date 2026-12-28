@@ -74,8 +74,7 @@ public sealed record WindowsData(
     bool WindowedOptimizationsForcedOff = false);
 
 /// <summary>Valeur de Windows changée par un autre optimiseur ou un Windows modifié (voir WindowsDefaults) : identifiant et valeur lue.</summary>
-/// <param name="ByMaximal">Changé par le mode Maximal d'Unpark (sauvegarde présente) : information, pas une modification d'un autre outil.</param>
-public sealed record ChangedDefault(string Id, string Value, bool ByMaximal = false);
+public sealed record ChangedDefault(string Id, string Value);
 
 /// <summary>Choix « Paramètres → Affichage → Graphiques » pour un exe situé dans un dossier de jeux (1 = économie d'énergie, 2 = hautes performances).</summary>
 public sealed record GameGpuPreference(string Exe, int Preference);
@@ -113,7 +112,11 @@ public sealed record DiagnosticData(
     BoardData? Board = null,
     ShaderCacheData? ShaderCache = null,
     Unpark.Core.Hardware.AmdChipsetData? AmdChipset = null,
-    Unpark.Core.Diagnostics.Latency.LatencyTestResult? Latency = null);
+    Unpark.Core.Diagnostics.Latency.LatencyTestResult? Latency = null,
+    IReadOnlyList<LegacySettingData>? Legacy = null);
+
+/// <summary>Ancien réglage d'Unpark encore en place (v1.7.0) : identifiant (clé de sauvegarde), nom, et pourquoi il n'est plus proposé.</summary>
+public sealed record LegacySettingData(string Id, string Name, string? Reason = null);
 
 // Résultat de l'analyse.
 
@@ -168,6 +171,9 @@ public sealed record MousePollingTestAction : DiagAction;
 /// Bouton « Remettre par défaut » : remet la valeur de Windows changée par un autre optimiseur (réglage WindowsDefaultSetting :
 /// sauvegarde avant, relecture après, annulable par « Tout annuler »).
 /// </summary>
+/// <summary>v1.7.0 : « Remettre comme avant » un ancien réglage d'Unpark (annulation par sa sauvegarde).</summary>
+public sealed record RevertLegacyAction(string Id) : DiagAction;
+
 public sealed record RestoreDefaultAction(string Id, string? Label = null, string? Done = null) : DiagAction;
 
 public sealed record DiagSection(string Title, IReadOnlyList<DiagCheck> Checks);

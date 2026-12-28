@@ -219,7 +219,7 @@ public class DiagnosticAnalyzerTests
 
     [Theory]
     [InlineData(true, true, DiagStatus.Green)]    // Vanguard + activée : tout va bien, pas de bouton pour la désactiver
-    [InlineData(true, false, DiagStatus.Info)]    // sans Vanguard : choix sécurité / FPS, comme avant
+    [InlineData(true, false, DiagStatus.Green)]   // v1.7.0 : activée = valeur de Windows, Unpark ne propose plus de la désactiver
     [InlineData(false, false, DiagStatus.Info)]
     public void Integrite_de_la_memoire_sans_probleme_Vanguard(bool enabled, bool vanguard, DiagStatus expected)
     {
@@ -227,7 +227,7 @@ public class DiagnosticAnalyzerTests
         Assert.Equal(expected, check.Status);
         Assert.Null(check.Action);
         if (vanguard) Assert.Equal(DiagFix.None, check.Fix);
-        if (enabled && !vanguard) Assert.Equal(DiagFix.Gaming, check.Fix);
+        Assert.Equal(DiagFix.None, check.Fix);
     }
 
     [Fact]
@@ -239,7 +239,7 @@ public class DiagnosticAnalyzerTests
         Assert.Equal(DiagFix.PowerPlan, checks.Single(c => c.Title == "Plan d'alimentation").Fix);
         Assert.Equal(DiagStatus.Orange, checks.Single(c => c.Title == "Mode Jeu").Status);
         Assert.Equal(DiagStatus.Orange, checks.Single(c => c.Title.StartsWith("Planification GPU")).Status);   // RTX 40 sans HAGS
-        Assert.Equal(DiagStatus.Info, checks.Single(c => c.Title == "Intégrité de la mémoire").Status);
+        Assert.Equal(DiagStatus.Green, checks.Single(c => c.Title == "Intégrité de la mémoire").Status);
         Assert.Equal(DiagStatus.Orange, checks.Single(c => c.Title == "Programmes au démarrage").Status);
         var cpu = checks.Single(c => c.Title == "Processeur au repos");
         Assert.Equal(DiagStatus.Red, cpu.Status);

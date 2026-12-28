@@ -71,9 +71,25 @@ public static class DiagnosticAnalyzer
             new("Windows", [.. NotInBilan(Windows(d.Windows, d.Gpus)), .. Links()]),
             new("Réseau", Network(d.Network, d.Now)),
             new("Processeur", AmdChipsetCheck(d.Board, d.AmdChipset, d.Windows?.IsLaptop == true)),
+            new(LegacySectionTitle, Legacy(d.Legacy)),
         };
         return sections.Where(s => s.Checks.Count > 0).ToList();
     }
+
+    public const string LegacySectionTitle = "Anciens réglages d'Unpark";
+
+    /// <summary>
+    /// v1.7.0 : réglages qu'une ancienne version d'Unpark a appliqués et qu'Unpark ne propose plus (ancien mode Maximal, Intégrité de la mémoire,
+    /// carte réseau, indexation, tâches de télémétrie, réglage d'un autre type de PC). Une ligne orange chacun, avec « Remettre comme avant »
+    /// (la valeur exacte d'avant, sauvegardée). Rien en place : aucune ligne.
+    /// </summary>
+    public static IReadOnlyList<DiagCheck> Legacy(IReadOnlyList<LegacySettingData>? legacy) =>
+        legacy is not { Count: > 0 } ? [] :
+        legacy.Select(l => new DiagCheck(l.Name, DiagStatus.Orange, "Encore en place",
+                (l.Reason ?? "Appliqué par une ancienne version d'Unpark, qui ne le propose plus : son effet n'est pas prouvé, ou il est risqué.") +
+                " « Remettre comme avant » remet la valeur exacte d'avant Unpark.")
+            { Action = new RevertLegacyAction(l.Id) })
+        .ToList();
 
     /// <summary>Renvois vers le Bilan (réglages de base) et vers UserDiag (modifications de Windows par d'autres outils).</summary>
     public static IReadOnlyList<DiagCheck> Links() =>
@@ -100,10 +116,13 @@ public static class DiagnosticAnalyzer
         if (riotVanguard)
             return new(title, DiagStatus.Green, "Activée",
                 "Protection de sécurité active. Riot Vanguard (Valorant, League of Legends) est installé et peut l'exiger : garde-la activée si tu joues aux jeux Riot.");
+        // v1.7.0 : Unpark ne propose plus de la désactiver (risqué pour la sécurité et les anti-triche, gain non constant).
         return enabled
-            ? new(title, DiagStatus.Info, "Activée",
-                "Protection de sécurité active. Elle peut coûter quelques % de performances dans certains jeux ; à toi de choisir entre sécurité et FPS.", DiagFix.Gaming)
-            : new(title, DiagStatus.Info, "Désactivée", "Désactivée : un peu plus de performances, mais moins de protection contre les logiciels malveillants.");
+            ? new(title, DiagStatus.Green, "Activée",
+                "Protection de sécurité active, comme Windows le prévoit. Unpark ne propose pas de la désactiver : le gain en jeu va de rien à quelques %, " +
+                "et certains anti-triche (Vanguard, FACEIT) l'exigent.")
+            : new(title, DiagStatus.Info, "Désactivée",
+                "Moins de protection contre les logiciels malveillants. Tu peux la réactiver dans Sécurité Windows → Sécurité de l'appareil → Isolation du noyau.");
     }
 
     // ---------- RAM ----------
@@ -585,8 +604,8 @@ public static class DiagnosticAnalyzer
         if (w.IndexedGameFolders is { } indexed)
             checks.Add(indexed.Count > 0
                 ? new("Indexation des dossiers de jeux", DiagStatus.Info, string.Join(", ", indexed),
-                    "La Recherche Windows analyse ces dossiers de jeux (des dizaines de milliers de fichiers). Effet faible, car elle se met en retrait quand " +
-                    "le PC est utilisé ; tu peux les exclure (réglage annulable).", DiagFix.Gaming)
+                    "La Recherche Windows analyse ces dossiers de jeux. Effet faible ou nul : elle se met en retrait quand le PC est utilisé. " +
+                    "Rien à faire.")
                 : new("Indexation des dossiers de jeux", DiagStatus.Green, "Non indexés", "La Recherche Windows n'analyse pas les dossiers de jeux."));
         return checks;
     }
@@ -619,7 +638,7 @@ public static class DiagnosticAnalyzer
             : $"{applied} réglage(s) sur {total} en place";
         return [new("Confidentialité", DiagStatus.Info, value,
             "Réglages de vie privée de Paramètres → Confidentialité et sécurité (identifiant de publicité, données de diagnostic facultatives, " +
-            "historique des activités, autorisations des applis…). Aucun effet sur les FPS. Page Debloat → Confidentialité pour les voir et les changer, " +
+            "historique des activités, autorisations des applis…). Aucun effet sur les FPS. Page Réglages → Confidentialité pour les voir et les changer, " +
             "chacun annulable." + home, DiagFix.Privacy)];
     }
 
@@ -627,25 +646,15 @@ public static class DiagnosticAnalyzer
     /// Modifications déconseillées faites par un autre optimiseur ou un Windows modifié (jamais par Unpark) : une ligne orange par
     /// modification, avec « Remettre par défaut ». Aucune : une ligne verte.
     /// </summary>
-    public const string MaximalExplanation =
-        "Appliqué par le mode Maximal d'Unpark, à ta demande : ce n'est pas la modification d'un autre outil. " +
-        "Pour revenir à la valeur d'avant : page Optimiser, bouton « Annuler » sur sa ligne du mode Maximal, ou « Tout annuler ».";
-
     public static IReadOnlyList<DiagCheck> ForeignChanges(WindowsData? w)
     {
         if (w?.ChangedDefaults is not { } changed) return [];
         // Réglages sans effet mesurable (Nagle…) : simple information grise, jamais comptée comme un problème.
-        // v1.6.0 : changé par le mode Maximal d'Unpark (choix de l'utilisateur, annulable) : information, sans « Remettre par défaut ».
         var lines = changed.Select(c => WindowsDefaults.Find(c.Id) is { } d
-                ? c.ByMaximal
-                    ? new DiagCheck(d.Title, DiagStatus.Info, $"{c.Value}, appliqué par le mode Maximal", MaximalExplanation)
-                    : new DiagCheck(d.Title, d.NoEffect ? DiagStatus.Info : DiagStatus.Orange, c.Value, d.Explanation) { Action = new RestoreDefaultAction(d.Id) }
+                ? new DiagCheck(d.Title, d.NoEffect ? DiagStatus.Info : DiagStatus.Orange, c.Value, d.Explanation) { Action = new RestoreDefaultAction(d.Id) }
                 : null)
             .OfType<DiagCheck>().ToList();
-        if (lines.All(l => l.Status == DiagStatus.Info) && changed.Any(c => c.ByMaximal))
-            lines.Insert(0, new("Réglages système de Windows", DiagStatus.Green, "Aucune modification d'un autre outil",
-                "Aucune modification déconseillée d'un autre optimiseur. Les lignes « appliqué par le mode Maximal » sont tes choix, annulables."));
-        else if (lines.All(l => l.Status == DiagStatus.Info))
+        if (lines.All(l => l.Status == DiagStatus.Info))
             lines.Insert(0, new("Réglages système de Windows", DiagStatus.Green, "Valeurs de Windows",
                 "Aucune modification déconseillée d'un autre optimiseur : services de diagnostic, d'impression, de préchargement des applis, de gestion radio " +
                 "et de recherche actifs, Prefetch et maintenance automatique actifs, priorités du planificateur multimédia et délais d'arrêt de Windows."));
@@ -702,12 +711,8 @@ public static class DiagnosticAnalyzer
                 "La carte s'est connectée en dessous de 1 Gb/s : souvent un câble abîmé, trop ancien (catégorie 5 ou moins) ou mal enfoncé, " +
                 "ou un port limité sur la box ou le switch. Peu d'effet sur le ping, mais le débit est plafonné."));
 
-        if (n.PowerSaving is { } saving && n.Adapter is not null)
-            checks.Add(saving.Count > 0
-                ? new("Économies d'énergie de la carte réseau", DiagStatus.Orange, string.Join(" · ", saving),
-                    "Ces options mettent la liaison en veille entre deux paquets. Effet souvent faible, mais sur un PC fixe elles n'apportent rien pour jouer. " +
-                    "Réglage officiel de la carte, annulable.", DiagFix.Gaming)
-                : new("Économies d'énergie de la carte réseau", DiagStatus.Green, "Aucune active", "Rien ne met la carte en veille entre deux paquets."));
+        // v1.7.0 : plus de ligne « Économies d'énergie de la carte réseau » : les couper n'a aucun effet mesurable sur le ping
+        // (réveil en microsecondes, ping en millisecondes). Le réglage est retiré, gardé seulement pour annuler.
 
         if (n.DeliveryOptimization is { } dop) checks.Add(DeliveryOptimization(dop));
         if (NetworkPrograms(n.TopProcesses) is { } programs) checks.Add(programs);

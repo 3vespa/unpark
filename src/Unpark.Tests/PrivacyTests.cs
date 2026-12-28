@@ -251,11 +251,11 @@ public class PrivacyTests : IDisposable
     public void Detection_Windows_11_Edge_et_Recall()
     {
         var env = PrivacyEnvironment.Detect(_reg, 19045, _ => false);
-        Assert.Equal(new PrivacyEnvironment(false, false, false), env);
+        Assert.Equal(new PrivacyEnvironment(false, false, false, 19045), env);
         _reg.Set(new RegPath(RegHive.LocalMachine, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Microsoft Edge", "DisplayVersion"), RegValue.String("131.0"));
         string? asked = null;
         env = PrivacyEnvironment.Detect(_reg, 26100, dir => { asked = dir; return true; });
-        Assert.Equal(new PrivacyEnvironment(true, true, true), env);
+        Assert.Equal(new PrivacyEnvironment(true, true, true, 26100), env);
         Assert.EndsWith(PrivacyEnvironment.RecallPackageFolder, asked);
         Assert.True(PrivacyEnvironment.Detect(_reg, 26100, _ => throw new IOException()).EdgeInstalled); // lecture du dossier en échec : Recall absent
         Assert.False(PrivacyEnvironment.Detect(_reg, 26100, _ => throw new IOException()).RecallPresent);
@@ -338,7 +338,10 @@ public class PrivacyTests : IDisposable
         Assert.Contains("CompatTelRunner", settings[1].Description);
 
         var engine = new SettingsEngine(Ctx, settings, () => DateTime.UtcNow);
-        Assert.All(settings, s => Assert.True(engine.Apply(s).Success, s.Id));
+        // v1.7.0 : les tâches de télémétrie sont retirées (seulement annulables) ; appliquées ici comme par une ancienne version.
+        Assert.False(engine.Apply(settings[0]).Success);
+        settings[0].Apply();
+        Assert.True(engine.Apply(settings[1]).Success);
         Assert.All(tasks.State.Values, enabled => Assert.False(enabled));
         Assert.DoesNotContain(@"\Microsoft\Windows\Application Experience\ProgramDataUpdater", tasks.State.Keys); // jamais créée
 

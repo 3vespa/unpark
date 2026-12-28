@@ -26,7 +26,7 @@ public sealed partial class TweakCardViewModel(string key, string title, string 
 
 /// <summary>
 /// Page « Réglages » : tous les réglages un par un, regroupés par thème (cartes), avec recherche et filtre recommandés / optionnels.
-/// Remplace les pages Gaming, Gaming en 1 clic, Plan d'alimentation, Démarrage, Nettoyage et la Confidentialité de Debloat.
+/// Remplace les pages Gaming, Gaming en 1 clic, Plan d'alimentation, Démarrage, Nettoyage et la Confidentialité de l'ancienne page Debloat.
 /// Rien n'y est désinstallé : chaque réglage passe par le moteur (sauvegarde, relecture, « Tout annuler »).
 /// </summary>
 public sealed partial class TweaksViewModel : PageViewModel
@@ -113,7 +113,7 @@ public sealed partial class TweaksViewModel : PageViewModel
         {
             var power = await S.RecommendedPowerAsync();
             var hags = await S.HagsAdviceAsync();
-            // Réglages d'une fonction absente (Edge, Recall, autre version de Windows) : écartés, comme avant sur la page Debloat.
+            // Réglages d'une fonction absente (Edge, Recall, autre version de Windows) : écartés, comme avant sur l'ancienne page Debloat.
             var device = await S.DeviceFormAsync();
             var entries = await Task.Run(() => SettingCatalog.Build(S.Engine.Catalog, power.Id, hags.Recommended, device)
                 .Where(e => e.Theme != SettingTheme.Power || e.Setting.Id == TrueShutdownSetting.SettingId) // plans : carte Alimentation (outil)

@@ -30,7 +30,7 @@ public static class GamingSettings
             [new(new RegPath(RegHive.CurrentUser, @"Software\Microsoft\GameBar", "AutoGameModeEnabled"), RegValue.DWord(1))]),
 
         new RegistrySetting(ctx, GameDvrId, "Enregistrement en arrière-plan (Game Bar) désactivé",
-            "Coupe l'enregistrement vidéo en continu de la Xbox Game Bar : quelques % de FPS récupérés s'il était actif, rien sinon. " +
+            "Coupe l'enregistrement vidéo en continu de la Xbox Game Bar : il coûte des performances s'il était actif (la vidéo est encodée en permanence), rien sinon. " +
             "Tu perds « Enregistrer ce qui vient de se passer ».",
             requiresRestart: false,
             [

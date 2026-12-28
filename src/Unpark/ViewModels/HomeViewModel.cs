@@ -37,6 +37,17 @@ public sealed partial class HomeViewModel : PageViewModel
 
     public string VersionText => $"Version installée : {AppInfo.DisplayVersion}";
 
+    /// <summary>v1.7.0 : « Ce qu'Unpark ne fait pas » (liste repliée par défaut).</summary>
+    public string NotDoneIntro => Unpark.Core.Modes.NotDone.Intro;
+    public IReadOnlyList<Unpark.Core.Modes.NotDoneItem> NotDoneItems => Unpark.Core.Modes.NotDone.Items;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NotDoneButtonText))]
+    private bool _showNotDone;
+    public string NotDoneButtonText => ShowNotDone ? "Masquer la liste" : $"Voir la liste ({NotDoneItems.Count})";
+
+    [RelayCommand]
+    private void ToggleNotDone() => ShowNotDone = !ShowNotDone;
+
     /// <summary>Mises à jour automatiques (Accueil). Décoché : aucune connexion à GitHub, rien n'est téléchargé.</summary>
     public bool AutoUpdate
     {

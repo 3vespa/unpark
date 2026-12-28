@@ -282,15 +282,14 @@ public class NetworkTests : IDisposable
         var checks = DiagnosticAnalyzer.Network(Data(eth) with { PowerSaving = ["Ethernet : Green Ethernet (Enabled)"] }, new DateTime(2026, 12, 1));
         Assert.Equal("Ethernet (câble) — 100 Mb/s", Row(checks, "Type de connexion").Value);
         Assert.Equal(DiagStatus.Orange, Row(checks, "Vitesse de la liaison Ethernet").Status);
-        Assert.Equal(DiagStatus.Orange, Row(checks, "Économies d'énergie de la carte réseau").Status);
-        Assert.Equal(DiagFix.Gaming, Row(checks, "Économies d'énergie de la carte réseau").Fix);
+        // v1.7.0 : plus de ligne qui pousse à les couper (aucun gain mesurable).
+        Assert.DoesNotContain(checks, c => c.Title == "Économies d'énergie de la carte réseau");
         var driver = Row(checks, "Pilote réseau");
         Assert.Equal(DiagStatus.Orange, driver.Status);
         Assert.Equal(DriverPages.Intel, Assert.IsType<DriverPageAction>(driver.Action).Url);
 
         var fine = DiagnosticAnalyzer.Network(Data(Adapter(Eth, NetKind.Ethernet)) with { PowerSaving = [] }, new DateTime(2026, 12, 1));
         Assert.DoesNotContain(fine, c => c.Title == "Vitesse de la liaison Ethernet");
-        Assert.Equal(DiagStatus.Green, Row(fine, "Économies d'énergie de la carte réseau").Status);
         Assert.Equal(DiagStatus.Green, Row(fine, "Pilote réseau").Status);
     }
 
@@ -421,7 +420,8 @@ public class NetworkTests : IDisposable
             RegexOptions.IgnoreCase);
         // Seule exception : la détection du Diagnostic (WindowsDefaults.cs), qui signale ces valeurs quand un autre outil les a écrites
         // et propose de les supprimer ou de remettre la valeur de Windows. Aucun réglage d'Unpark ne les écrit.
-        var offenders = Sources("*.cs").Where(f => Path.GetFileName(f) != "WindowsDefaults.cs" && placebo.IsMatch(File.ReadAllText(f))).ToList();
+        // NotDone.cs : texte de « Ce qu'Unpark ne fait pas » (v1.7.0), qui explique pourquoi Unpark ne les fait pas.
+        var offenders = Sources("*.cs").Where(f => Path.GetFileName(f) is not ("WindowsDefaults.cs" or "NotDone.cs") && placebo.IsMatch(File.ReadAllText(f))).ToList();
         Assert.Empty(offenders);
     }
 

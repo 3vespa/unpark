@@ -141,7 +141,7 @@
           <li>aucun pilote installé ;</li>
           <li>aucune fonction de sécurité modifiée (TPM, Secure Boot, VBS, virtualisation, Windows Defender, pare-feu) ;</li>
           <li>aucun fichier de jeu touché, et aucun processus de jeu ou d'anti-triche ouvert ;</li>
-          <li>le seul réglage incompatible avec Riot Vanguard (désactiver l'intégrité de la mémoire) est bloqué automatiquement si Vanguard est installé ;</li>
+          <li>Unpark ne propose jamais de désactiver l'intégrité de la mémoire (Vanguard peut l'exiger) ; s'il est installé et qu'elle est coupée, le Diagnostic propose de la réactiver ;</li>
           <li>les programmes de Vanguard, FACEIT, Easy Anti-Cheat et BattlEye ne peuvent pas être désactivés au démarrage.</li>
         </ul>
         <p>Unpark ne change que des réglages de Windows, comme tu pourrais le faire toi-même dans les Paramètres. Il a été testé avec Valorant (Vanguard). Personne ne peut garantir à ta place la décision d'un éditeur de jeu, mais Unpark ne fait rien de ce qui mène à un bannissement (triche, modification du jeu, pilote).
@@ -157,20 +157,38 @@
 
       <details id="modifications">
         <summary>Qu'est-ce qu'Unpark modifie exactement, et comment tout annuler ?</summary>
-        <p>Seulement les réglages que tu coches : plan d'alimentation, Mode Jeu, Game Bar, carte réseau, programmes au démarrage, confidentialité, nettoyage… La liste complète, avec l'effet réel de chacun, est dans la section <a href="/#fonctionnalites">Fonctionnalités</a>.
+        <p>Seulement des réglages de Windows à l'effet réel : plan d'alimentation, Mode Jeu, Game Bar, jeux en fenêtre, confidentialité, et ce que tu choisis toi-même (programmes au démarrage, nettoyage…). Aucun service n'est coupé, aucune appli n'est désinstallée. La liste complète, avec l'effet réel de chacun, est dans la section <a href="/#fonctionnalites">Fonctionnalités</a>.
           Le Diagnostic, lui, ne modifie rien.</p>
         <p>Avant chaque modification, Unpark sauvegarde la valeur d'origine. Pour revenir en arrière :</p>
         <ol class="steps">
           <li><strong>Un seul réglage :</strong> bouton <strong>Annuler</strong> à côté du réglage.</li>
-          <li><strong>Tout :</strong> <strong>Accueil → Tout annuler</strong> remet chaque réglage exactement comme avant.</li>
+          <li><strong>Tout :</strong> <strong>Optimiser → Tout annuler</strong> remet chaque réglage exactement comme avant.</li>
           <li><strong>Si Unpark ne s'ouvre plus :</strong> point de restauration de Windows « Avant modifications Unpark » (menu Démarrer → « Créer un point de restauration » → Restauration du système).</li>
         </ol>
-        <p>Ne reviennent pas : les fichiers supprimés par le Nettoyage et les applis retirées par le Debloat (elles se réinstallent depuis le Microsoft Store).</p>
+        <p>Ne reviennent pas : les fichiers supprimés par le Nettoyage, et les applis qu'une ancienne version a retirées (voir <a href="#maximal">Où est passé le mode Maximal ?</a>).</p>
+      </details>
+
+      <details id="maximal">
+        <summary>Où est passé le mode Maximal ?</summary>
+        <p>Il est retiré depuis la v1.7.0. Unpark garde seulement les réglages de Windows dont l'effet est réel et prouvé, sûrs et annulables : <strong>ton PC bien réglé, rien d'autre</strong>.
+          Couper des services ou désinstaller des applis n'apporte pas de gain mesurable en jeu, et ça peut casser des fonctions de Windows. Le détail est sur la page <a href="/ne-fait-pas">Ce qu'Unpark ne fait pas</a>.</p>
+        <p>Si tu l'avais appliqué :</p>
+        <ol class="steps">
+          <li><strong>Services et réglages :</strong> la page <strong>Optimiser</strong> (et le <strong>Diagnostic</strong>) liste les « Anciens réglages d'Unpark » encore en place, avec <strong>Remettre comme avant</strong> pour chacun. <strong>Tout annuler</strong> les remet aussi.</li>
+          <li><strong>Applis retirées :</strong> la page Optimiser les liste, avec <strong>Ouvrir dans le Store</strong> pour chacune. Unpark ouvre seulement la page de l'appli : clique sur « Obtenir » si tu la veux. Unpark ne réinstalle rien à ta place. Certaines (Cortana, Skype, Contacts, l'ancien Teams) n'existent plus dans le Store.</li>
+        </ol>
+        <p>Les autres réglages retirés en v1.7.0 sont traités de la même façon : intégrité de la mémoire désactivée, économies d'énergie de la carte réseau, dossiers de jeux exclus de l'indexation et tâches de télémétrie.</p>
+      </details>
+
+      <details id="services">
+        <summary>Pourquoi Unpark ne coupe pas les services Windows ?</summary>
+        <p>Parce que sur un PC récent avec un SSD, couper des services (SysMain, Windows Search, télémétrie, impression…) ne donne aucun gain de FPS mesurable. Par contre, on perd des fonctions (recherche, impression, point d'accès mobile), et des outils comme UserDiag le signalent.</p>
+        <p>Si un autre optimiseur a coupé un service, Unpark peut le remettre à sa valeur de Windows : <strong>Réglages → Services Windows → Remettre par défaut</strong>. La liste des autres « astuces » refusées est sur <a href="/ne-fait-pas">Ce qu'Unpark ne fait pas</a>.</p>
       </details>
 
       <details id="mise-a-jour">
         <summary>Comment mettre à jour, et comment désinstaller proprement ?</summary>
-        <p><strong>Mise à jour :</strong> automatique. Au démarrage, Unpark regarde s'il existe une nouvelle version, la télécharge, puis l'installe quand tu cliques sur « Redémarrer maintenant » (ou à la prochaine ouverture). Pour couper : <strong>Accueil → Mises à jour</strong>.
+        <p><strong>Mise à jour :</strong> automatique. Au démarrage, Unpark regarde s'il existe une nouvelle version, la télécharge, puis l'installe quand tu cliques sur « Redémarrer maintenant » (ou à la prochaine ouverture). Pour couper : <strong>Paramètres → Mises à jour</strong>.
           Tu peux aussi réinstaller par-dessus avec le nouvel installateur : tes réglages sont gardés.</p>
         <p><strong>Désinstaller (version installée) :</strong></p>
         <ol class="steps">
@@ -178,14 +196,14 @@
           <li>À la question « Remettre les réglages Windows comme avant Unpark ? », réponds <strong>Oui</strong> pour tout annuler, ou <strong>Non</strong> pour garder tes réglages.</li>
           <li>Choisis ensuite si tu gardes ou supprimes les données d'Unpark (journaux, sauvegarde).</li>
         </ol>
-        <p><strong>Version portable :</strong> fais d'abord <strong>Accueil → Tout annuler</strong> si tu veux revenir aux réglages d'origine, puis supprime le fichier, et le dossier <code>%AppData%\Unpark</code> si tu veux tout effacer.</p>
+        <p><strong>Version portable :</strong> fais d'abord <strong>Optimiser → Tout annuler</strong> si tu veux revenir aux réglages d'origine, puis supprime le fichier, et le dossier <code>%AppData%\Unpark</code> si tu veux tout effacer.</p>
       </details>
 
       <details id="donnees">
         <summary>Quelles données sont envoyées ?</summary>
         <p><strong>Rien sans ton clic.</strong> Pas de compte, pas de publicité, pas de statistiques en arrière-plan.</p>
         <ul>
-          <li>La vérification des mises à jour interroge GitHub au démarrage (désactivable sur l'Accueil).</li>
+          <li>La vérification des mises à jour interroge GitHub au démarrage (désactivable dans Paramètres).</li>
           <li>Le Diagnostic mesure ta connexion (ping, test de débit sur demande) seulement quand tu le lances.</li>
           <li>Un rapport n'est envoyé à unpark.fr que si tu cliques sur « Partager le rapport » puis « Envoyer », après avoir vu ce qui part.</li>
         </ul>
@@ -199,7 +217,7 @@
           <li>Clique sur <strong>« Copier le rapport »</strong>, puis colle-le (Ctrl+V) dans ton ticket sur le Discord.</li>
           <li>Ou, à partir de la v1.4.0 : <strong>« Partager le rapport »</strong> crée un lien <code>unpark.fr/r/…</code> à donner au support. Tu pourras le supprimer depuis <strong>« Mes rapports en ligne »</strong>.</li>
         </ol>
-        <p>Le journal du jour aide aussi : <strong>Accueil → Ouvrir les journaux</strong>.</p>
+        <p>Le journal du jour aide aussi : <strong>Paramètres → Ouvrir les journaux</strong>.</p>
       </details>
 
       <details id="signature">

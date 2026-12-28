@@ -2,11 +2,41 @@
 
 Les versions précédentes sont décrites dans les notes des releases GitHub (3vespa/unpark).
 
-## 1.6.6 (version de test, non publiée)
+## 1.7.0 (version de test, non publiée)
 
-### Correction : pilote de la carte graphique dans le rapport
+### Nouvelle ligne : « Ton PC bien réglé, rien d'autre »
 
-Le pilote de la carte graphique n'est plus masqué dans la config du rapport : « Carte graphique : AMD Radeon RX 470 Series (pilote 19.30.25.10) » au lieu de « (pilote [masqué]) ». Le champ du pilote est gardé tel quel s'il ne contient qu'un numéro de version ; tout autre texte reste filtré. Le filtre du site applique la même règle depuis le 27/12/2026.
+Unpark ne garde que le **mode Recommandé** et les réglages Windows à l'effet réel et prouvé. Tout ce qu'il applique reste annulable.
+
+### Retiré
+
+- **Le mode Maximal** : plus aucun service coupé, plus aucune appli désinstallée. La page de retrait des applis est supprimée.
+- **Réglages retirés** (effet faible, non prouvé ou risqué) : Intégrité de la mémoire désactivée, économies d'énergie de la carte réseau, dossiers de jeux exclus de l'indexation, tâches de télémétrie désactivées, effets visuels allégés.
+- Ils ne sont plus proposés ni appliqués, mais restent **annulables**.
+
+### Gardé
+
+- « **Fin de tâche** » au clic droit de la barre des tâches, en option dans Réglages → Jeux : du confort, aucun effet sur les FPS.
+- Le plan d'alimentation n'a pas changé : il sera mesuré avant toute décision.
+
+### Pour ceux qui ont utilisé une ancienne version
+
+- Nouvelle carte **« Anciens réglages d'Unpark »** dans Optimiser : chaque ancien réglage encore en place, avec « Remettre comme avant ». Le Diagnostic les liste aussi, et **Tout annuler** les remet.
+- Nouvelle carte **« Applis retirées par une ancienne version »** : « Ouvrir dans le Store » ouvre la page de l'appli dans le Microsoft Store. Unpark ne réinstalle rien à ta place.
+
+### Nouveau : « Ce qu'Unpark ne fait pas »
+
+Dans Paramètres et sur unpark.fr/ne-fait-pas : 21 tweaks connus et pourquoi Unpark ne les fait pas (services coupés, désinstallations, SysMain, timer resolution, ISLC, HPET et bcdedit, Nagle, SystemResponsiveness, priorité temps réel, FilterKeys, MSI mode, nettoyeurs de registre, plans d'alimentation « miracles », « Performances maximales » NVIDIA en global, OS custom…).
+
+### Autres changements
+
+- **Widgets** : non proposés sur Windows 11 26H2, qui refuse leur stratégie ; l'appli explique comment les cacher dans Paramètres.
+- **Diagnostic** : l'Intégrité de la mémoire activée est en vert ; l'indexation est une simple information.
+- Le guide NVIDIA dit maintenant « Normal » en global, et « performances maximales » seulement par jeu.
+
+### Correction (de la 1.6.6, jamais publiée)
+
+Le pilote de la carte graphique n'est plus masqué dans la config du rapport : « Carte graphique : AMD Radeon RX 470 Series (pilote 19.30.25.10) » au lieu de « (pilote [masqué]) ».
 
 ## 1.6.5 (publiée le 27/12/2026)
 

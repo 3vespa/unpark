@@ -42,7 +42,7 @@ public static class AntiCheat
         ProcessPrefixes.Any(p => processName.StartsWith(p, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// Débuts de noms de paquets (applis du Store) jamais proposés au Debloat : éditeurs de jeux et d'anti-triche,
+    /// Débuts de noms de paquets (applis du Store) toujours protégés (l'ancien Debloat les épargnait ; plus rien n'est désinstallé depuis la v1.7.0) : éditeurs de jeux et d'anti-triche,
     /// au cas où l'un d'eux serait installé comme appli du Store.
     /// </summary>
     public static IReadOnlyList<string> PackagePrefixes { get; } = ["RiotGames", "EasyAntiCheat", "BattlEye", "FACEIT", "Epic", "Valve", "EA.", "ElectronicArts", "Ubisoft", "ActivisionBlizzard", "Blizzard", "Bethesda"];

@@ -161,7 +161,7 @@ public class SmoothnessTests : IDisposable
         Assert.Equal(DiagFix.Gaming, Row("Accélération de la souris").Fix);
         Assert.Equal(DiagFix.NotificationSettings, Row("Ne pas déranger pendant les jeux").Fix);
         Assert.Equal("Discord", Row("Overlays et programmes en fond").Value);
-        Assert.Equal(DiagFix.Gaming, Row("Indexation des dossiers de jeux").Fix);
+        Assert.Equal(DiagFix.None, Row("Indexation des dossiers de jeux").Fix); // v1.7.0 : réglage retiré, rien à corriger
 
         var clean = DiagnosticAnalyzer.GamingWindows(Win(19045) with
         {
@@ -242,11 +242,12 @@ public class SmoothnessTests : IDisposable
     }
 
     [Fact]
-    public void Reglage_d_indexation_dans_Gaming_donc_dans_Tout_annuler_et_decoche_dans_le_1_clic()
+    public void Reglage_d_indexation_retire_mais_toujours_dans_Tout_annuler()
     {
         var services = File.ReadAllText(Path.Combine(Src(), "Unpark", "Services", "AppServices.cs"));
         Assert.Matches(@"Gaming = \[[^\]]*gameFolders[^\]]*\]", services);
-        Assert.False(Classify(GameFoldersIndexingSetting.SettingId).Recommended);
+        // v1.7.0 : effet faible, plus proposé ; gardé dans le moteur pour « Tout annuler ».
+        Assert.Null(Unpark.Core.Modes.SettingCatalog.Describe(new CatalogStub(GameFoldersIndexingSetting.SettingId), "power.unpark", false));
         Assert.False(Classify(GamingSettings.MouseId).Recommended); // souris optionnelle
         Assert.Equal("gaming.searchindex", GameFoldersIndexingSetting.SettingId); // clé de sauvegarde : ne jamais la renommer
     }

@@ -44,7 +44,7 @@ public sealed class AppServices
         Power = new WindowsPowerApi();
         PowerPlan = new UnparkPowerPlan(Context, Power, Commands)
         {
-            // v1.6.0 : veille USB désactivée par le mode Maximal, gardée tant que l'option est appliquée.
+            // Veille USB désactivée par l'ancien mode Maximal (v1.6.0 à v1.6.6) : gardée tant que sa sauvegarde existe (« Remettre comme avant » la remet).
             KeepValue = (def, value) => Unpark.Core.Modes.MaximalSettings.KeepPowerValue(def, value, Backup),
         };
         // Portables : plan Unpark Portable, ou mode d'alimentation de Windows en veille moderne ; Mode frais en option.
@@ -62,7 +62,8 @@ public sealed class AppServices
         Gaming = [.. GamingSettings.Create(Context, systemUi, WindowsVersionInfo.Read(Registry).Build), .. NetworkSettings.Create(Context, Network), gameFolders, trueShutdown];
         var legacy = GamingSettings.Legacy(Context, systemUi);
         Cleanup = new CleanupService(new WindowsCleanupSystem(), Log, CleanupPaths.For(Users, Registry));
-        Debloat = new DebloatService(new WindowsAppxApi(userAppx, Commands), Log, Paths.DebloatHistoryFile);
+        // v1.7.0 : plus aucune désinstallation. Seul l'historique des applis retirées par une ancienne version est relu (liens du Store).
+        RemovedApps = new RemovedAppsHistory(Log, Paths.DebloatHistoryFile);
         Startup = new StartupService(Context, new WindowsLogonTaskApi(), StartupFolders.For(Users, Registry));
         // Mode dynamique (retiré en v0.9.1) : seulement pour que « Tout annuler » défasse ce qu'une ancienne version avait fait.
         var legacyDynamic = new LegacyDynamicAutostart(Context, new WindowsLegacyDynamicSystem(System.IO.Path.Combine(Paths.Root, "dynamic.json")));
@@ -77,11 +78,12 @@ public sealed class AppServices
         // Types de démarrage des services : lus et remis par le gestionnaire de services de Windows (voir ServiceConfig.cs).
         var services = new WindowsServiceConfigApi();
         Defaults = WindowsDefaults.Create(Context, services);
-        // Mode Maximal (v1.6.0) : services par le gestionnaire de services, éléments repris de WinUtil, Brave, plan d'alimentation (PC fixe).
-        Maximal = Unpark.Core.Modes.MaximalSettings.Create(Context, services, Power, Commands,
+        // Ancien mode Maximal (retiré en v1.7.0) : ses réglages restent connus, jamais proposés, seulement pour les remettre comme avant
+        // (« Tout annuler », carte « Anciens réglages d'Unpark »). « Fin de tâche » est la seule option gardée, dans la page Réglages.
+        RetiredMaximal = Unpark.Core.Modes.MaximalSettings.Create(Context, services, Power, Commands,
             new Unpark.Core.Modes.MaximalEnvironment(WindowsVersionInfo.Read(Registry).Build, () => DeviceFormAsync().GetAwaiter().GetResult().IsLaptop,
                 privacyEnv.EdgeInstalled, () => DeviceFormAsync().GetAwaiter().GetResult().ModernStandby), systemUi);
-        Engine = new SettingsEngine(Context, [PowerPlan, PortablePlan, PowerMode, CoolMode, .. Gaming, .. Privacy, .. legacy, ScheduledOptimization, .. Defaults, .. Maximal], SettingsEngine.SystemLastBootUtc,
+        Engine = new SettingsEngine(Context, [PowerPlan, PortablePlan, PowerMode, CoolMode, .. Gaming, .. Privacy, .. legacy, ScheduledOptimization, .. Defaults, .. RetiredMaximal], SettingsEngine.SystemLastBootUtc,
             id => id == LegacyDynamicAutostart.SettingId ? legacyDynamic : RefreshRate.Resolve(id) ?? Startup.Resolve(id),
             Paths.FailuresFile);
         Preferences = new PreferencesStore(Paths.PreferencesFile, Log);
@@ -92,7 +94,7 @@ public sealed class AppServices
         UpdateInstaller = new UpdateInstaller(Log);
         SystemInfo = new SystemInfoService(new WmiHardwareInfoApi(), Registry, Power, Startup);
         Diagnostics = new WindowsDiagnostics(Registry, Power, Startup, Commands, Log, Network, SearchIndex, services, tasks,
-            appliedByMaximal: id => Unpark.Core.Modes.MaximalMode.AppliedByMaximal(id, settingId => Backup.Get(settingId) is not null));
+            legacy: LegacySettings);
         _hags = new Lazy<Task<HagsAdvice>>(() => Task.Run(() =>
         {
             try { return HagsAdvice.For(new WmiHardwareInfoApi().Gpus().Select(g => g.Name)); }
@@ -102,7 +104,7 @@ public sealed class AppServices
         _device = new Lazy<Task<DeviceForm>>(() => Task.Run(() =>
         {
             IEnumerable<string> packages;
-            try { packages = new WindowsAppxApi(userAppx, Commands).ListForCurrentUser().Select(p => p.Name).ToList(); }
+            try { packages = new WindowsAppxApi(userAppx).ListForCurrentUser().Select(p => p.Name).ToList(); }
             catch { packages = []; }
             var form = DeviceDetection.Read(Power, Registry, packages);
             Log.Info($"Forme du PC : {form.Summary} ({form.Basis})" +
@@ -152,13 +154,17 @@ public sealed class AppServices
     public CoolModeSetting CoolMode { get; }
     public IReadOnlyList<ISetting> Gaming { get; }
     public INetworkApi Network { get; }
-    /// <summary>Confidentialité (page Debloat) : vie privée, pas de gain de FPS.</summary>
+    /// <summary>Confidentialité (page Réglages) : vie privée, pas de gain de FPS.</summary>
     public IReadOnlyList<ISetting> Privacy { get; }
-    /// <summary>Éléments propres au mode Maximal (page Optimiser) : jamais dans le mode Recommandé ni dans la page Réglages.</summary>
-    public IReadOnlyList<ISetting> Maximal { get; }
+    /// <summary>Réglages de l'ancien mode Maximal : jamais proposés (sauf « Fin de tâche »), gardés pour les remettre comme avant.</summary>
+    public IReadOnlyList<ISetting> RetiredMaximal { get; }
 
-    /// <summary>Applis au démarrage pour la liste du mode Maximal (lues à chaque ouverture de la page), avec leur éditeur.</summary>
-    public IReadOnlyList<ISetting> MaximalStartupItems() => Unpark.Core.Modes.MaximalStartup.Items(Context, Startup, FilePublisher);
+    /// <summary>
+    /// Anciens réglages d'Unpark encore en place (v1.7.0) : réglages retirés ou d'un autre type de PC, avec une sauvegarde. Lecture seule ;
+    /// appelé hors du fil de l'interface (la forme du PC peut être lue à la première demande).
+    /// </summary>
+    public IReadOnlyList<Unpark.Core.Diagnostics.LegacySettingData> LegacySettings() =>
+        Unpark.Core.Modes.RetiredSettings.Applied(Engine.Catalog, id => Backup.Get(id) is not null, DeviceFormAsync().GetAwaiter().GetResult());
 
     /// <summary>Éditeur d'un programme, lu dans les informations de version du fichier (null si absent ou illisible).</summary>
     private static string? FilePublisher(string path)
@@ -174,7 +180,8 @@ public sealed class AppServices
     public CleanupService Cleanup { get; }
     public DiskOptimizer Disks { get; }
     public ScheduledOptimizationSetting ScheduledOptimization { get; }
-    public DebloatService Debloat { get; }
+    /// <summary>Applis retirées par une ancienne version d'Unpark (lecture seule).</summary>
+    public RemovedAppsHistory RemovedApps { get; }
     public SystemInfoService SystemInfo { get; }
     public WindowsDiagnostics Diagnostics { get; }
     public RefreshRateChanger RefreshRate { get; }

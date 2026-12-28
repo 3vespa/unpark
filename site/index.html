@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Unpark — Ton PC bien réglé</title>
-  <meta name="description" content="Unpark : les réglages Windows qui comptent vraiment pour le jeu, et rien d'autre. Tout est optionnel, tout s'annule. Gratuit, pour Windows 10 et 11.">
+  <title>Unpark — Ton PC bien réglé, rien d'autre</title>
+  <meta name="description" content="Unpark : ton PC bien réglé, rien d'autre. Seulement les réglages Windows à l'effet réel et prouvé, sûrs et annulables. Gratuit, pour Windows 10 et 11.">
   <meta name="theme-color" content="#0F1115">
-  <meta property="og:title" content="Unpark — Ton PC bien réglé">
-  <meta property="og:description" content="Les réglages Windows qui comptent vraiment pour le jeu, et rien d'autre. Tout est optionnel, tout s'annule.">
+  <meta property="og:title" content="Unpark — Ton PC bien réglé, rien d'autre">
+  <meta property="og:description" content="Seulement les réglages Windows à l'effet réel et prouvé, sûrs et annulables. Rien d'autre.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://unpark.fr/">
   <meta property="og:image" content="https://unpark.fr/apple-touch-icon.png">
@@ -44,8 +44,8 @@
     <section id="accueil" class="hero">
       <div class="wrap">
         <img class="hero-logo" src="logo.svg" alt="Logo Unpark" width="112" height="112">
-        <h1>Unpark <span class="dash">—</span> <span class="accent">Ton PC bien réglé</span></h1>
-        <p class="lead">Les réglages Windows qui comptent vraiment pour le jeu, et rien d'autre. Pas de promesse de +50&nbsp;FPS : tout est optionnel, tout s'annule en un clic.</p>
+        <h1>Unpark <span class="dash">—</span> <span class="accent">Ton PC bien réglé, rien d'autre</span></h1>
+        <p class="lead">Seulement les réglages Windows à l'effet réel et prouvé, sûrs et annulables. Pas de services coupés, pas d'applis désinstallées, pas de promesse de +50&nbsp;FPS : tout s'annule en un clic.</p>
         <a class="btn btn-big" href="https://github.com/3vespa/unpark/releases/download/v1.6.5/Unpark-Setup-v1.6.5.exe" data-r-href="setup-url">
           Télécharger l'installateur <span class="btn-sub">v<span data-r="version">1.6.5</span> · Windows 10 et 11 · gratuit</span>
         </a>
@@ -62,13 +62,13 @@
     <section id="a-propos" class="section">
       <div class="wrap">
         <h2>À propos</h2>
-        <p class="intro">Unpark est un projet perso, fait par un joueur pour ses potes. Le but : regrouper dans une seule appli les réglages Windows qui ont un effet réel en jeu, dire honnêtement ce que chacun apporte, et ne jamais rien casser.</p>
+        <p class="intro">Unpark est un projet perso, fait par un joueur pour ses potes. Le but : regrouper dans une seule appli les réglages Windows qui ont un effet réel en jeu, dire honnêtement ce que chacun apporte, et ne jamais rien casser. Depuis la v1.7.0, il n'y a plus qu'un mode : le mode Recommandé.</p>
 
         <div class="grid grid-2">
           <div class="card">
             <h3>Les principes</h3>
             <ul class="checks">
-              <li><strong>Que des réglages utiles.</strong> Chacun a un effet reconnu, et l'appli dit ce qu'il apporte vraiment, même quand c'est peu.</li>
+              <li><strong>Que des réglages utiles.</strong> Chacun a un effet réel et documenté, et l'appli dit ce qu'il apporte vraiment, même quand c'est peu. Le reste n'est pas proposé.</li>
               <li><strong>Tout est optionnel.</strong> Rien n'est appliqué sans ton accord, et chaque réglage se choisit séparément.</li>
               <li><strong>Tout s'annule.</strong> La valeur d'origine est sauvegardée avant chaque modification : « Tout annuler » remet ton PC exactement comme avant.</li>
               <li><strong>Point de restauration.</strong> Proposé avant la première modification, pour pouvoir revenir en arrière même si Unpark ne s'ouvre plus.</li>
@@ -77,18 +77,17 @@
             </ul>
           </div>
           <div class="card">
-            <h3>Ce qu'Unpark refuse de faire</h3>
-            <p class="muted">Des « astuces » qui circulent partout, mais inutiles ou risquées :</p>
+            <h3>Ce qu'Unpark ne fait pas</h3>
+            <p class="muted">Des « astuces » qui circulent partout, mais sans gain mesurable ou risquées :</p>
             <ul class="crosses">
-              <li>Les « nettoyeurs de RAM » (Windows gère très bien sa mémoire)</li>
-              <li>Les réglages réseau du registre censés baisser le ping</li>
-              <li>La désactivation de services Windows au hasard</li>
-              <li>Les commandes bcdedit (HPET, useplatformclock, dynamic tick)</li>
-              <li>La « résolution de la minuterie »</li>
-              <li>Les effets visuels « performances » (aucun effet en jeu)</li>
-              <li>Désactiver Windows Defender, le pare-feu ou Windows Update</li>
-              <li>Toucher aux fonctions dont les anti-triche ont besoin (TPM, Secure Boot, VBS, pilotes)</li>
+              <li>Couper des services Windows en masse, désinstaller les applis de Windows</li>
+              <li>Les nettoyeurs de RAM, ISLC et les nettoyeurs de registre</li>
+              <li>Les réglages réseau du registre censés baisser le ping (Nagle, Network Throttling…)</li>
+              <li>HPET et les commandes bcdedit, la « résolution du minuteur »</li>
+              <li>Les priorités forcées, le MSI mode, les plans d'alimentation « miracles »</li>
+              <li>Désactiver Defender, le pare-feu, Windows Update ou les protections dont les anti-triche ont besoin</li>
             </ul>
+            <p><a class="link" href="/ne-fait-pas">La liste complète, et pourquoi</a></p>
           </div>
         </div>
       </div>
@@ -122,18 +121,18 @@
             <p class="gain">Complémentaire de UserDiag : pour les réglages de Windows changés par d'autres optimiseurs, Unpark t'envoie vers lui au lieu de refaire son travail.</p>
           </article>
           <article class="card feature">
-            <h3>Gaming en 1 clic</h3>
-            <p>Applique d'un coup le plan d'alimentation et les réglages Gaming recommandés, avec un récapitulatif avant de valider et un bouton « Tout annuler ».</p>
-            <p class="gain">Le raccourci, tout reste annulable.</p>
+            <h3>Optimiser : le mode Recommandé</h3>
+            <p>Un seul bouton applique ce qu'Unpark recommande, avec un récapitulatif avant de valider : plan d'alimentation adapté à ton PC, Mode Jeu, optimisations des jeux en fenêtre (Windows 11), enregistrement en arrière-plan de la Game Bar coupé, planification GPU (seulement sur RTX&nbsp;40/50), raccourcis d'accessibilité coupés, et la confidentialité (publicités, suggestions, données facultatives).</p>
+            <p class="gain">Rien n'est désinstallé, aucun service n'est coupé : « Tout annuler » remet tout comme avant.</p>
           </article>
           <article class="card feature">
             <h3>Plan d'alimentation</h3>
-            <p>Le plan « Unpark Performance » garde tous les cœurs du processeur actifs et prêts à pleine vitesse : stationnement des cœurs, états du processeur, boost, PCI Express, USB et Wi-Fi réglés comme les plans de référence. Affichage et luminosité ne sont pas touchés. Sur portable, « Unpark Portable » : toute la puissance quand un jeu la demande, processeur au repos sinon, et un Mode frais optionnel contre la chaleur et le bruit.</p>
-            <p class="gain">Gain réel mais modeste : surtout les 1&nbsp;% low dans les jeux limités par le processeur.</p>
+            <p>Le plan « Unpark Performance » garde tous les cœurs du processeur actifs (pas de mise en veille des cœurs) : stationnement des cœurs, états du processeur, boost, PCI Express, USB et Wi-Fi réglés comme les plans de référence. Affichage et luminosité ne sont pas touchés. Sur portable, « Unpark Portable » : toute la puissance quand un jeu la demande, processeur au repos sinon, et un Mode frais optionnel contre la chaleur et le bruit.</p>
+            <p class="gain">Gain modeste, surtout sur les 1&nbsp;% low dans les jeux limités par le processeur. Il est en cours de mesure : s'il n'apporte rien de clair, il sera remplacé par le mode « Meilleures performances » de Windows.</p>
           </article>
           <article class="card feature">
-            <h3>Gaming</h3>
-            <p>Mode Jeu, enregistrement en arrière-plan de la Game Bar, optimisations des jeux en fenêtre (Windows 11), HAGS (recommandé seulement sur RTX&nbsp;40/50), accélération de la souris, Intégrité de la mémoire (avec avertissement, et bloquée si Riot Vanguard est installé).</p>
+            <h3>Réglages</h3>
+            <p>Chaque réglage à l'unité, par thème : jeux, alimentation, confidentialité, applis Microsoft (désactiver sans désinstaller : Edge en arrière-plan, Widgets…), et les options (souris sans accélération, Wi-Fi, vrai arrêt du PC, « Fin de tâche » dans la barre des tâches).</p>
             <p class="gain">Chaque réglage dit son effet réel, souvent faible mais mesurable.</p>
           </article>
           <article class="card feature">
@@ -150,11 +149,6 @@
             <h3>Optimisation des lecteurs</h3>
             <p>L'outil Windows « Optimiser les lecteurs », dans Unpark : TRIM pour un SSD, défragmentation pour un disque dur (jamais sur un SSD), avec la progression et l'état de l'optimisation planifiée.</p>
             <p class="gain">Entretien du disque : temps de chargement et longévité, aucun effet direct sur les FPS.</p>
-          </article>
-          <article class="card feature">
-            <h3>Debloat</h3>
-            <p>Retire les applis préinstallées inutiles, avec une liste sûre cochée par défaut. Le Store, la Calculatrice, Photos, les applis Xbox, les jeux et toute appli inconnue ne sont jamais proposés.</p>
-            <p class="gain">Du rangement, quasi aucun effet sur les FPS.</p>
           </article>
           <article class="card feature">
             <h3>Infos système</h3>
@@ -183,9 +177,9 @@
           <div class="card">
             <h3>Protégés automatiquement</h3>
             <ul class="checks">
-              <li><strong>Riot Vanguard installé ?</strong> Le réglage « Intégrité de la mémoire désactivée » est bloqué, et le Diagnostic propose de la réactiver si elle est coupée (erreur VAN: RESTRICTION évitée).</li>
+              <li><strong>Intégrité de la mémoire.</strong> Unpark ne propose jamais de la désactiver. Si Riot Vanguard est installé et qu'elle est coupée, le Diagnostic propose de la réactiver (erreur VAN: RESTRICTION évitée).</li>
               <li><strong>Démarrage.</strong> Les programmes de Vanguard, FACEIT, Easy Anti-Cheat, BattlEye et de Sécurité Windows ne peuvent pas être désactivés.</li>
-              <li><strong>Debloat.</strong> Les jeux, les applis d'anti-triche et toute appli inconnue ne sont jamais proposés.</li>
+              <li><strong>Aucune désinstallation.</strong> Unpark ne retire aucune appli et ne coupe aucun service.</li>
             </ul>
           </div>
         </div>
@@ -210,7 +204,7 @@
             <p class="signing-note">Pas encore de signature Windows : compare l'empreinte SHA-256 du fichier · <a href="/signature">Signature et vérification des fichiers</a></p>
             <p class="muted">L'installateur met Unpark dans <strong>C:\Program Files\Unpark</strong>, avec un raccourci dans le menu Démarrer (et sur le bureau si tu veux). Il apparaît dans <strong>Paramètres → Applications installées</strong>, d'où tu peux le désinstaller : le désinstalleur propose de remettre tes réglages Windows comme avant.</p>
             <p class="muted"><strong>Version portable</strong> (un seul fichier, rien à installer) : <a href="https://github.com/3vespa/unpark/releases/download/v1.6.5/Unpark-v1.6.5.exe" data-r-href="url">Unpark-v<span data-r="version">1.6.5</span>.exe</a>, <span data-r="size">68 Mo</span>, SHA-256 <code data-r="sha256">5a648cf55cc13b81ed5c13629de99237b73c49234d606451cf90d806b52ad06c</code>.</p>
-            <p class="muted update-note">Déjà installé ? Unpark télécharge les nouvelles versions tout seul et les installe en un clic (« Redémarrer maintenant ») ou à la prochaine ouverture, que tu aies l'installateur ou la version portable (v0.10.0 et plus). Pour couper : <strong>Accueil → Mises à jour</strong>.</p>
+            <p class="muted update-note">Déjà installé ? Unpark télécharge les nouvelles versions tout seul et les installe en un clic (« Redémarrer maintenant ») ou à la prochaine ouverture, que tu aies l'installateur ou la version portable (v0.10.0 et plus). Pour couper : <strong>Paramètres → Mises à jour</strong>.</p>
           </div>
           <div class="card">
             <h3><a href="/aide#windows">Windows bloque Unpark ?</a></h3>

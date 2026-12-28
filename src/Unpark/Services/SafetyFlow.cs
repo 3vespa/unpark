@@ -14,13 +14,6 @@ public static class SafetyFlow
     private static bool _offeredThisSession;
     private static AppServices S => AppServices.Current;
 
-    /// <summary>Point de restauration déjà traité par un autre parcours (mode Maximal) : ne pas le proposer une seconde fois.</summary>
-    public static void RestorePointHandled()
-    {
-        _offeredThisSession = true;
-        S.Backup.MarkRestorePointOffered();
-    }
-
     /// <summary>Avant une modification : propose le point de restauration si aucun réglage Unpark n'est actif. false = abandon.</summary>
     public static async Task<bool> BeforeFirstChangeAsync()
     {

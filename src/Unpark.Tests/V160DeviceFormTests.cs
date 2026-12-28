@@ -46,9 +46,6 @@ public sealed class V160DeviceFormTests
     private static List<string> PowerIds(DeviceForm d) =>
         SettingCatalog.Build(Settings, RecommendedPower(d), false, d).Where(e => e.Theme == SettingTheme.Power).Select(e => e.Setting.Id).Order().ToList();
 
-    private static List<string> MaximalIds(DeviceForm d) =>
-        MaximalMode.Build(SettingCatalog.Build(Settings, RecommendedPower(d), false, d), []).Select(i => i.Setting.Id).ToList();
-
     private static List<string> HealthyIds(DeviceForm d) =>
         HealthyMode.Select(SettingCatalog.Build(Settings, RecommendedPower(d), false, d)).Select(e => e.Setting.Id).ToList();
 
@@ -57,10 +54,6 @@ public sealed class V160DeviceFormTests
     {
         var d = Desktop;
         Assert.Equal([Shutdown, Unpark], PowerIds(d));
-        Assert.DoesNotContain(Portable, MaximalIds(d));
-        Assert.DoesNotContain(Mode, MaximalIds(d));
-        Assert.DoesNotContain(Cool, MaximalIds(d));
-        Assert.Contains(Shutdown, MaximalIds(d));
         Assert.Contains(Unpark, HealthyIds(d));
         Assert.Equal("Non concerné : PC portable uniquement", d.NotConcerned(Portable));
         Assert.Equal("Non concerné : PC portable uniquement", d.NotConcerned(Cool));
@@ -73,9 +66,6 @@ public sealed class V160DeviceFormTests
     {
         var d = Laptop;
         Assert.Equal([Cool, Portable, Shutdown], PowerIds(d));
-        Assert.Contains(Cool, MaximalIds(d)); // Mode frais : option des portables
-        Assert.DoesNotContain(Unpark, MaximalIds(d));
-        Assert.DoesNotContain(Mode, MaximalIds(d));
         Assert.Contains(Portable, HealthyIds(d));
         Assert.DoesNotContain(Unpark, HealthyIds(d));
         Assert.Equal("Non concerné : PC fixe uniquement", d.NotConcerned(Unpark));
@@ -86,9 +76,6 @@ public sealed class V160DeviceFormTests
     {
         var d = DesktopModernStandby;
         Assert.Equal([Mode, Shutdown], PowerIds(d));
-        Assert.DoesNotContain(Unpark, MaximalIds(d));
-        Assert.DoesNotContain(Portable, MaximalIds(d));
-        Assert.DoesNotContain(Cool, MaximalIds(d)); // PC fixe : pas de Mode frais
         Assert.Contains(Mode, HealthyIds(d));
         Assert.Contains("veille moderne", d.NotConcerned(Unpark));
     }
@@ -98,8 +85,6 @@ public sealed class V160DeviceFormTests
     {
         var d = LaptopModernStandby;
         Assert.Equal([Cool, Mode, Shutdown], PowerIds(d));
-        Assert.DoesNotContain(Portable, MaximalIds(d));
-        Assert.DoesNotContain(Unpark, MaximalIds(d));
         Assert.Contains(Mode, HealthyIds(d));
     }
 
@@ -119,45 +104,20 @@ public sealed class V160DeviceFormTests
     // ---------- Réglages appliqués par erreur (avant le correctif) ----------
 
     [Fact]
-    public void PC_fixe_reglages_portables_appliques_par_erreur_affiches_en_gris_pour_les_annuler()
+    public void PC_fixe_reglages_portables_appliques_par_erreur_listes_dans_les_anciens_reglages()
     {
         // Capture de l'utilisateur : Unpark Portable, « Meilleures performances » et Mode frais tous « En place (Unpark) » sur un PC fixe.
+        // v1.7.0 : ils sont listés dans « Anciens réglages d'Unpark » (page Optimiser et Diagnostic), avec « Remettre comme avant ».
         var inBackup = new HashSet<string> { Portable, Mode, Cool, Unpark };
-        var items = MaximalMode.NotConcernedApplied(Settings, Desktop, inBackup.Contains);
-        Assert.Equal([Cool, Mode, Portable], items.Select(i => i.Setting.Id).Order());
-        Assert.All(items, i =>
-        {
-            Assert.NotNull(i.NotConcerned);
-            Assert.StartsWith("Non concerné", i.NotConcerned);
-            Assert.False(i.DefaultChecked);
-            Assert.Contains("Annuler", i.Breaks);
-        });
-        // Unpark Performance concerne ce PC : jamais en gris.
-        Assert.DoesNotContain(items, i => i.Setting.Id == Unpark);
+        var items = RetiredSettings.Applied(Settings, inBackup.Contains, Desktop);
+        Assert.Equal([Cool, Mode, Portable], items.Select(i => i.Id).Order());
+        Assert.All(items, i => Assert.StartsWith("Ne correspond pas à ce PC (Non concerné", i.Reason));
+        // Unpark Performance concerne ce PC : jamais listé.
+        Assert.DoesNotContain(items, i => i.Id == Unpark);
         // Rien d'appliqué : rien d'affiché.
-        Assert.Empty(MaximalMode.NotConcernedApplied(Settings, Desktop, _ => false));
-        // Portable sans veille moderne : le plan Portable et le Mode frais le concernent ; le plan de PC fixe et le mode de la veille moderne non.
-        Assert.Equal([Mode, Unpark], MaximalMode.NotConcernedApplied(Settings, Laptop, inBackup.Contains).Select(i => i.Setting.Id).Order());
-    }
-
-    [Fact]
-    public void Liste_et_compteur_du_Maximal_ignorent_les_reglages_non_concernes()
-    {
-        var vm = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "OptimizeViewModel.cs"));
-        Assert.Contains("MaximalMode.NotConcernedApplied(S.Engine.Catalog, device", vm);
-        Assert.Contains("MaximalItems.Where(i => !i.IsNotConcerned)", vm);
-        Assert.Contains("IsChosen = false;", vm);
-        var view = File.ReadAllText(Path.Combine(Src(), "Unpark", "Views", "MaximalChoiceDialog.xaml"));
-        Assert.Contains("Binding IsNotConcerned", view);
-    }
-
-    // ---------- Retouches de la page Réglages et de la légende ----------
-
-    [Fact]
-    public void Legende_du_Maximal_avec_le_rouge()
-    {
-        var view = File.ReadAllText(Path.Combine(Src(), "Unpark", "Views", "MaximalChoiceDialog.xaml"));
-        Assert.Contains("Rouge : risqué, à cocher seulement si tu sais ce que tu fais.", view);
+        Assert.Empty(RetiredSettings.Applied(Settings, _ => false, Desktop));
+        // Portable sans veille moderne : le plan de PC fixe et le mode de la veille moderne ne le concernent pas.
+        Assert.Equal([Mode, Unpark], RetiredSettings.Applied(Settings, inBackup.Contains, Laptop).Select(i => i.Id).Order());
     }
 
     [Fact]

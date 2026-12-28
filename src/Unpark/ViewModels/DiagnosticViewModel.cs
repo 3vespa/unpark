@@ -50,14 +50,15 @@ public sealed partial class DiagCheckViewModel : ObservableObject
     private DiagAction? _action;
 
     /// <summary>Bouton sur la ligne : correction directe (fréquence, pilote) ou page qui corrige.</summary>
-    public bool HasFix => Action is RefreshRateAction or DriverPageAction or MemoryIntegrityReenableAction or BufferbloatTestAction or MousePollingTestAction or RestoreDefaultAction or OpenBilanAction or OpenWebPageAction || (Action is null && _check.Fix != DiagFix.None);
-    public bool IsAccentFix => Action is RefreshRateAction or MemoryIntegrityReenableAction or RestoreDefaultAction;
+    public bool HasFix => Action is RefreshRateAction or DriverPageAction or MemoryIntegrityReenableAction or BufferbloatTestAction or MousePollingTestAction or RestoreDefaultAction or RevertLegacyAction or OpenBilanAction or OpenWebPageAction || (Action is null && _check.Fix != DiagFix.None);
+    public bool IsAccentFix => Action is RefreshRateAction or MemoryIntegrityReenableAction or RestoreDefaultAction or RevertLegacyAction;
     public string FixText => Action switch
     {
         RefreshRateAction r => $"Passer à {r.TargetHz} Hz",
         DriverPageAction => "Mettre à jour",
         MemoryIntegrityReenableAction => "Réactiver",
         RestoreDefaultAction d => d.Label ?? "Remettre par défaut",
+        RevertLegacyAction => "Remettre comme avant",
         OpenBilanAction => "Voir le Bilan",
         OpenWebPageAction w => w.Label,
         BufferbloatTestAction => _tested ? "Refaire le test" : "Tester",
@@ -99,6 +100,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
             case BufferbloatTestAction: _ = RunBufferbloatAsync(); return;
             case MousePollingTestAction: _ = RunMousePollingAsync(); return;
             case RestoreDefaultAction d: _ = RestoreDefaultAsync(d); return;
+            case RevertLegacyAction l: _ = RevertLegacyAsync(l); return;
             case OpenBilanAction: AppServices.Current.Navigate(typeof(BilanViewModel)); return;
             case OpenWebPageAction w: OpenWebPage(w.Url); return;
         }
@@ -178,6 +180,23 @@ public sealed partial class DiagCheckViewModel : ObservableObject
         Value = action.Done ?? "Valeur de Windows remise";
         Explanation = "Remise par Unpark" + (setting.RequiresRestart ? " : redémarre le PC pour qu'elle prenne effet" : "") +
                       ". Pour revenir à l'ancienne valeur : Optimiser → Tout annuler.";
+        Action = null;
+        _changed();
+    }
+
+    /// <summary>
+    /// v1.7.0 : remet un ancien réglage d'Unpark comme avant (sa sauvegarde), avec les messages habituels. La ligne passe au vert
+    /// quand la sauvegarde a disparu (annulation réussie).
+    /// </summary>
+    private async Task RevertLegacyAsync(RevertLegacyAction action)
+    {
+        var s = AppServices.Current;
+        if (s.Engine.Catalog.FirstOrDefault(x => x.Id == action.Id) is not { } setting) return;
+        await SafetyFlow.RevertAsync(setting);
+        if (s.Backup.Get(action.Id) is not null) return; // échec : le récapitulatif l'a déjà expliqué
+        Status = DiagStatus.Green;
+        Value = "Remis comme avant";
+        Explanation = "Valeur d'avant Unpark remise" + (setting.RequiresRestart ? " : redémarre le PC pour qu'elle prenne effet." : ".");
         Action = null;
         _changed();
     }

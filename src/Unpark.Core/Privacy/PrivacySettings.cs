@@ -36,10 +36,15 @@ public interface IPrivacyItem
 public enum PrivacySection { Privacy, DisableWithoutUninstall }
 
 /// <summary>Fonction de Windows nécessaire pour proposer un réglage.</summary>
-public enum PrivacyRequirement { None, Windows10, Windows11, Edge, Recall, CopilotPlus }
+/// <summary>
+/// <see cref="WidgetsPolicy"/> (v1.7.0) : Windows 11 avant 26H2. Sur 26H2 (build 26300), Windows refuse la stratégie des Widgets
+/// (constaté en VM pour Park OS, et signalé par d'autres outils) : le réglage est « non disponible » au lieu d'échouer.
+/// </summary>
+public enum PrivacyRequirement { None, Windows10, Windows11, Edge, Recall, CopilotPlus, WidgetsPolicy }
 
 /// <summary>Ce que le PC contient, pour ne proposer que les réglages qui ont un effet.</summary>
-public sealed record PrivacyEnvironment(bool IsWindows11, bool EdgeInstalled, bool RecallPresent)
+/// <param name="Build">Numéro de build de Windows (0 : inconnu). 26300 = Windows 11 26H2.</param>
+public sealed record PrivacyEnvironment(bool IsWindows11, bool EdgeInstalled, bool RecallPresent, int Build = 0)
 {
     /// <summary>Tout présent (tests, et anciennes signatures sans détection).</summary>
     public static PrivacyEnvironment All { get; } = new(true, true, true);
@@ -48,6 +53,8 @@ public sealed record PrivacyEnvironment(bool IsWindows11, bool EdgeInstalled, bo
     {
         PrivacyRequirement.Windows10 when IsWindows11 => "Réglage de Windows 10 seulement.",
         PrivacyRequirement.Windows11 when !IsWindows11 => "Réglage de Windows 11 seulement.",
+        PrivacyRequirement.WidgetsPolicy when !IsWindows11 => "Réglage de Windows 11 seulement.",
+        PrivacyRequirement.WidgetsPolicy when Build >= WidgetsPolicyRefusedBuild => WidgetsRefusedText,
         PrivacyRequirement.Edge when !EdgeInstalled => "Microsoft Edge n'est pas installé.",
         PrivacyRequirement.Recall when !RecallPresent => "Recall n'est pas présent sur ce PC.",
         // Click to Do fait partie des fonctions IA des PC Copilot+, livrées dans le même paquet système que Recall.
@@ -67,8 +74,15 @@ public sealed record PrivacyEnvironment(bool IsWindows11, bool EdgeInstalled, bo
         bool recall;
         try { recall = directoryExists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "SystemApps", RecallPackageFolder)); }
         catch { recall = false; }
-        return new(build >= 22000, edge, recall);
+        return new(build >= 22000, edge, recall, build);
     }
+
+    /// <summary>Windows 11 26H2 : la stratégie des Widgets y est refusée.</summary>
+    public const int WidgetsPolicyRefusedBuild = 26300;
+
+    public const string WidgetsRefusedText =
+        "Non disponible sur cette version de Windows (26H2) : Windows y refuse la stratégie des Widgets. " +
+        "Tu peux les cacher dans Paramètres → Personnalisation → Barre des tâches → Widgets.";
 
     public const string RecallPackageFolder = "MicrosoftWindows.Client.AIX_cw5n1h2txyewy";
 }
@@ -276,13 +290,13 @@ public static class PrivacySettings
         App("appdiagnostics", "appDiagnostics", "LetAppsGetDiagnosticInfo", "diagnostics d'application",
             "Les applis ne lisent plus les informations de diagnostic des autres applis."),
 
-        // ==== Page Debloat → « Désactiver sans désinstaller » : stratégies officielles, rien n'est désinstallé ====
+        // ==== Page Réglages → Applis Microsoft, « Désactiver sans désinstaller » : stratégies officielles, rien n'est désinstallé ====
         new("debloat.widgets", "Windows 11", "Widgets désactivés",
             "Plus de panneau Widgets : ni météo dans la barre des tâches, ni Windows + W, ni processus Widgets en arrière-plan. " +
             "Stratégie officielle « Autoriser les widgets » désactivée ; l'appli reste installée.",
             [Dword(RegHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Dsh", "AllowNewsAndInterests", 0)],
-            DefaultChecked: false, Note: "Décoché par défaut. Préfère ce réglage au retrait de l'appli Widgets plus haut : il se défait d'un clic.",
-            Section: PrivacySection.DisableWithoutUninstall, Requires: PrivacyRequirement.Windows11),
+            DefaultChecked: false, Note: "Décoché par défaut. Rien n'est désinstallé : il se défait d'un clic.",
+            Section: PrivacySection.DisableWithoutUninstall, Requires: PrivacyRequirement.WidgetsPolicy),
         new("debloat.newsinterests", "Windows 10", "Actualités et centres d'intérêt désactivés",
             "Plus de météo ni d'actualités dans la barre des tâches. Stratégie officielle « Activer les actualités et les centres d'intérêt dans la barre des tâches » désactivée.",
             [Dword(RegHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\Windows Feeds", "EnableFeeds", 0)],

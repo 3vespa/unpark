@@ -50,27 +50,45 @@ public static class SettingCatalog
     /// <summary>Réglages Gaming jamais cochés d'office : confort, selon le PC, ou compromis.</summary>
     private static readonly HashSet<string> OptionalGaming =
     [
-        GamingSettings.HagsId, GamingSettings.MouseId, GamingSettings.MemoryIntegrityId, NetworkSettings.WifiRoamingId,
-        NetworkSettings.DeliveryOptimizationId, GameFoldersIndexingSetting.SettingId, TrueShutdownSetting.SettingId,
+        GamingSettings.HagsId, GamingSettings.MouseId, NetworkSettings.WifiRoamingId,
+        NetworkSettings.DeliveryOptimizationId, TrueShutdownSetting.SettingId, MaximalSettings.EndTaskId,
     ];
 
-    /// <summary>Réglages d'alimentation : seul celui adapté au PC (<paramref name="recommendedPowerId"/>) est recommandé.</summary>
-    /// <param name="hagsRecommended">HAGS recommandé pour cette carte graphique (RTX 40/50).</param>
+    /// <summary>Identifiant de la tâche de télémétrie (v1.7.0 : retirée, gardée seulement pour annuler).</summary>
+    public const string TelemetryTasksId = "privacy.tasks.telemetry";
+
     /// <summary>
-    /// Réglages présentés par Unpark (page Réglages, mode Recommandé). Écartés : les réglages retirés gardés seulement pour « Tout annuler »
-    /// (effets visuels, mode dynamique), l'Optimisation planifiée (réparation du Diagnostic, jamais un réglage à cocher) et tout identifiant inconnu.
+    /// v1.7.0 (nouvelle ligne « Ton PC bien réglé, rien d'autre ») : réglages retirés, jamais proposés, gardés seulement pour que
+    /// « Tout annuler » et la carte « Anciens réglages d'Unpark » les remettent comme avant. Les identifiants restent les clés de backup.json.
+    /// <list type="bullet">
+    /// <item>Intégrité de la mémoire désactivée : risqué (sécurité, Vanguard), gain non constant.</item>
+    /// <item>Économies d'énergie de la carte réseau : aucun gain mesurable.</item>
+    /// <item>Dossiers de jeux exclus de l'indexation, tâches de télémétrie : effet faible ou non prouvé.</item>
+    /// <item>Effets visuels « performances » (retirés en v1.5.0) et tout l'ancien mode Maximal (<c>maximal.*</c>), sauf « Fin de tâche ».</item>
+    /// </list>
+    /// </summary>
+    public static bool IsRetired(string id) =>
+        id is GamingSettings.MemoryIntegrityId or NetworkSettings.NicPowerSavingId or GameFoldersIndexingSetting.SettingId or TelemetryTasksId
+            or GamingSettings.VisualFxId
+        || (id.StartsWith(MaximalMode.IdPrefix, StringComparison.Ordinal) && id != MaximalSettings.EndTaskId);
+
+    /// <summary>
+    /// Réglages présentés par Unpark (page Réglages, mode Recommandé). Seul le plan d'alimentation adapté au PC (<paramref name="recommendedPowerId"/>)
+    /// est recommandé ; HAGS seulement si <paramref name="hagsRecommended"/> (RTX 40/50). Écartés : les réglages retirés gardés seulement pour
+    /// « Tout annuler » (<see cref="IsRetired"/>, mode dynamique), l'Optimisation planifiée (réparation du Diagnostic, jamais un réglage à cocher) et tout identifiant inconnu.
     /// </summary>
     /// <param name="device">
     /// Forme du PC : les réglages d'alimentation qui ne le concernent pas (plan d'un autre type de PC, Mode frais sur un PC fixe) sont écartés
-    /// de la page Réglages, du mode Recommandé et du mode Maximal (<see cref="DeviceForm.NotConcerned"/>). « Tout annuler » les défait toujours.
+    /// de la page Réglages et du mode Recommandé (<see cref="DeviceForm.NotConcerned"/>). « Tout annuler » les défait toujours.
     /// </param>
     public static IReadOnlyList<CatalogEntry> Build(IEnumerable<ISetting> settings, string? recommendedPowerId, bool hagsRecommended, DeviceForm? device = null) =>
         settings.Select(s => Describe(s, recommendedPowerId, hagsRecommended, device)).OfType<CatalogEntry>().ToList();
 
     public static CatalogEntry? Describe(ISetting s, string? recommendedPowerId, bool hagsRecommended, DeviceForm? device = null)
     {
-        if (s.Id == GamingSettings.VisualFxId) return null;
+        if (IsRetired(s.Id)) return null;
         if (device?.NotConcerned(s.Id) is not null) return null;
+        if (s.Id == MaximalSettings.EndTaskId) return new(s, SettingTheme.Games, false, GamingNote(s.Id));
         if (s.Id == Network.NetworkSettings.DeliveryOptimizationId)
             return new(s, SettingTheme.Privacy, false, Network.DeliveryOptimizationSetting.ManagedNote);
         if (s is IPrivacyItem p)
@@ -88,18 +106,17 @@ public static class SettingCatalog
     public static string? GamingNote(string id) => id switch
     {
         GamingSettings.MouseId => "Optionnel : aucun effet sur les FPS, rend seulement la visée constante.",
-        GamingSettings.MemoryIntegrityId => "Optionnel : compromis entre sécurité et FPS. Un avertissement s'affiche avant. Jamais dans le mode Recommandé.",
+        MaximalSettings.EndTaskId => "Optionnel : du confort pour fermer un jeu ou un programme bloqué, aucun effet sur les FPS.",
         NetworkSettings.WifiRoamingId => "Optionnel : seulement si ton PC reste au même endroit et capte bien le 5 GHz.",
         NetworkSettings.DeliveryOptimizationId => DeliveryOptimizationSetting.ManagedNote,
-        GameFoldersIndexingSetting.SettingId => "Optionnel : effet faible, utile surtout si la Recherche Windows indexe tout le PC.",
         _ => null,
     };
 }
 
 /// <summary>
-/// Mode Recommandé : tout ce qu'Unpark recommande, en un clic, et rien d'autre. 100 % annulable par « Tout annuler » : seulement des réglages
-/// du moteur (sauvegardés, relus) ; aucune désinstallation (applis : mode Maximal), aucun nettoyage de fichiers, jamais l'Intégrité de la
-/// mémoire, jamais un service ni une valeur « Remettre par défaut » (ceux-là restent des choix explicites).
+/// Mode Recommandé : tout ce qu'Unpark recommande, en un clic, et rien d'autre. Depuis la v1.7.0, c'est le seul mode (le mode Maximal est
+/// retiré). 100 % annulable par « Tout annuler » : seulement des réglages du moteur (sauvegardés, relus) ; aucune désinstallation, aucun
+/// nettoyage de fichiers, aucun service, jamais une valeur « Remettre par défaut » (choix explicite) ni un réglage retiré.
 /// </summary>
 public static class HealthyMode
 {
@@ -107,5 +124,6 @@ public static class HealthyMode
     public static readonly IReadOnlySet<string> NeverIncluded = new HashSet<string> { GamingSettings.MemoryIntegrityId };
 
     public static IReadOnlyList<CatalogEntry> Select(IEnumerable<CatalogEntry> entries) =>
-        entries.Where(e => e.Recommended && e.Theme != SettingTheme.WindowsServices && !NeverIncluded.Contains(e.Setting.Id)).ToList();
+        entries.Where(e => e.Recommended && e.Theme != SettingTheme.WindowsServices && !NeverIncluded.Contains(e.Setting.Id)
+                           && !SettingCatalog.IsRetired(e.Setting.Id)).ToList();
 }

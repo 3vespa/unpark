@@ -52,7 +52,7 @@ public sealed class UnparkPowerPlan(SettingContext ctx, IPowerApi power, IComman
     private Guid U => _p.Scheme;
 
     /// <summary>
-    /// Valeur posée par un autre réglage d'Unpark encore actif (option du mode Maximal, avec sa propre sauvegarde) : comptée comme en place
+    /// Valeur posée par un autre réglage d'Unpark encore actif (ancienne option du mode Maximal, retiré en v1.7.0, avec sa propre sauvegarde) : comptée comme en place
     /// et jamais écrasée. Sans ce réglage actif, la valeur du plan est remise (ex. veille USB à 0 d'une ancienne version).
     /// </summary>
     public Func<PowerSettingDef, uint, bool>? KeepValue { get; set; }
@@ -136,7 +136,7 @@ public sealed class UnparkPowerPlan(SettingContext ctx, IPowerApi power, IComman
             // Valeur choisie volontairement par ailleurs (ex. 99 % du Mode frais) : jamais écrasée, ni sur secteur ni sur batterie.
             if (power.ReadAc(U, def.SubGroup, def.Setting) is { } currentAc && currentAc != def.Value && Accepts(def, currentAc))
             {
-                ctx.Log.Info($"[{Name}] « {def.Label} » laissé à {def.Format(currentAc)} (choix gardé : Mode frais ou mode Maximal)");
+                ctx.Log.Info($"[{Name}] « {def.Label} » laissé à {def.Format(currentAc)} (choix gardé : Mode frais ou ancien mode Maximal)");
                 continue;
             }
 

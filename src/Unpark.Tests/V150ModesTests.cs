@@ -62,8 +62,10 @@ public sealed class V150ModesTests : IDisposable
         Assert.Contains(UnparkPowerPlan.SettingId, sain);
         Assert.Contains(GamingSettings.GameModeId, sain);
         Assert.Contains(GamingSettings.AccessibilityShortcutsId, sain);
-        Assert.Contains(NetworkSettings.NicPowerSavingId, sain);
-        Assert.Contains("privacy.tasks.telemetry", sain);
+        // v1.7.0 : retirés (aucun gain mesurable, effet non prouvé), gardés seulement pour annuler.
+        Assert.DoesNotContain(NetworkSettings.NicPowerSavingId, sain);
+        Assert.DoesNotContain("privacy.tasks.telemetry", sain);
+        Assert.DoesNotContain(all, e => SettingCatalog.IsRetired(e.Setting.Id));
         Assert.DoesNotContain("debloat.widgets", sain);         // décoché par défaut dans Unpark : reste un choix de la page Réglages
         Assert.DoesNotContain("power.portable", sain);           // un seul réglage d'alimentation : celui adapté au PC
         Assert.DoesNotContain(TrueShutdownSetting.SettingId, sain);

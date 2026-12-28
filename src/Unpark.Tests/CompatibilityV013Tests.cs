@@ -96,7 +96,7 @@ public class CompatibilityV013Tests : IDisposable
     {
         Assert.False(new PreferencesStore(Copy("preferences.json"), _log).AutoUpdate);
 
-        var history = new DebloatService(new FakeAppx(), _log, Copy("debloat.json")).History();
+        var history = new RemovedAppsHistory(_log, Copy("debloat.json")).History();
         Assert.Equal(["Microsoft.BingNews", "Clipchamp.Clipchamp"], history.Select(a => a.Name));
         Assert.Equal("ms-windows-store://pdp/?PFN=Microsoft.BingNews_8wekyb3d8bbwe", history[0].StoreUrl);
 
