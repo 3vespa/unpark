@@ -72,7 +72,7 @@ public sealed class WindowsNetworkApi(ICommandRunner commands) : INetworkApi
     private static readonly Regex SafeValue = new(@"^[A-Za-z0-9_.\- ]{0,64}$");
     private static readonly Regex SafeGuid = new(@"^\{[0-9A-Fa-f\-]{36}\}$");
 
-    public void SetAdvancedProperties(string adapterGuid, IReadOnlyList<(string Keyword, string Value)> values)
+    public void SetAdvancedProperties(string adapterGuid, IReadOnlyList<(string Keyword, string Value)> values, bool? allowTurnOff = null)
     {
         if (!SafeGuid.IsMatch(adapterGuid)) throw new ArgumentException($"Identifiant de carte inattendu : {adapterGuid}");
         foreach (var (k, v) in values)
@@ -85,6 +85,8 @@ public sealed class WindowsNetworkApi(ICommandRunner commands) : INetworkApi
         script.AppendLine("if (-not $a) { [Console]::Error.WriteLine('Carte réseau introuvable.'); exit 3 }");
         foreach (var (k, v) in values)
             script.AppendLine($"Set-NetAdapterAdvancedProperty -Name $a.Name -RegistryKeyword '{k}' -RegistryValue '{v}' -NoRestart");
+        if (allowTurnOff is { } allow)
+            script.AppendLine($"Set-NetAdapterPowerManagement -Name $a.Name -AllowComputerToTurnOffDevice {(allow ? "Enabled" : "Disabled")} -NoRestart");
         script.AppendLine("$wasUp = $a.Status -eq 'Up'");
         script.AppendLine("Restart-NetAdapter -Name $a.Name -Confirm:$false");
         // Carte connectée avant : on attend qu'elle le soit de nouveau (20 s au plus), pour que l'état relu juste après soit le bon.
@@ -93,9 +95,38 @@ public sealed class WindowsNetworkApi(ICommandRunner commands) : INetworkApi
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script.ToString()));
         var powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
         var result = commands.Run(powershell, $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}");
-        lock (_lock) { _adapters = null; _properties = null; }
+        lock (_lock) { _adapters = null; _properties = null; _turnOff = null; }
         if (!result.Ok)
             throw new InvalidOperationException($"Windows a refusé de changer les propriétés de la carte réseau ({result.Text}).");
+    }
+
+    private (DateTime At, IReadOnlyDictionary<string, bool> Value)? _turnOff;
+
+    /// <summary>
+    /// « Autoriser l'ordinateur à éteindre ce périphérique » de chaque carte physique, lu par Get-NetAdapterPowerManagement (valeurs
+    /// Enabled / Disabled ; Unsupported ignoré). Gardé 3 secondes, comme les autres lectures.
+    /// </summary>
+    public IReadOnlyDictionary<string, bool> TurnOffAllowed()
+    {
+        lock (_lock)
+        {
+            if (_turnOff is { } c && DateTime.UtcNow - c.At < CacheFor) return c.Value;
+        }
+        const string script = "Get-NetAdapter -Physical | ForEach-Object { $pm = Get-NetAdapterPowerManagement -Name $_.Name -ErrorAction SilentlyContinue; " +
+                              "if ($pm) { \"$($_.InterfaceGuid)|$($pm.AllowComputerToTurnOffDevice)\" } }";
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        var powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        var result = commands.Run(powershell, $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}");
+        var map = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        if (result.Ok)
+            foreach (var line in result.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                if (line.Split('|') is [var guid, var state] && SafeGuid.IsMatch(guid))
+                {
+                    if (state.Equals("Enabled", StringComparison.OrdinalIgnoreCase)) map[guid] = true;
+                    else if (state.Equals("Disabled", StringComparison.OrdinalIgnoreCase)) map[guid] = false;
+                }
+        lock (_lock) _turnOff = (DateTime.UtcNow, map);
+        return map;
     }
 
     // ---------- Connexion limitée (INetworkCostManager, API documentée de Windows) ----------

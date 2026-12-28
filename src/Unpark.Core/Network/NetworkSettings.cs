@@ -18,7 +18,16 @@ public interface INetworkApi
     /// Change des propriétés avancées d'une carte par l'outil officiel de Windows (Set-NetAdapterAdvancedProperty), puis redémarre
     /// la carte une seule fois pour qu'elles prennent effet (la connexion coupe quelques secondes).
     /// </summary>
-    void SetAdvancedProperties(string adapterGuid, IReadOnlyList<(string Keyword, string Value)> values);
+    /// <param name="allowTurnOff">
+    /// v1.7.0 : « Autoriser l'ordinateur à éteindre ce périphérique pour économiser l'énergie » (Set-NetAdapterPowerManagement
+    /// -AllowComputerToTurnOffDevice), changé dans le même redémarrage de la carte ; null = inchangé.
+    /// </param>
+    void SetAdvancedProperties(string adapterGuid, IReadOnlyList<(string Keyword, string Value)> values, bool? allowTurnOff = null);
+    /// <summary>
+    /// Par carte (InterfaceGuid) : true si Windows peut l'éteindre pour économiser l'énergie, false sinon ; absente si la carte ne le
+    /// propose pas. Lecture par Get-NetAdapterPowerManagement, l'outil officiel de Windows.
+    /// </summary>
+    IReadOnlyDictionary<string, bool> TurnOffAllowed() => new Dictionary<string, bool>();
 }
 
 /// <summary>
@@ -41,6 +50,8 @@ public static class NetworkSettings
 
     /// <summary>Clé de sauvegarde d'une propriété : « text:nic:{guid}:{mot-clé} ».</summary>
     internal static string BackupKey(string adapterGuid, string keyword) => $"text:nic:{adapterGuid}:{keyword}";
+    /// <summary>Mot-clé de sauvegarde de « Autoriser l'ordinateur à éteindre ce périphérique » (jamais une propriété avancée : « # » interdit).</summary>
+    internal const string TurnOffKeyword = "#AllowTurnOff";
 
     internal static (string Guid, string Keyword)? ParseBackupKey(string key)
     {
@@ -74,13 +85,29 @@ public abstract class NetAdapterPropertiesSetting(SettingContext ctx, INetworkAp
     /// <summary>Raison affichée quand aucune carte connectée ne propose ce réglage.</summary>
     protected abstract string NothingToSetReason { get; }
 
-    private IReadOnlyList<NetAdvancedProperty> Relevant()
+    /// <summary>true : le réglage empêche aussi Windows d'éteindre la carte pour économiser l'énergie (« Carte réseau toujours active »).</summary>
+    protected virtual bool KeepsAdapterOn => false;
+
+    private HashSet<string> RelevantAdapters()
     {
         // Cartes connectées, et celles déjà modifiées par Unpark même si elles redémarrent encore (sinon l'état relu juste après serait faux).
         var saved = Ctx.Backup.Get(Id)?.Originals.Keys.Select(NetworkSettings.ParseBackupKey).Where(k => k is not null).Select(k => k!.Value.Guid)
             .ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
-        var adapters = Api.Adapters().Where(a => (a.Up || saved.Contains(a.Guid)) && a.Physical && Concerns(a)).Select(a => a.Guid).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return Api.Adapters().Where(a => (a.Up || saved.Contains(a.Guid)) && a.Physical && Concerns(a)).Select(a => a.Guid).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private IReadOnlyList<NetAdvancedProperty> Relevant()
+    {
+        var adapters = RelevantAdapters();
         return Api.AdvancedProperties().Where(p => adapters.Contains(p.AdapterGuid)).ToList();
+    }
+
+    /// <summary>Cartes que Windows peut encore éteindre pour économiser l'énergie (seulement si <see cref="KeepsAdapterOn"/>).</summary>
+    public IReadOnlyList<string> PendingTurnOff()
+    {
+        if (!KeepsAdapterOn) return [];
+        var allowed = Api.TurnOffAllowed();
+        return RelevantAdapters().Where(g => allowed.TryGetValue(g, out var on) && on).Order(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     /// <summary>Lecture d'un état complémentaire avant de choisir les valeurs (ex. bande Wi-Fi en cours).</summary>
@@ -94,14 +121,16 @@ public abstract class NetAdapterPropertiesSetting(SettingContext ctx, INetworkAp
     }
 
     public string? UnavailableReason() =>
-        Ctx.Backup.Get(Id) is not null || Relevant().Any(Covers) ? null : NothingToSetReason;
+        Ctx.Backup.Get(Id) is not null || Relevant().Any(Covers) || (KeepsAdapterOn && RelevantAdapters().Any(Api.TurnOffAllowed().ContainsKey))
+            ? null : NothingToSetReason;
 
-    public bool IsApplied() => PendingChanges().Count == 0;
+    public bool IsApplied() => PendingChanges().Count == 0 && PendingTurnOff().Count == 0;
 
     public void Apply()
     {
         var changes = PendingChanges();
-        if (changes.Count == 0)
+        var turnOff = PendingTurnOff();
+        if (changes.Count == 0 && turnOff.Count == 0)
         {
             Ctx.Log.Info($"[{Name}] rien à changer");
             return;
@@ -109,13 +138,19 @@ public abstract class NetAdapterPropertiesSetting(SettingContext ctx, INetworkAp
         // 1. Sauvegarde de chaque valeur d'origine (écrite sur disque) AVANT toute modification.
         foreach (var (p, _) in changes)
             Ctx.Backup.RecordOriginal(Id, Name, NetworkSettings.BackupKey(p.AdapterGuid, p.Keyword), BackupValue.OfText(p.RegistryValue));
-        // 2. Modification, carte par carte (un redémarrage de la carte chacune).
-        foreach (var group in changes.GroupBy(c => c.Property.AdapterGuid, StringComparer.OrdinalIgnoreCase))
+        foreach (var guid in turnOff)
+            Ctx.Backup.RecordOriginal(Id, Name, NetworkSettings.BackupKey(guid, NetworkSettings.TurnOffKeyword), BackupValue.OfText("oui"));
+        // 2. Modification, carte par carte (un seul redémarrage de la carte chacune).
+        var names = Api.Adapters().ToDictionary(a => a.Guid, a => a.Name, StringComparer.OrdinalIgnoreCase);
+        foreach (var guid in changes.Select(c => c.Property.AdapterGuid).Concat(turnOff).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            var adapter = group.First().Property.AdapterName;
-            Api.SetAdvancedProperties(group.Key, group.Select(c => (c.Property.Keyword, c.Value)).ToList());
+            var group = changes.Where(c => string.Equals(c.Property.AdapterGuid, guid, StringComparison.OrdinalIgnoreCase)).ToList();
+            var off = turnOff.Contains(guid, StringComparer.OrdinalIgnoreCase);
+            Api.SetAdvancedProperties(guid, group.Select(c => (c.Property.Keyword, c.Value)).ToList(), off ? false : null);
+            var adapter = names.GetValueOrDefault(guid, guid);
             foreach (var (p, value) in group)
                 Ctx.Log.Info($"[{Name}] {adapter} : « {p.DisplayName} » {p.DisplayValue} → {p.DisplayFor(value)}");
+            if (off) Ctx.Log.Info($"[{Name}] {adapter} : « Autoriser l'ordinateur à éteindre ce périphérique » Activé → Désactivé");
         }
     }
 
@@ -140,25 +175,34 @@ public abstract class NetAdapterPropertiesSetting(SettingContext ctx, INetworkAp
                 Ctx.Log.Warn($"[{Name}] carte {group.Key} absente : ses réglages ne peuvent plus être remis (elle n'est plus sur ce PC)");
                 continue;
             }
-            Api.SetAdvancedProperties(group.Key, group.Select(x => (x.Key!.Value.Keyword, x.Text!)).ToList());
-            foreach (var x in group) Ctx.Log.Info($"[{Name}] {adapter.Name} : {x.Key!.Value.Keyword} → {x.Text} (valeur d'origine)");
+            var turnOn = group.Any(x => x.Key!.Value.Keyword == NetworkSettings.TurnOffKeyword);
+            var values = group.Where(x => x.Key!.Value.Keyword != NetworkSettings.TurnOffKeyword).Select(x => (x.Key!.Value.Keyword, x.Text!)).ToList();
+            Api.SetAdvancedProperties(group.Key, values, turnOn ? true : null);
+            foreach (var x in group)
+                Ctx.Log.Info(x.Key!.Value.Keyword == NetworkSettings.TurnOffKeyword
+                    ? $"[{Name}] {adapter.Name} : « Autoriser l'ordinateur à éteindre ce périphérique » remis à Activé (valeur d'origine)"
+                    : $"[{Name}] {adapter.Name} : {x.Key!.Value.Keyword} → {x.Text} (valeur d'origine)");
         }
         Ctx.Backup.RemoveEntry(Id);
     }
 }
 
 /// <summary>
-/// Coupe les économies d'énergie des cartes réseau connectées (Energy Efficient Ethernet, Green Ethernet, Power Saving Mode…),
-/// qui mettent la liaison en veille entre deux paquets. Sur un PC fixe, aucun inconvénient ; sur un portable, un peu plus de consommation.
+/// « Carte réseau toujours active » (section « Garder actif » de Réglages manuels, v1.7.0) : Windows ne peut plus éteindre la carte pour
+/// économiser l'énergie (Set-NetAdapterPowerManagement -AllowComputerToTurnOffDevice), et les économies d'énergie de la liaison sont
+/// coupées (Energy Efficient Ethernet, Green Ethernet, Power Saving Mode…). Aucun gain de FPS ni de ping prouvé : ça évite seulement de
+/// rares coupures liées à la veille. Jamais dans le mode Recommandé ; décoché par défaut sur portable (batterie).
+/// L'identifiant reste celui des versions précédentes (sauvegardes existantes).
 /// </summary>
 public sealed class NicPowerSavingSetting(SettingContext ctx, INetworkApi api) : NetAdapterPropertiesSetting(ctx, api)
 {
     public override string Id => NetworkSettings.NicPowerSavingId;
-    public override string Name => "Économies d'énergie de la carte réseau désactivées";
+    public override string Name => "Carte réseau toujours active";
     public override string Description =>
-        "Coupe les options d'économie d'énergie de la carte réseau (Energy Efficient Ethernet, Green Ethernet…), qui mettent la liaison " +
-        "en veille entre deux paquets. Effet souvent faible ; un peu plus de consommation sur un portable. La connexion coupe quelques secondes pendant l'application.";
-    protected override string NothingToSetReason => "Aucune carte réseau connectée ne propose d'économie d'énergie réglable.";
+        "Windows ne peut plus mettre ta carte réseau en veille. Aucun gain de FPS ni de ping prouvé, mais ça évite les rares coupures liées à la veille. " +
+        "Coupe aussi les économies d'énergie de la liaison (Energy Efficient Ethernet, Green Ethernet…). La connexion coupe quelques secondes pendant l'application.";
+    protected override bool KeepsAdapterOn => true;
+    protected override string NothingToSetReason => "Aucune carte réseau connectée ne propose de mise en veille ni d'économie d'énergie réglable.";
     protected override bool Concerns(NetAdapterInfo adapter) => adapter.Kind is NetKind.Ethernet or NetKind.Wifi;
     protected override bool Covers(NetAdvancedProperty property) => NetworkRules.IsPowerSaving(property) && NetworkRules.DisabledValue(property) is not null;
     protected override string? Fix(NetAdvancedProperty property) => NetworkRules.PowerSavingFix(property);

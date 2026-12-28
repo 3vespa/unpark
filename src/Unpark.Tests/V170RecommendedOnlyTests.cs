@@ -49,7 +49,6 @@ public sealed class V170RecommendedOnlyTests : IDisposable
 
     [Theory]
     [InlineData(GamingSettings.MemoryIntegrityId)]
-    [InlineData(NetworkSettings.NicPowerSavingId)]
     [InlineData(GameFoldersIndexingSetting.SettingId)]
     [InlineData(SettingCatalog.TelemetryTasksId)]
     [InlineData(GamingSettings.VisualFxId)]
@@ -213,7 +212,7 @@ public sealed class V170RecommendedOnlyTests : IDisposable
         var titles = NotDone.Items.Select(i => i.Title).ToList();
         foreach (var expected in new[] { "services", "SysMain", "applis", "timer resolution", "ISLC", "HPET", "Nagle", "SystemResponsiveness",
                      "temps réel", "FilterKeys", "MSI mode", "Nettoyeurs de registre", "miracles", "NVIDIA", "OS custom", "Intégrité de la mémoire",
-                     "C-states dans le BIOS", "« BIOS optimisés »" })
+                     "C-states dans le BIOS", "« BIOS optimisés »", "gain de ping ou de FPS", "NVMe" })
             Assert.Contains(titles, t => t.Contains(expected, StringComparison.OrdinalIgnoreCase));
         Assert.All(NotDone.Items, i => Assert.False(string.IsNullOrWhiteSpace(i.Why)));
         Assert.Equal(titles.Count, titles.Distinct().Count());

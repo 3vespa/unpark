@@ -7,7 +7,7 @@ using Unpark.Core.Settings;
 namespace Unpark.Core.Modes;
 
 /// <summary>Thèmes de la page Réglages (une carte chacun). Démarrage et Nettoyage sont des outils, pas des réglages : voir la page.</summary>
-public enum SettingTheme { Games, Power, Privacy, MicrosoftApps, WindowsServices }
+public enum SettingTheme { Games, Power, KeepActive, Privacy, MicrosoftApps, WindowsServices }
 
 /// <summary>Un réglage tel que les pages le présentent : thème, recommandé (mode Recommandé) ou optionnel, remarque affichée sous la description.</summary>
 public sealed record CatalogEntry(ISetting Setting, SettingTheme Theme, bool Recommended, string? Note);
@@ -22,6 +22,7 @@ public static class SettingCatalog
     {
         SettingTheme.Games => "Jeux et performances",
         SettingTheme.Power => "Alimentation",
+        SettingTheme.KeepActive => "Garder actif",
         SettingTheme.Privacy => "Confidentialité",
         SettingTheme.MicrosoftApps => "Applis Microsoft",
         _ => "Services Windows",
@@ -31,6 +32,7 @@ public static class SettingCatalog
     {
         SettingTheme.Games => "Mode Jeu, Game Bar, carte graphique, souris, réseau.",
         SettingTheme.Power => "Plan Équilibré et mode « Meilleures performances » de Windows, arrêt complet.",
+        SettingTheme.KeepActive => "Carte réseau et périphériques USB jamais mis en veille par Windows. Aucun gain de FPS ni de ping : ça évite seulement de rares coupures.",
         SettingTheme.Privacy => "Ce que Windows collecte, publicités, suggestions, tâches de télémétrie. C'est de la vie privée : aucun effet sur les FPS.",
         SettingTheme.MicrosoftApps => "Widgets, Edge en arrière-plan, Copilot… Désactiver sans désinstaller : stratégies officielles, rien n'est retiré.",
         _ => "Services de Windows (préchargement des applis, indexation de la recherche, impression…) et réglages système (Prefetch, maintenance automatique, réseau, jeux en fenêtré) " +
@@ -42,6 +44,7 @@ public static class SettingCatalog
     {
         SettingTheme.Games => "\uE7FC",
         SettingTheme.Power => "\uE945",
+        SettingTheme.KeepActive => "\uE7E8",
         SettingTheme.Privacy => "\uE72E",
         SettingTheme.MicrosoftApps => "\uE71D",
         _ => "\uE912",
@@ -54,6 +57,9 @@ public static class SettingCatalog
         NetworkSettings.DeliveryOptimizationId, TrueShutdownSetting.SettingId, MaximalSettings.EndTaskId,
     ];
 
+    /// <summary>Note des réglages « Garder actif » sur un portable (décochés par défaut).</summary>
+    public const string KeepActiveLaptopNote = "Décoché sur portable : un peu plus de consommation sur batterie.";
+
     /// <summary>Identifiant de la tâche de télémétrie (v1.7.0 : retirée, gardée seulement pour annuler).</summary>
     public const string TelemetryTasksId = "privacy.tasks.telemetry";
 
@@ -62,13 +68,12 @@ public static class SettingCatalog
     /// « Tout annuler » et la carte « Anciens réglages d'Unpark » les remettent comme avant. Les identifiants restent les clés de backup.json.
     /// <list type="bullet">
     /// <item>Intégrité de la mémoire désactivée : risqué (sécurité, Vanguard), gain non constant.</item>
-    /// <item>Économies d'énergie de la carte réseau : aucun gain mesurable.</item>
     /// <item>Dossiers de jeux exclus de l'indexation, tâches de télémétrie : effet faible ou non prouvé.</item>
     /// <item>Effets visuels « performances » (retirés en v1.5.0) et tout l'ancien mode Maximal (<c>maximal.*</c>), sauf « Fin de tâche ».</item>
     /// </list>
     /// </summary>
     public static bool IsRetired(string id) =>
-        id is GamingSettings.MemoryIntegrityId or NetworkSettings.NicPowerSavingId or GameFoldersIndexingSetting.SettingId or TelemetryTasksId
+        id is GamingSettings.MemoryIntegrityId or GameFoldersIndexingSetting.SettingId or TelemetryTasksId
             or GamingSettings.VisualFxId or UnparkPowerPlan.SettingId or DeviceForm.PortablePlanId
         || (id.StartsWith(MaximalMode.IdPrefix, StringComparison.Ordinal) && id != MaximalSettings.EndTaskId);
 
@@ -89,6 +94,9 @@ public static class SettingCatalog
         if (IsRetired(s.Id)) return null;
         if (device?.NotConcerned(s.Id) is not null) return null;
         if (s.Id == MaximalSettings.EndTaskId) return new(s, SettingTheme.Games, false, GamingNote(s.Id));
+        // « Garder actif » (v1.7.0) : cochés par défaut dans Réglages manuels, sauf sur portable (batterie) ; jamais dans le mode Recommandé.
+        if (s.Id is NetworkSettings.NicPowerSavingId or UsbAlwaysOnSetting.SettingId)
+            return new(s, SettingTheme.KeepActive, device?.IsLaptop != true, device?.IsLaptop == true ? KeepActiveLaptopNote : null);
         if (s.Id == Network.NetworkSettings.DeliveryOptimizationId)
             return new(s, SettingTheme.Privacy, false, Network.DeliveryOptimizationSetting.ManagedNote);
         if (s is IPrivacyItem p)
@@ -124,6 +132,6 @@ public static class HealthyMode
     public static readonly IReadOnlySet<string> NeverIncluded = new HashSet<string> { GamingSettings.MemoryIntegrityId };
 
     public static IReadOnlyList<CatalogEntry> Select(IEnumerable<CatalogEntry> entries) =>
-        entries.Where(e => e.Recommended && e.Theme != SettingTheme.WindowsServices && !NeverIncluded.Contains(e.Setting.Id)
+        entries.Where(e => e.Recommended && e.Theme is not (SettingTheme.WindowsServices or SettingTheme.KeepActive) && !NeverIncluded.Contains(e.Setting.Id)
                            && !SettingCatalog.IsRetired(e.Setting.Id)).ToList();
 }

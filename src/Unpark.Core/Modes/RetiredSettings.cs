@@ -33,8 +33,6 @@ public static class RetiredSettings
             GamingSettings.MemoryIntegrityId =>
                 "Intégrité de la mémoire désactivée par une ancienne version d'Unpark : c'est risqué pour la sécurité, certains anti-triche (Vanguard, FACEIT) " +
                 "l'exigent, et le gain en jeu n'est pas constant.",
-            NetworkSettings.NicPowerSavingId =>
-                "Économies d'énergie de la carte réseau coupées par une ancienne version d'Unpark : aucun gain mesurable sur le ping.",
             GameFoldersIndexingSetting.SettingId or SettingCatalog.TelemetryTasksId =>
                 "Appliqué par une ancienne version d'Unpark : effet faible ou non prouvé.",
             UnparkPowerPlan.SettingId or DeviceForm.PortablePlanId =>

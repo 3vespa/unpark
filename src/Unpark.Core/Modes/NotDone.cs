@@ -86,13 +86,15 @@ public static class NotDone
             "« La carte toujours à fond. »",
             "La carte reste à haute fréquence même au bureau : plus de chaleur et de consommation. En jeu, elle monte déjà toute seule. " +
             "Si un jeu léger saccade parce que la carte baisse sa fréquence, règle-le seulement pour ce jeu."),
-        new("Économies d'énergie de la carte réseau coupées (EEE, Green Ethernet)",
-            "« Un ping plus stable. »",
-            "La carte se réveille en quelques microsecondes, et le ping se compte en millisecondes : aucun gain mesurable."),
-        new("Veille USB coupée, SSD NVMe « toujours prêt »",
-            "« Une souris et un SSD plus réactifs. »",
-            "Aucun gain mesuré pour la souris, les FPS ou les chargements. Microsoft déconseille de couper la veille sélective USB ; " +
-            "elle n'est utile à couper que si un casque ou un périphérique USB se coupe ou grésille."),
+        new("Présenter ces réglages comme un gain de ping ou de FPS (carte réseau toujours active, USB toujours actifs)",
+            "« Un ping plus stable, une souris plus réactive. »",
+            "La carte réseau se réveille en quelques microsecondes, et le ping se compte en millisecondes : aucun gain mesurable. Couper la veille USB " +
+            "ne rend pas la souris plus rapide. Unpark propose ces deux réglages dans Réglages manuels → Garder actif, seulement pour éviter de rares " +
+            "coupures liées à la veille."),
+        new("SSD NVMe « toujours prêt »",
+            "« Un SSD plus réactif. »",
+            "Aucun gain mesuré sur les chargements ni les FPS : le SSD sort de veille en quelques millisecondes, et Windows ne le met pas en veille " +
+            "pendant qu'il travaille."),
         new("Désactiver l'Intégrité de la mémoire, le TPM ou le Démarrage sécurisé",
             "« Quelques % de FPS en plus. »",
             "Le gain va de rien à quelques %, selon le jeu et le PC. Ce sont des protections de sécurité, et Vanguard (Valorant) ou FACEIT peuvent les exiger."),

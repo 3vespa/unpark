@@ -11,12 +11,19 @@ Unpark ne garde que le **mode Recommandé** et les réglages Windows à l'effet 
 ### Retiré
 
 - **Le mode Maximal** : plus aucun service coupé, plus aucune appli désinstallée. La page de retrait des applis est supprimée.
-- **Réglages retirés** (effet faible, non prouvé ou risqué) : Intégrité de la mémoire désactivée, économies d'énergie de la carte réseau, dossiers de jeux exclus de l'indexation, tâches de télémétrie désactivées, effets visuels allégés.
+- **Réglages retirés** (effet faible, non prouvé ou risqué) : Intégrité de la mémoire désactivée, dossiers de jeux exclus de l'indexation, tâches de télémétrie désactivées, effets visuels allégés.
 - Ils ne sont plus proposés ni appliqués, mais restent **annulables**.
 
 ### Gardé
 
 - « **Fin de tâche** » au clic droit de la barre des tâches, en option dans Réglages manuels → Jeux : du confort, aucun effet sur les FPS.
+
+### Nouvelle section « Garder actif » (Réglages manuels)
+
+- « **Carte réseau toujours active** » : Windows ne peut plus mettre ta carte réseau en veille, et ses économies d'énergie (EEE, Green Ethernet) sont coupées. Aucun gain de FPS ni de ping prouvé, mais ça évite les rares coupures liées à la veille.
+- « **Périphériques USB toujours actifs** » : la veille sélective USB est coupée sur le plan actif. Évite qu'une souris, un clavier ou un micro se déconnecte. Aucun gain de FPS.
+- Cochés par défaut sur un PC fixe, décochés sur un portable (batterie). Jamais dans le mode Recommandé. Annulables avec « Tout annuler ».
+- Si une ancienne version avait coupé les économies d'énergie de la carte réseau, la ligne s'affiche maintenant dans « Garder actif ».
 
 ### Alimentation : le réglage officiel de Windows
 
@@ -34,7 +41,7 @@ Unpark ne garde que le **mode Recommandé** et les réglages Windows à l'effet 
 
 ### Nouveau : « Ce qu'Unpark ne fait pas »
 
-Dans Paramètres et sur unpark.fr/ne-fait-pas : 23 tweaks connus et pourquoi Unpark ne les fait pas (services coupés, désinstallations, SysMain, timer resolution, ISLC, HPET et bcdedit, C-states coupés dans le BIOS, « BIOS optimisés », Nagle, SystemResponsiveness, priorité temps réel, FilterKeys, MSI mode, nettoyeurs de registre, plans d'alimentation personnalisés et « miracles », « Performances maximales » NVIDIA en global, OS custom…).
+Dans Paramètres et sur unpark.fr/ne-fait-pas : 23 tweaks connus et pourquoi Unpark ne les fait pas (services coupés, désinstallations, SysMain, timer resolution, ISLC, HPET et bcdedit, C-states coupés dans le BIOS, « BIOS optimisés », Nagle, SystemResponsiveness, priorité temps réel, FilterKeys, MSI mode, nettoyeurs de registre, plans d'alimentation personnalisés et « miracles », « Performances maximales » NVIDIA en global, OS custom, gain de ping ou de FPS promis pour la carte réseau ou l'USB…).
 
 ### Nouveaux noms
 

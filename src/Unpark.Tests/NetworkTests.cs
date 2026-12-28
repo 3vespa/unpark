@@ -23,10 +23,20 @@ public sealed class FakeNetworkApi : INetworkApi
     public bool? Metered { get; set; }
     public bool? IsMetered() => Metered;
 
-    public void SetAdvancedProperties(string adapterGuid, IReadOnlyList<(string Keyword, string Value)> values)
+    /// <summary>« Autoriser l'ordinateur à éteindre ce périphérique » par carte (absente = non lisible).</summary>
+    public Dictionary<string, bool> TurnOff { get; } = [];
+    public List<(string Guid, bool Allow)> TurnOffCalls { get; } = [];
+    public IReadOnlyDictionary<string, bool> TurnOffAllowed() => TurnOff;
+
+    public void SetAdvancedProperties(string adapterGuid, IReadOnlyList<(string Keyword, string Value)> values, bool? allowTurnOff = null)
     {
         if (FailSet) throw new InvalidOperationException("Windows a refusé (simulé)");
         Calls.Add((adapterGuid, values.ToList()));
+        if (allowTurnOff is bool allow)
+        {
+            TurnOffCalls.Add((adapterGuid, allow));
+            TurnOff[adapterGuid] = allow;
+        }
         foreach (var (k, v) in values)
         {
             var i = Properties.FindIndex(p => p.AdapterGuid == adapterGuid && p.Keyword == k);

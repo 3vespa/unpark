@@ -52,6 +52,8 @@ public sealed class AppServices
         // v1.7.0 : plan Équilibré + mode « Meilleures performances » sur secteur, sur tous les PC ; Mode frais en option sur portable.
         PowerMode = new PowerModeSetting(Context, Power, Commands);
         CoolMode = new CoolModeSetting(Context, Power, Commands);
+        // « Garder actif » (v1.7.0) : veille sélective USB du plan actif coupée (la carte réseau est dans les réglages réseau).
+        UsbAlwaysOn = new UsbAlwaysOnSetting(Context, Power, Commands);
         var systemUi = new WindowsSystemUiApi();
         Network = new WindowsNetworkApi(Commands);
         // Réglages réseau (économies d'énergie de la carte, Wi-Fi, envoi P2P des mises à jour) : sur la page Gaming et dans le Gaming en 1 clic.
@@ -84,7 +86,7 @@ public sealed class AppServices
         RetiredMaximal = Unpark.Core.Modes.MaximalSettings.Create(Context, services, Power, Commands,
             new Unpark.Core.Modes.MaximalEnvironment(WindowsVersionInfo.Read(Registry).Build, () => DeviceFormAsync().GetAwaiter().GetResult().IsLaptop,
                 privacyEnv.EdgeInstalled, () => DeviceFormAsync().GetAwaiter().GetResult().ModernStandby), systemUi);
-        Engine = new SettingsEngine(Context, [PowerPlan, PortablePlan, PowerMode, CoolMode, .. Gaming, .. Privacy, .. legacy, ScheduledOptimization, .. Defaults, .. RetiredMaximal], SettingsEngine.SystemLastBootUtc,
+        Engine = new SettingsEngine(Context, [PowerPlan, PortablePlan, PowerMode, CoolMode, UsbAlwaysOn, .. Gaming, .. Privacy, .. legacy, ScheduledOptimization, .. Defaults, .. RetiredMaximal], SettingsEngine.SystemLastBootUtc,
             id => id == LegacyDynamicAutostart.SettingId ? legacyDynamic : RefreshRate.Resolve(id) ?? Startup.Resolve(id),
             Paths.FailuresFile);
         Preferences = new PreferencesStore(Paths.PreferencesFile, Log);
@@ -152,6 +154,7 @@ public sealed class AppServices
     public UnparkPowerPlan PowerPlan { get; }
     public UnparkPowerPlan PortablePlan { get; }
     public PowerModeSetting PowerMode { get; }
+    public UsbAlwaysOnSetting UsbAlwaysOn { get; }
     public CoolModeSetting CoolMode { get; }
     public IReadOnlyList<ISetting> Gaming { get; }
     public INetworkApi Network { get; }
