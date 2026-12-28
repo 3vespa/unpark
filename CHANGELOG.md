@@ -2,7 +2,7 @@
 
 Les versions précédentes sont décrites dans les notes des releases GitHub (3vespa/unpark).
 
-## 1.7.0 (version de test, non publiée)
+## 1.7.0 (publiée le 28/12/2026)
 
 ### Nouvelle ligne : « Ton PC bien réglé, rien d'autre »
 
