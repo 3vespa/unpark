@@ -34,7 +34,7 @@ Unpark ne garde que le **mode Recommandé** et les réglages Windows à l'effet 
 
 ### Nouveau : « Ce qu'Unpark ne fait pas »
 
-Dans Paramètres et sur unpark.fr/ne-fait-pas : 21 tweaks connus et pourquoi Unpark ne les fait pas (services coupés, désinstallations, SysMain, timer resolution, ISLC, HPET et bcdedit, Nagle, SystemResponsiveness, priorité temps réel, FilterKeys, MSI mode, nettoyeurs de registre, plans d'alimentation personnalisés et « miracles », « Performances maximales » NVIDIA en global, OS custom…).
+Dans Paramètres et sur unpark.fr/ne-fait-pas : 23 tweaks connus et pourquoi Unpark ne les fait pas (services coupés, désinstallations, SysMain, timer resolution, ISLC, HPET et bcdedit, C-states coupés dans le BIOS, « BIOS optimisés », Nagle, SystemResponsiveness, priorité temps réel, FilterKeys, MSI mode, nettoyeurs de registre, plans d'alimentation personnalisés et « miracles », « Performances maximales » NVIDIA en global, OS custom…).
 
 ### Nouveaux noms
 

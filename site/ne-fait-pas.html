@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ce qu'Unpark ne fait pas — Unpark</title>
-  <meta name="description" content="Les « astuces » d'optimisation de Windows qu'Unpark refuse, et pourquoi : services coupés, désinstallations, timer resolution, HPET, Nagle, MSI mode, nettoyeurs de registre…">
+  <meta name="description" content="Les « astuces » d'optimisation de Windows qu'Unpark refuse, et pourquoi : services coupés, désinstallations, timer resolution, HPET, C-states, « BIOS optimisés », Nagle, MSI mode, nettoyeurs de registre…">
   <meta name="theme-color" content="#0F1115">
   <link rel="canonical" href="https://unpark.fr/ne-fait-pas">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -63,6 +63,16 @@
           <h2>HPET et commandes bcdedit (useplatformclock, disabledynamictick, tscsyncpolicy)</h2>
           <p class="muted"><em>« Une horloge plus précise. »</em></p>
           <p>Windows choisit déjà la meilleure horloge. Forcer HPET rend la lecture de l'heure plus coûteuse et peut faire baisser les FPS ; une erreur dans bcdedit peut empêcher Windows de démarrer.</p>
+        </article>
+        <article class="card">
+          <h2>Couper les C-states dans le BIOS</h2>
+          <p class="muted"><em>« Le processeur toujours réveillé, moins de latence. »</em></p>
+          <p>Aucun gain mesuré en jeu, parfois moins de 1 % low (le processeur boost moins), et plus de chauffe au repos. Windows réveille déjà les cœurs à temps.</p>
+        </article>
+        <article class="card">
+          <h2>Les « BIOS optimisés » (dizaines d'options coupées)</h2>
+          <p class="muted"><em>« Un BIOS réglé pour le jeu, prêt à flasher. »</em></p>
+          <p>Pas de gain mesuré, parfois des pertes, et des fonctions de sécurité désactivées (TPM, Démarrage sécurisé, virtualisation…) dont les anti-triche ont besoin. Un vrai gain dans le BIOS, c'est XMP / EXPO : le Diagnostic le vérifie.</p>
         </article>
         <article class="card">
           <h2>Nagle, TcpAckFrequency, TCPNoDelay</h2>

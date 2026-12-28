@@ -41,6 +41,12 @@ public static class NotDone
             "« Une horloge plus précise. »",
             "Windows choisit déjà la meilleure horloge. Forcer HPET rend la lecture de l'heure plus coûteuse et peut faire baisser les FPS ; " +
             "une erreur dans bcdedit peut empêcher Windows de démarrer."),
+        new("Couper les C-states dans le BIOS",
+            "« Le processeur toujours réveillé, moins de latence. »",
+            "Aucun gain mesuré en jeu, parfois moins de 1 % low (le processeur boost moins), et plus de chauffe au repos. Windows réveille déjà les cœurs à temps."),
+        new("Les « BIOS optimisés » (dizaines d'options coupées)",
+            "« Un BIOS réglé pour le jeu, prêt à flasher. »",
+            "Pas de gain mesuré, parfois des pertes, et des fonctions de sécurité désactivées (TPM, Démarrage sécurisé, virtualisation…) dont les anti-triche ont besoin. Un vrai gain dans le BIOS, c'est XMP / EXPO : le Diagnostic le vérifie."),
         new("Nagle, TcpAckFrequency, TCPNoDelay",
             "« Moins de ping. »",
             "Ces clés ne touchent que le TCP. Les jeux en ligne utilisent l'UDP, et ceux qui utilisent le TCP coupent déjà Nagle eux-mêmes."),
