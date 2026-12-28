@@ -49,6 +49,7 @@ public sealed class V171ServicesPageTests : IDisposable
     {
         Assert.StartsWith("Ce ne sont pas des réglages d'Unpark", WindowsDefaults.PageIntro);
         Assert.Contains("« Tout annuler » garde ensuite la valeur de Windows", WindowsDefaults.PageIntro);
+        Assert.EndsWith("Tu avais coupé un service exprès ? Tu peux le recouper toi-même dans Services (services.msc).", WindowsDefaults.PageIntro);
         // « Tout annuler » garde ces valeurs (choix du 10/12/2026) : aucun texte ne promet le contraire.
         foreach (var d in WindowsDefaults.Definitions) Assert.DoesNotContain("sait revenir en arrière", d.Explanation);
         Assert.DoesNotContain("Pour revenir à l'ancienne valeur : Réglages recommandés → Tout annuler", Read("Unpark", "ViewModels", "DiagnosticViewModel.cs"));

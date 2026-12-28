@@ -158,7 +158,8 @@ public static class WindowsDefaults
     /// </summary>
     public const string PageIntro =
         "Ce ne sont pas des réglages d'Unpark : ces valeurs ont été changées par un autre outil ou par une version modifiée de Windows. " +
-        "« Remettre par défaut » remet la valeur de Windows, après avoir sauvegardé l'ancienne. « Tout annuler » garde ensuite la valeur de Windows.";
+        "« Remettre par défaut » remet la valeur de Windows, après avoir sauvegardé l'ancienne. « Tout annuler » garde ensuite la valeur de Windows. " +
+        "Tu avais coupé un service exprès ? Tu peux le recouper toi-même dans Services (services.msc).";
 
     /// <summary>Titre court et une seule phrase (ce qui ne marche plus quand c'est changé), pour la page Services Windows.</summary>
     public sealed record ShortLabel(string Title, string Effect);
