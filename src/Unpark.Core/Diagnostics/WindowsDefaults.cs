@@ -32,7 +32,7 @@ public sealed record DefaultDefinition(
 /// gestion radio, Windows Search), Prefetch coupé, maintenance automatique coupée, priorités « Games » du MMCSS, délais d'arrêt et
 /// fermeture forcée des applis. En simple information (sans effet mesurable, sans danger) : Nagle, Network Throttling, SvcHostSplitThresholdInKB.
 /// Unpark n'écrit aucune de ces valeurs dans ses réglages : il ne fait que les détecter, et les remettre à la valeur de Windows sur demande
-/// (sauvegarde avant, relecture après, « Tout annuler » remet la valeur d'avant). Jamais de service désactivé : la seule valeur écrite
+/// (sauvegarde avant, relecture après ; « Tout annuler » garde la valeur de Windows, choix du 10/12/2026). Jamais de service désactivé : la seule valeur écrite
 /// pour un service est son type de démarrage d'origine dans Windows, par le gestionnaire de services (ChangeServiceConfig, comme « sc config »).
 /// </summary>
 public static class WindowsDefaults
@@ -42,11 +42,11 @@ public static class WindowsDefaults
 
     private const string NotUnpark =
         " Ce n'est pas un réglage d'Unpark : il vient d'un autre outil ou d'une version modifiée de Windows. " +
-        "« Remettre par défaut » remet la valeur de Windows (sauvegardée avant, « Tout annuler » sait revenir en arrière).";
+        "« Remettre par défaut » remet la valeur de Windows (l'ancienne est sauvegardée avant).";
 
     private const string NoEffectText =
         " Réglage sans effet mesurable, modifié par un autre outil : il ne casse rien, ce n'est pas compté comme un problème. " +
-        "« Remettre par défaut » remet la valeur de Windows (sauvegardée avant, « Tout annuler » sait revenir en arrière).";
+        "« Remettre par défaut » remet la valeur de Windows (l'ancienne est sauvegardée avant).";
 
     private const int ServiceDisabled = 4;
     private const int ServiceManual = 3;
@@ -151,6 +151,39 @@ public static class WindowsDefaults
     public static bool IsDefault(IRegistry registry, DefaultDefinition d) => d.ValuesIn(registry).All(v => v.IsFine(registry.Get(v.Path)));
 
     public static DefaultDefinition? Find(string id) => Definitions.FirstOrDefault(d => d.Id == id);
+
+    /// <summary>
+    /// Page Réglages manuels → Services Windows (v1.7.1) : phrase commune, affichée une seule fois en haut de la page. « Tout annuler »
+    /// garde ces valeurs de Windows (choix du 10/12/2026) : le texte ne promet pas de retour en arrière.
+    /// </summary>
+    public const string PageIntro =
+        "Ce ne sont pas des réglages d'Unpark : ces valeurs ont été changées par un autre outil ou par une version modifiée de Windows. " +
+        "« Remettre par défaut » remet la valeur de Windows, après avoir sauvegardé l'ancienne. « Tout annuler » garde ensuite la valeur de Windows.";
+
+    /// <summary>Titre court et une seule phrase (ce qui ne marche plus quand c'est changé), pour la page Services Windows.</summary>
+    public sealed record ShortLabel(string Title, string Effect);
+
+    private static readonly Dictionary<string, ShortLabel> Labels = new()
+    {
+        [IdPrefix + "service-dps"] = new("Service de diagnostic", "Coupé : Windows ne détecte plus les problèmes, et les utilitaires de résolution ne marchent plus."),
+        [IdPrefix + "service-spooler"] = new("Spouleur d'impression", "Coupé : plus aucune impression, même « Microsoft Print to PDF »."),
+        [IdPrefix + "service-sysmain"] = new("SysMain", "Coupé : les programmes que tu utilises souvent démarrent plus lentement."),
+        [IdPrefix + "service-rmsvc"] = new("Gestion radio", "Coupé : le mode Avion et les boutons Wi-Fi et Bluetooth peuvent ne plus marcher."),
+        [IdPrefix + "service-wsearch"] = new("Windows Search", "Coupé ou en manuel : la recherche du menu Démarrer et de l'Explorateur devient lente ou incomplète."),
+        [IdPrefix + "prefetch"] = new("Prefetch", "Coupé : les programmes que tu utilises démarrent plus lentement."),
+        [IdPrefix + "maintenance"] = new("Maintenance automatique", "Coupée : Windows ne fait plus son entretien (TRIM des SSD, mises à jour des applis, analyses de sécurité)."),
+        [IdPrefix + "mmcss-jeux"] = new("Priorités « Games » (MMCSS)", "Modifiées : le son peut grésiller et le reste du PC ralentir pendant le jeu."),
+        [IdPrefix + "delais-arret"] = new("Délais d'arrêt", "Raccourcis : à l'arrêt, les programmes sont fermés sans avoir le temps d'enregistrer."),
+        [GameBarId] = new("Enregistrement de la Game Bar", "Activé : quelques % de FPS et des écritures sur le disque en plus pendant le jeu."),
+        [IdPrefix + "nagle"] = new("Nagle", "Modifié : aucun effet sur le ping en jeu, et rien ne casse."),
+        [IdPrefix + "network-throttling"] = new("Network Throttling", "Modifié : aucun effet mesurable sur le ping ni sur les FPS, et rien ne casse."),
+        [IdPrefix + "svchost-split"] = new("Regroupement des services", "Modifié : un service qui plante peut en entraîner d'autres avec lui."),
+        [DeliveryInternetId] = new("Envoi des mises à jour", "Sur « PC sur Internet » : ta connexion envoie des mises à jour à des PC inconnus."),
+        [WindowedGamesId] = new("Jeux en fenêtré", "Coupées : les jeux en fenêtré gardent l'ancien mode d'affichage, avec plus de retard."),
+    };
+
+    /// <summary>Titre court et phrase d'un élément « Valeur de Windows », ou null si l'identifiant est inconnu.</summary>
+    public static ShortLabel? Label(string id) => Labels.GetValueOrDefault(id);
 
     /// <summary>
     /// Un réglage réversible par modification détectable (bouton « Remettre par défaut » et « Tout annuler »). Les types de démarrage des

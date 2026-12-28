@@ -10,9 +10,9 @@
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0" Margin="0,0,20,0">
                 <WrapPanel>
-                    <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,0,12,0" />
+                    <TextBlock Text="{Binding DisplayName}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,0,12,0" />
                     <Border CornerRadius="4" Padding="8,1" Margin="0,2,8,0" BorderThickness="1"
-                            Visibility="{Binding HasBadge, Converter={StaticResource BoolToVis}}">
+                            Visibility="{Binding ShowBadge, Converter={StaticResource BoolToVis}}">
                         <Border.Style>
                             <Style TargetType="Border">
                                 <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
@@ -30,7 +30,7 @@
                         <TextBlock Text="Redémarrage requis" FontSize="11" FontWeight="SemiBold" Foreground="#1A1200" />
                     </Border>
                 </WrapPanel>
-                <TextBlock Text="{Binding Description}" Style="{StaticResource DimText}" Margin="0,4,0,0" />
+                <TextBlock Text="{Binding DisplayDescription}" Style="{StaticResource DimText}" Margin="0,4,0,0" />
                 <TextBlock Text="{Binding Note}" Style="{StaticResource BodyText}" Foreground="{StaticResource WarnBrush}" FontSize="12" Margin="0,4,0,0"
                            Visibility="{Binding Note, Converter={StaticResource NullToCollapsed}}" />
                 <TextBlock Text="{Binding Failure}" Style="{StaticResource BodyText}" Foreground="{StaticResource DangerBrush}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
@@ -54,7 +54,11 @@
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <!-- Services Windows (v1.7.1) : un seul bouton, jamais d'« Annuler » ; « Remis par Unpark » s'affiche dans l'état. -->
+                <Button Content="Remettre par défaut" Style="{StaticResource AccentButton}" Command="{Binding ApplyCommand}" Padding="16,8"
+                        HorizontalAlignment="Right" IsEnabled="{Binding IsAvailable}"
+                        Visibility="{Binding NeedsDefault, Converter={StaticResource BoolToVis}}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Visibility="{Binding ShowApplyRevert, Converter={StaticResource BoolToVis}}">
                     <Button Content="Appliquer" Style="{StaticResource AccentButton}" Command="{Binding ApplyCommand}" Padding="16,8" Margin="0,0,8,0"
                             IsEnabled="{Binding IsAvailable}" />
                     <Button Content="Annuler" Command="{Binding RevertCommand}" Padding="16,8" IsEnabled="{Binding HasBackup}" />

@@ -54,7 +54,8 @@
 
         <!-- Recherche et filtre -->
         <DockPanel Margin="0,20,0,0">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0"
+                        Visibility="{Binding ShowFilters, Converter={StaticResource BoolToVis}}">
                 <RadioButton Content="Tous" Style="{StaticResource Chip}" GroupName="TweakFilter" IsChecked="{Binding FilterAll}" />
                 <RadioButton Content="Recommandés" Style="{StaticResource Chip}" GroupName="TweakFilter" IsChecked="{Binding FilterRecommended}" />
                 <RadioButton Content="Optionnels" Style="{StaticResource Chip}" GroupName="TweakFilter" IsChecked="{Binding FilterOptional}" />
@@ -116,6 +117,8 @@
                 </Button>
                 <Button DockPanel.Dock="Right" Content="Appliquer les recommandés" Style="{StaticResource AccentButton}" Command="{Binding ApplyRecommendedCommand}"
                         Visibility="{Binding CanApplyRecommended, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center" />
+                <Button DockPanel.Dock="Right" Content="Tout remettre par défaut" Style="{StaticResource AccentButton}" Command="{Binding RestoreAllCommand}"
+                        Visibility="{Binding CanRestoreAll, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center" Margin="12,0,0,0" />
                 <StackPanel>
                     <TextBlock Text="{Binding DetailTitle}" Style="{StaticResource SectionText}" />
                     <TextBlock Text="{Binding DetailSummary}" Style="{StaticResource DimText}" FontSize="12" TextWrapping="Wrap" />

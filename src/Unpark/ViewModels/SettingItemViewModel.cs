@@ -33,6 +33,21 @@ public sealed partial class SettingItemViewModel : ObservableObject
     public Unpark.Core.Modes.SettingTheme Theme { get; }
     public bool Recommended { get; }
     public string BadgeText => Recommended ? "Recommandé" : "Optionnel";
+
+    // ---------- v1.7.1 : page Services Windows (valeurs de Windows changées par un autre outil) ----------
+
+    /// <summary>Élément « Valeur de Windows » : titre court, une phrase, un seul bouton « Remettre par défaut », pas d'« Annuler ».</summary>
+    public bool IsWindowsDefault => HasBadge && Theme == Unpark.Core.Modes.SettingTheme.WindowsServices;
+    private Unpark.Core.Diagnostics.WindowsDefaults.ShortLabel? Label =>
+        IsWindowsDefault ? Unpark.Core.Diagnostics.WindowsDefaults.Label(Setting.Id) : null;
+    public string DisplayName => Label?.Title ?? Name;
+    public string DisplayDescription => Label?.Effect ?? Description;
+    public bool ShowBadge => HasBadge && !IsWindowsDefault;
+    public bool ShowApplyRevert => !IsWindowsDefault;
+    /// <summary>Encore changé par un autre outil (ou échec) : bouton « Remettre par défaut ».</summary>
+    public bool NeedsDefault => IsWindowsDefault && !IsLoading && !IsApplied;
+    /// <summary>Remis à la valeur de Windows par Unpark (sauvegarde présente) : petite mention, sans bouton.</summary>
+    public bool IsRestoredByUnpark => IsWindowsDefault && IsApplied && HasBackup;
     public string ThemeTitle => Unpark.Core.Modes.SettingCatalog.Title(Theme);
     /// <summary>Sous-groupe (Confidentialité : « Général », « Autorisations des applis »…), ou null.</summary>
     public string? Group { get; }
@@ -41,6 +56,7 @@ public sealed partial class SettingItemViewModel : ObservableObject
     public bool Matches(string query) =>
         query.Length == 0
         || Name.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+        || DisplayName.Contains(query, StringComparison.CurrentCultureIgnoreCase)
         || Description.Contains(query, StringComparison.CurrentCultureIgnoreCase)
         || ThemeTitle.Contains(query, StringComparison.CurrentCultureIgnoreCase)
         || (Group?.Contains(query, StringComparison.CurrentCultureIgnoreCase) ?? false);
@@ -63,11 +79,17 @@ public sealed partial class SettingItemViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsFailed))]
     private string? _failure;
     public bool IsFailed => Failure is not null;
-    [ObservableProperty] private bool _isApplied;
-    [ObservableProperty] private bool _hasBackup;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NeedsDefault), nameof(IsRestoredByUnpark))]
+    private bool _isApplied;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRestoredByUnpark))]
+    private bool _hasBackup;
 
     /// <summary>Première lecture de l'état en cours (petit texte « Lecture… » à la place de l'état).</summary>
-    [ObservableProperty] private bool _isLoading = true;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NeedsDefault))]
+    private bool _isLoading = true;
     private int _refreshVersion;
 
     /// <summary>Relit l'état du réglage hors du fil de l'interface (registre, plan d'alimentation, WMI…), puis l'affiche.</summary>
@@ -92,6 +114,8 @@ public sealed partial class SettingItemViewModel : ObservableObject
                 : IsApplied ? "Déjà réglé ainsi sur ce PC"
                 : HasBackup ? "Modifié depuis (ré-appliquer ou annuler)"
                 : "Pas appliqué";
+            if (IsWindowsDefault)
+                StatusText = IsApplied && HasBackup ? "Remis par Unpark" : IsApplied ? "Valeur de Windows" : "Changé par un autre outil";
             UnavailableReason = state.Reason;
             if (UnavailableReason is not null && !HasBackup) StatusText = "Indisponible sur ce PC";
             Failure = state.Failure;

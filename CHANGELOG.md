@@ -2,6 +2,16 @@
 
 Les versions précédentes sont décrites dans les notes des releases GitHub (3vespa/unpark).
 
+## 1.7.1 (version de test, non publiée)
+
+### Réglages manuels → Services Windows plus clair
+
+- La page ne montre plus que les **éléments qui ne sont pas à la valeur de Windows** (services, Prefetch, maintenance automatique, délais d'arrêt…). S'il n'y en a aucun : une seule ligne « ✅ Tout est à la valeur de Windows ».
+- Chaque ligne a un **titre court** (ex. « Spouleur d'impression ») et **une seule phrase** : ce qui ne marche plus quand c'est changé. L'explication commune est affichée une seule fois, en haut de la page.
+- Un bouton **« Remettre par défaut »** par ligne, et **« Tout remettre par défaut »** en haut. Plus de bouton « Annuler » sur cette page.
+- Un élément remis par Unpark affiche simplement « Remis par Unpark ».
+- Textes corrigés : « Tout annuler » garde ces valeurs de Windows (c'est le cas depuis la 1.6.0) ; le Diagnostic ne dit plus le contraire.
+
 ## 1.7.0 (publiée le 28/12/2026)
 
 ### Nouvelle ligne : « Ton PC bien réglé, rien d'autre »

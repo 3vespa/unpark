@@ -54,10 +54,12 @@ public sealed partial class TweaksViewModel : PageViewModel
     public ObservableCollection<SettingItemViewModel> Visible { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowCards), nameof(ShowDetail), nameof(DetailTitle), nameof(DetailSummary), nameof(Tool), nameof(CanApplyRecommended))]
+    [NotifyPropertyChangedFor(nameof(ShowCards), nameof(ShowDetail), nameof(DetailTitle), nameof(DetailSummary), nameof(Tool), nameof(CanApplyRecommended),
+        nameof(IsServicesPage), nameof(ShowFilters))]
     private TweakCardViewModel? _openCard;
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowCards), nameof(ShowDetail), nameof(DetailTitle), nameof(DetailSummary), nameof(CanApplyRecommended))]
+    [NotifyPropertyChangedFor(nameof(ShowCards), nameof(ShowDetail), nameof(DetailTitle), nameof(DetailSummary), nameof(CanApplyRecommended),
+        nameof(IsServicesPage), nameof(ShowFilters))]
     private string _query = "";
     /// <summary>Filtre : 0 tous, 1 recommandés, 2 optionnels.</summary>
     [ObservableProperty] private int _filter;
@@ -67,7 +69,17 @@ public sealed partial class TweaksViewModel : PageViewModel
     public bool ShowCards => OpenCard is null && !Searching;
     public bool ShowDetail => !ShowCards;
     public string DetailTitle => Searching ? $"Résultats pour « {Query.Trim()} »" : OpenCard?.Title ?? "";
-    public string DetailSummary => Searching ? "Tous les thèmes." : OpenCard?.Summary ?? "";
+    public string DetailSummary => Searching ? "Tous les thèmes." : IsServicesPage ? Unpark.Core.Diagnostics.WindowsDefaults.PageIntro : OpenCard?.Summary ?? "";
+
+    /// <summary>
+    /// v1.7.1 : page Services Windows (et autres « Valeurs de Windows » : Prefetch, maintenance…). Seuls les éléments qui ne sont pas à la
+    /// valeur de Windows sont listés (plus ceux remis par Unpark, avec une mention) ; sinon une seule ligne « Tout est à la valeur de Windows ».
+    /// </summary>
+    public bool IsServicesPage => !Searching && OpenCard?.Key == nameof(SettingTheme.WindowsServices);
+    public const string AllDefaultText = "✅ Tout est à la valeur de Windows";
+    /// <summary>Filtre Recommandés / Optionnels : sans objet sur la page Services Windows.</summary>
+    public bool ShowFilters => !IsServicesPage;
+    [ObservableProperty] private bool _canRestoreAll;
     public PageViewModel? Tool => Searching ? null : OpenCard?.Tool;
     public bool CanApplyRecommended => !Searching && OpenCard is not null && Visible.Any(i => i.Recommended);
     public bool FilterAll { get => Filter == 0; set { if (value) Filter = 0; } }
@@ -130,7 +142,6 @@ public sealed partial class TweaksViewModel : PageViewModel
         {
             S.Log.Error("Réglages manuels : lecture du catalogue impossible", e);
         }
-        UpdateVisible();
         await RefreshAsync();
     }
 
@@ -141,21 +152,51 @@ public sealed partial class TweaksViewModel : PageViewModel
         {
             var items = _all.Where(i => i.Theme.ToString() == card.Key).ToList();
             card.CountText = card.IsTool ? TweakCardViewModel.ToolLabel
-                : items.Count == 0 ? "" : $"{items.Count(i => i.IsApplied)} sur {items.Count} en place";
+                : items.Count == 0 ? ""
+                : card.Key == nameof(SettingTheme.WindowsServices)
+                    ? items.Count(i => !i.IsApplied) is var n and > 0 ? $"{n} à remettre par défaut" : "Tout est à la valeur de Windows"
+                : $"{items.Count(i => i.IsApplied)} sur {items.Count} en place";
         }
+        UpdateVisible(); // la page Services Windows dépend de l'état relu
     }
 
     private void UpdateVisible()
     {
         var q = Query.Trim();
         var items = _all.Where(i => Searching ? i.Matches(q) : OpenCard is not null && i.Theme.ToString() == OpenCard.Key)
-            .Where(i => Filter switch { 1 => i.Recommended, 2 => !i.Recommended, _ => true })
+            .Where(i => IsServicesPage || Filter switch { 1 => i.Recommended, 2 => !i.Recommended, _ => true })
+            // Valeurs de Windows : seulement ce qui n'est pas à la valeur de Windows, et ce qu'Unpark a remis (mention, sans bouton).
+            .Where(i => !i.IsWindowsDefault || (!i.IsLoading && (!i.IsApplied || i.HasBackup)))
+            .OrderBy(i => Searching ? (int)i.Theme : 0).ThenBy(i => i.IsRestoredByUnpark).ThenByDescending(i => i.Recommended)
             .OrderBy(i => Searching ? (int)i.Theme : 0).ThenByDescending(i => i.Recommended)
             .ToList();
         Visible.Clear();
         foreach (var i in items) Visible.Add(i);
-        EmptyText = items.Count > 0 || Tool is not null ? "" : Searching ? "Aucun réglage ne correspond à cette recherche." : "Aucun réglage dans ce filtre.";
+        CanRestoreAll = IsServicesPage && items.Any(i => i.NeedsDefault && i.IsAvailable);
+        EmptyText = IsServicesPage
+            ? (_all.Any(i => i.IsWindowsDefault && i.IsLoading) ? "Lecture…" : items.Any(i => i.NeedsDefault) ? "" : AllDefaultText)
+            : items.Count > 0 || Tool is not null ? "" : Searching ? "Aucun réglage ne correspond à cette recherche." : "Aucun réglage dans ce filtre.";
         OnPropertyChanged(nameof(CanApplyRecommended));
+    }
+
+    /// <summary>« Tout remettre par défaut » (page Services Windows) : chaque élément encore changé par un autre outil, en un seul lot.</summary>
+    [RelayCommand]
+    private async Task RestoreAllAsync()
+    {
+        await _init;
+        await Task.WhenAll(Visible.Select(i => i.RefreshAsync()));
+        var todo = Visible.Where(i => i.NeedsDefault && i.IsAvailable).ToList();
+        if (todo.Count == 0)
+        {
+            Dialogs.Info(AllDefaultText + ".");
+            UpdateVisible();
+            return;
+        }
+        if (!Dialogs.Confirm($"Remettre la valeur de Windows pour {todo.Count} élément(s) ?\n\n" + string.Join("\n", todo.Select(i => "• " + i.DisplayName)) +
+                             "\n\nL'ancienne valeur est sauvegardée avant. « Tout annuler » garde ensuite la valeur de Windows."))
+            return;
+        await SafetyFlow.ApplyManyAsync(todo.Select(i => i.Setting).ToList());
+        await RefreshAsync();
     }
 
     [RelayCommand]

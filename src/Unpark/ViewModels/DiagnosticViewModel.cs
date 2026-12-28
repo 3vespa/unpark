@@ -168,7 +168,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
 
     /// <summary>
     /// Remet la valeur de Windows changée par un autre optimiseur : sauvegarde, écriture, relecture (récapitulatif habituel en cas d'échec).
-    /// « Tout annuler » remet ensuite la valeur d'avant si besoin.
+    /// « Tout annuler » garde ensuite la valeur de Windows (choix du 10/12/2026).
     /// </summary>
     private async Task RestoreDefaultAsync(RestoreDefaultAction action)
     {
@@ -179,7 +179,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
         Status = DiagStatus.Green;
         Value = action.Done ?? "Valeur de Windows remise";
         Explanation = "Remise par Unpark" + (setting.RequiresRestart ? " : redémarre le PC pour qu'elle prenne effet" : "") +
-                      ". Pour revenir à l'ancienne valeur : Réglages recommandés → Tout annuler.";
+                      ". L'ancienne valeur est sauvegardée ; « Tout annuler » garde la valeur de Windows.";
         Action = null;
         _changed();
     }
