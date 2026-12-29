@@ -12,6 +12,25 @@ Les versions précédentes sont décrites dans les notes des releases GitHub (3v
 - Un élément remis par Unpark affiche simplement « Remis par Unpark ». Pour revenir en arrière, la page le dit en haut : « Tu avais coupé un service exprès ? Tu peux le recouper toi-même dans Services (services.msc). »
 - Textes corrigés : « Tout annuler » garde ces valeurs de Windows (c'est le cas depuis la 1.6.0) ; le Diagnostic ne dit plus le contraire.
 
+### Nouvel outil « Réparer Windows » (Réglages manuels)
+
+- Vérifie et répare Windows avec ses **outils officiels**, en administrateur :
+  1. **Vérification rapide** de l'image de Windows (`DISM /CheckHealth`, quelques secondes) ;
+  2. **Réparation de l'image** (`DISM /RestoreHealth`, 10 à 20 minutes, avec Internet), **seulement si** la vérification rapide trouve un problème ;
+  3. **Fichiers système** (`sfc /scannow`) ;
+  4. **Disque** (`chkdsk C: /scan`) : lecture seule, sans redémarrage ni réparation forcée.
+- **Console intégrée** au style d'Unpark, sans fenêtre noire : le texte défile en direct, avec l'étape en cours, le pourcentage de DISM et de sfc et le temps écoulé. Les accents s'affichent bien (sfc écrit en UTF-16, chkdsk dans la page de codes de la console). Bouton « Copier le journal ».
+- **Résumé en langage simple** pour chaque étape : « Rien trouvé », « Problèmes réparés » ou « Impossible de réparer », avec quoi faire ensuite (redémarrer et relancer, ou réinstaller Windows en gardant ses fichiers).
+- Si sfc n'arrive pas à tout réparer alors que l'image n'a pas été réparée : bouton « Réparer l'image, puis revérifier ».
+- Si chkdsk trouve des erreurs : bouton « Réparer le disque au prochain redémarrage… » (`chkdsk C: /f`), **avec confirmation, jamais automatique**. Unpark répond seulement « oui » à la question de chkdsk ; rien ne redémarre. `Repair-Volume` n'a pas été retenu : la documentation de Microsoft ne dit pas qu'il programme la réparation du disque de Windows au redémarrage.
+- Règles :
+  - avertissement avant de lancer (durée, ne pas éteindre le PC, on peut continuer à l'utiliser, mais pas jouer) ;
+  - **refusé si un jeu est ouvert** (même règle que le Test de latence) ;
+  - **pas d'annulation** pendant une commande : « Masquer » (la réparation continue, un bandeau permet de revenir) et « Arrêter après cette étape » ;
+  - Unpark refuse de se fermer ou de se mettre à jour pendant une réparation ;
+  - **rien n'est envoyé** et aucune autre commande ne peut être lancée (liste fermée, un test le vérifie).
+- Le **Diagnostic** propose « Réparer Windows » sur les écrans bleus et quand beaucoup d'applis plantent.
+
 ## 1.7.0 (publiée le 28/12/2026)
 
 ### Nouvelle ligne : « Ton PC bien réglé, rien d'autre »

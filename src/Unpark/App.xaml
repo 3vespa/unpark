@@ -28,6 +28,9 @@
             <DataTemplate DataType="{x:Type vm:BiosToolViewModel}">
                 <v:BiosToolView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:RepairViewModel}">
+                <v:RepairView />
+            </DataTemplate>
             <DataTemplate DataType="{x:Type vm:InfoViewModel}">
                 <v:InfoView />
             </DataTemplate>

@@ -50,7 +50,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
     private DiagAction? _action;
 
     /// <summary>Bouton sur la ligne : correction directe (fréquence, pilote) ou page qui corrige.</summary>
-    public bool HasFix => Action is RefreshRateAction or DriverPageAction or MemoryIntegrityReenableAction or BufferbloatTestAction or MousePollingTestAction or RestoreDefaultAction or RevertLegacyAction or OpenBilanAction or OpenWebPageAction || (Action is null && _check.Fix != DiagFix.None);
+    public bool HasFix => Action is RefreshRateAction or DriverPageAction or MemoryIntegrityReenableAction or BufferbloatTestAction or MousePollingTestAction or RestoreDefaultAction or RevertLegacyAction or OpenBilanAction or OpenRepairAction or OpenWebPageAction || (Action is null && _check.Fix != DiagFix.None);
     public bool IsAccentFix => Action is RefreshRateAction or MemoryIntegrityReenableAction or RestoreDefaultAction or RevertLegacyAction;
     public string FixText => Action switch
     {
@@ -60,6 +60,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
         RestoreDefaultAction d => d.Label ?? "Remettre par défaut",
         RevertLegacyAction => "Remettre comme avant",
         OpenBilanAction => "Voir le Bilan",
+        OpenRepairAction => "Réparer Windows",
         OpenWebPageAction w => w.Label,
         BufferbloatTestAction => _tested ? "Refaire le test" : "Tester",
         MousePollingTestAction => _tested ? "Refaire le test" : "Tester (3 s)",
@@ -102,6 +103,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
             case RestoreDefaultAction d: _ = RestoreDefaultAsync(d); return;
             case RevertLegacyAction l: _ = RevertLegacyAsync(l); return;
             case OpenBilanAction: AppServices.Current.Navigate(typeof(BilanViewModel)); return;
+            case OpenRepairAction: AppServices.Current.OpenTweaks(TweaksViewModel.RepairKey); return;
             case OpenWebPageAction w: OpenWebPage(w.Url); return;
         }
         var s = AppServices.Current;

@@ -52,6 +52,15 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
+        // v1.7.1 : Réparer Windows en cours (DISM, sfc, chkdsk) : on ne coupe pas une réparation au milieu.
+        if (RepairViewModel.Running is not null)
+        {
+            AppServices.Current.Log.Info("Fermeture demandée pendant Réparer Windows : refusée");
+            Dialogs.Info("Réparer Windows est en cours. Attends la fin avant de fermer Unpark : on ne coupe pas une réparation au milieu.\n\n" +
+                         "Tu peux masquer la console et continuer à utiliser le PC.");
+            e.Cancel = true;
+            return;
+        }
         // Opération en cours (nettoyage, application de réglages…) : ne pas couper le processus au milieu. Le nettoyage du cache de
         // Windows Update, par exemple, arrête le service le temps de vider le dossier et le relance à la fin.
         if (AppServices.Current.IsBusy && DriveOptimizationViewModel.Running is null)

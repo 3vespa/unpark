@@ -34,6 +34,28 @@ public sealed partial class MainViewModel : ObservableObject
         s.BusyChanged += text => System.Windows.Application.Current.Dispatcher.Invoke(() => BusyText = text);
         s.BusyStopChanged += stop => System.Windows.Application.Current.Dispatcher.Invoke(() => BusyStop = stop);
         RefreshRestart();
+        RepairViewModel.RunningChanged += RefreshRepairBanner;
+    }
+
+    /// <summary>Bandeau « Réparation de Windows en cours » (v1.7.1) : quand la console est masquée ou qu'une autre page est affichée.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowRepairBanner))]
+    private string? _repairBanner;
+    public bool ShowRepairBanner => RepairBanner is not null;
+
+    private void RefreshRepairBanner()
+    {
+        var repair = RepairViewModel.Running;
+        var onScreen = repair is { ConsoleHidden: false } && CurrentPage is TweaksViewModel { OpenCard.Key: TweaksViewModel.RepairKey };
+        RepairBanner = repair is null || onScreen ? null : repair.BannerText;
+    }
+
+    [RelayCommand]
+    private void ShowRepair()
+    {
+        RepairViewModel.Running?.ShowCommand.Execute(null);
+        AppServices.Current.OpenTweaks(TweaksViewModel.RepairKey);
+        RefreshRepairBanner();
     }
 
     /// <summary>Bandeau des mises à jour (en haut, comme celui du redémarrage).</summary>
@@ -101,6 +123,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         CurrentPage = value.Value;
         CurrentPage.OnNavigatedTo();
+        RefreshRepairBanner();
     }
 
     /// <summary>Clic sur l'entrée du menu de la page déjà affichée (la sélection ne change pas) : même effet qu'y revenir.</summary>

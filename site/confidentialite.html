@@ -56,6 +56,9 @@
       </ul>
       <p>Ces services voient ton adresse IP, comme pour toute connexion. Le résultat reste sur ton PC.</p>
 
+      <h2>Réparer Windows : seulement quand tu le lances</h2>
+      <p>À partir de la v1.7.1, l'outil « Réparer Windows » (Réglages manuels) lance seulement les outils de Windows : DISM, sfc et chkdsk. Unpark n'envoie rien. Si la vérification rapide trouve un problème, DISM répare l'image de Windows en téléchargeant les fichiers abîmés depuis Windows Update (serveurs de Microsoft), comme le ferait Windows lui-même. Le journal reste sur ton PC, sauf si tu le copies.</p>
+
       <h2>Partage d'un rapport : seulement si tu le demandes</h2>
       <p>À partir de la v1.4.0, le bouton <strong>« Partager le rapport »</strong> du Diagnostic ouvre une fenêtre qui montre exactement ce qui sera envoyé,
         avec trois cases séparées. <strong>Rien ne part tant que tu n'as pas cliqué sur « Envoyer ».</strong></p>
@@ -101,7 +104,7 @@
         <p>Unpark sends no data without the user's consent: no accounts, no background usage statistics, no ads. It connects automatically only for the update check (enabled by default, can be turned off in Settings),
           which queries <code>api.github.com</code> for the latest release and downloads it from <code>github.com</code>. When the user runs the Diagnostic, it also measures the connection:
           ping to <code>1.1.1.1</code> and the router, connection time to Amazon Web Services data centres in Europe, and, only on request, a load test against <code>speed.cloudflare.com</code>.
-          Nothing about the user or the PC is sent by these measurements. Logs and diagnostics stay on the PC.</p>
+          Nothing about the user or the PC is sent by these measurements. From v1.7.1, the optional “Repair Windows” tool runs only the built-in Windows tools DISM, sfc and chkdsk; if a problem is found, DISM downloads replacement files from Windows Update (Microsoft servers). Logs and diagnostics stay on the PC.</p>
         <p>From v1.4.0, the user may choose to share a diagnostic report with the “Share the report” button, which shows a preview and three separate, opt-in choices:
           store the report online behind an unguessable, non-indexed private link; add the configuration and scores to Unpark statistics; list a reduced version
           (configuration and result colours only) on the public “latest reports” page. Nothing is sent before the user clicks “Send”. The PC name, user name, file paths, IP and MAC addresses, email addresses,

@@ -42,7 +42,8 @@ public static class StabilityRules
         {
             s.BugChecks > 0
                 ? new("Écrans bleus", DiagStatus.Red, $"{s.BugChecks}{Last(s.LastBugCheck)}",
-                    "Windows a planté (écran bleu). Causes fréquentes : overclock instable, pilote défectueux, RAM. Envoie le rapport sur Discord.")
+                    "Windows a planté (écran bleu). Causes fréquentes : overclock instable, pilote défectueux, RAM, fichiers de Windows abîmés " +
+                    "(« Réparer Windows » les vérifie). Envoie le rapport sur Discord.") { Action = new OpenRepairAction() }
                 : new("Écrans bleus", DiagStatus.Green, "Aucun", "Aucun écran bleu."),
             AppCrashes(s.AppCrashes),
             s.GpuDriverResets > 0
@@ -78,11 +79,13 @@ public static class StabilityRules
             return new("Plantages d'applis", DiagStatus.Orange, value,
                 $"Un jeu a planté ({Path.GetFileNameWithoutExtension(games[0].App)}) : vérifie ses fichiers dans le lanceur (Steam : Propriétés → Fichiers installés → " +
                 "Vérifier), mets à jour le pilote graphique et retire un overclock s'il y en a un.");
-        if (frequent.Count > 0 || crashes.Count >= 5)
+        if (crashes.Count >= 5)
             return new("Plantages d'applis", DiagStatus.Orange, value,
-                crashes.Count >= 5
-                    ? "Beaucoup d'applis différentes plantent : pense à la RAM (XMP trop poussé, voir aussi les erreurs WHEA) ou à un overclock instable."
-                    : $"{Path.GetFileNameWithoutExtension(frequent[0].App)} plante souvent : mets-la à jour ou réinstalle-la.");
+                "Beaucoup d'applis différentes plantent : pense à la RAM (XMP trop poussé, voir aussi les erreurs WHEA), à un overclock instable, " +
+                "ou à des fichiers de Windows abîmés (« Réparer Windows » les vérifie).") { Action = new OpenRepairAction() };
+        if (frequent.Count > 0)
+            return new("Plantages d'applis", DiagStatus.Orange, value,
+                $"{Path.GetFileNameWithoutExtension(frequent[0].App)} plante souvent : mets-la à jour ou réinstalle-la.");
         return new("Plantages d'applis", DiagStatus.Info, value, "Quelques plantages isolés : rien d'inquiétant s'ils ne se répètent pas.");
     }
 }

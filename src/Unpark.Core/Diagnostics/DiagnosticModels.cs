@@ -161,6 +161,9 @@ public sealed record MemoryIntegrityReenableAction : DiagAction;
 /// le résultat remplace la ligne.
 /// </summary>
 public sealed record BufferbloatTestAction : DiagAction;
+/// <summary>Bouton « Réparer Windows » (v1.7.1) : ouvre l'outil de Réglages manuels. Le Diagnostic lui-même ne modifie rien.</summary>
+public sealed record OpenRepairAction : DiagAction;
+
 /// <summary>Bouton « Voir le Bilan » : ouvre la page Bilan du PC.</summary>
 public sealed record OpenBilanAction : DiagAction;
 

@@ -32,7 +32,7 @@ public sealed partial class TweakCardViewModel(string key, string title, string 
 public sealed partial class TweaksViewModel : PageViewModel
 {
     private static AppServices S => AppServices.Current;
-    public const string StartupKey = "startup", CleanupKey = "cleanup", BiosKey = "bios";
+    public const string StartupKey = "startup", CleanupKey = "cleanup", BiosKey = "bios", RepairKey = "repair";
 
     public TweaksViewModel() : base("Réglages manuels", "")
     {
@@ -41,6 +41,8 @@ public sealed partial class TweaksViewModel : PageViewModel
                 theme == SettingTheme.Power ? () => new PowerPlanViewModel() : null));
         Cards.Add(new TweakCardViewModel(StartupKey, "Démarrage", "Programmes lancés avec Windows : à désactiver un par un, réactivables.", "\uE7E8", () => new StartupViewModel()));
         Cards.Add(new TweakCardViewModel(CleanupKey, "Nettoyage", "Fichiers temporaires et caches : espace libéré, rien de personnel touché.", "\uE74D", () => new CleanupViewModel()));
+        Cards.Add(new TweakCardViewModel(RepairKey, "Réparer Windows", "Vérifie et répare les fichiers de Windows et le disque, avec les outils de Windows (DISM, sfc, chkdsk).",
+            "\uE90F", () => new RepairViewModel()));
         Cards.Add(new TweakCardViewModel(BiosKey, "BIOS", "Redémarrer directement dans le BIOS, par exemple pour activer XMP / EXPO.", "\uE950", () => new BiosToolViewModel()));
         S.StateChanged += () => _ = RefreshAsync();
         S.OpenTweaksRequested += key => Open(key);
@@ -87,7 +89,11 @@ public sealed partial class TweaksViewModel : PageViewModel
     public bool FilterOptional { get => Filter == 2; set { if (value) Filter = 2; } }
 
     partial void OnQueryChanged(string value) => UpdateVisible();
-    partial void OnOpenCardChanged(TweakCardViewModel? value) => UpdateVisible();
+    partial void OnOpenCardChanged(TweakCardViewModel? value)
+    {
+        UpdateVisible();
+        RepairViewModel.NotifyChanged(); // bandeau « Réparation en cours » : caché quand l'outil est à l'écran
+    }
     partial void OnFilterChanged(int value)
     {
         OnPropertyChanged(nameof(FilterAll));
