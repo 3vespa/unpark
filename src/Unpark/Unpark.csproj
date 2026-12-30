@@ -23,11 +23,22 @@
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- v1.8.0 : pas de compression. Compressé, l'exe décompresse tout son code .NET en mémoire privée à chaque lancement
+         (des dizaines de Mo gardés tant qu'Unpark tourne, même près de l'horloge). Non compressé, Windows lit ce code
+         directement dans l'exe, à la demande, et peut le libérer. L'exe est plus gros ; l'installateur reste compressé. -->
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+    <!-- Ramasse-miettes « poste de travail » (pas « serveur », qui réserve de la mémoire par cœur), sans le fil de
+         ramassage en arrière-plan (inutile pour une petite appli), et qui rend la mémoire plus tôt (ConserveMemory, documenté). -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <DebugType>none</DebugType>
     <!-- WPF ne supporte pas le « trimming » (suppression du code inutilisé). -->
     <PublishTrimmed>false</PublishTrimmed>
   </PropertyGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />

@@ -69,21 +69,23 @@ public partial class MainWindow : Window
             e.Cancel = true;
             return;
         }
-        // v1.8.0 : icône près de l'horloge active : la croix cache la fenêtre, Unpark reste près de l'horloge (« Quitter » dans son menu).
-        if (TrayIcon.Current is { } tray && !App.IsQuitting)
+        // v1.8.0 : icône près de l'horloge active : la fenêtre est vraiment fermée (pas cachée) et toutes les pages sont libérées ;
+        // Unpark reste près de l'horloge, et l'interface est recréée au prochain clic (« Quitter » dans le menu de l'icône).
+        if (TrayIcon.Current is not null && !App.IsQuitting)
         {
-            e.Cancel = true;
-            Hide();
-            tray.NoteHidden();
-            return;
+            _toTray = true;
+            Application.Current.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         }
         base.OnClosing(e);
     }
 
-    /// <summary>Fenêtre ouverte depuis l'icône, puis l'icône retirée : fermer la fenêtre ferme Unpark.</summary>
+    private bool _toTray;
+
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
-        if (TrayIcon.Current is null && !App.IsQuitting) Application.Current.Shutdown();
+        if (_toTray) App.ReleaseUi(this);
+        // Fenêtre ouverte depuis l'icône, puis l'icône retirée : fermer la fenêtre ferme Unpark.
+        else if (TrayIcon.Current is null && !App.IsQuitting) Application.Current.Shutdown();
     }
 }

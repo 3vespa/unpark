@@ -119,7 +119,11 @@ public partial class App : Application
                 AppServices.Current.Log.Info("Lancé avec --icone, mais l'icône est désactivée : fermeture");
                 Shutdown();
             }
-            else ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            else
+            {
+                ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                TrayIcon.LogMemoryLater("icône seule, 1 min après le démarrage");
+            }
             return;
         }
 
@@ -135,6 +139,31 @@ public partial class App : Application
             AppServices.Current.Log.Error("Ouverture de la fenêtre impossible", ex);
             ShowError($"Unpark n'a pas pu s'ouvrir :\n\n{Innermost(ex).Message}\n\nLes détails sont dans le journal : %AppData%\\Unpark\\logs.");
             Shutdown(1);
+        }
+    }
+
+    /// <summary>
+    /// v1.8.0 : la fenêtre vient d'être fermée en mode icône. On lâche tout ce qui la retenait (pages, abonnements, notifications
+    /// affichées) pour que le ramasse-miettes de .NET la libère vraiment. Pas de vidage forcé de la mémoire (EmptyWorkingSet…) :
+    /// on libère des objets devenus inutiles, on ne pousse pas de la mémoire encore utilisée vers le disque.
+    /// </summary>
+    public static void ReleaseUi(MainWindow window)
+    {
+        try
+        {
+            TrayIcon.LogMemory("fenêtre ouverte, juste avant sa fermeture");
+            (window.DataContext as IDisposable)?.Dispose();
+            window.DataContext = null;
+            if (Current?.MainWindow == window) Current.MainWindow = null;
+            AppServices.Current.DetachUi();
+            Toasts.Items.Clear();
+            AppServices.Current.Log.Info("Fenêtre fermée : interface libérée, Unpark reste près de l'horloge");
+            TrayIcon.Current?.NoteHidden();
+            TrayIcon.Current?.AfterUiReleased();
+        }
+        catch (Exception e)
+        {
+            AppServices.Current.Log.Error("Libération de l'interface", e);
         }
     }
 
@@ -183,8 +212,9 @@ public partial class App : Application
         }
         try
         {
-            if (app.MainWindow is not MainWindow window)
+            if (app.MainWindow is not MainWindow { IsLoaded: true } window)
             {
+                // Interface recréée au clic sur l'icône (elle a été détruite à la fermeture de la fenêtre).
                 window = new MainWindow();
                 app.MainWindow = window;
                 app.ShutdownMode = ShutdownMode.OnExplicitShutdown;

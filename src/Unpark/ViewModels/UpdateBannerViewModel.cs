@@ -17,10 +17,15 @@ public sealed partial class UpdateBannerViewModel : ObservableObject
     private static AppServices S => AppServices.Current;
     private StagedUpdate? _staged;
 
-    /// <summary>Le bandeau de la fenêtre principale (une seule fenêtre).</summary>
-    public static UpdateBannerViewModel? Instance { get; private set; }
+    /// <summary>
+    /// v1.8.0 : un seul bandeau pour tout le processus. La fenêtre peut être détruite puis recréée (icône près de l'horloge) :
+    /// la vérification et le téléchargement ne se refont pas à chaque réouverture, et leur état est gardé.
+    /// </summary>
+    public static UpdateBannerViewModel Shared { get; } = new();
 
-    public UpdateBannerViewModel() => Instance = this;
+    public static UpdateBannerViewModel? Instance => Shared;
+
+    private UpdateBannerViewModel() { }
     private bool _started;
 
     [ObservableProperty]

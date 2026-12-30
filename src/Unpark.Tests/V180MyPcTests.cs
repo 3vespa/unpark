@@ -405,7 +405,7 @@ public sealed class V180MyPcTests
         Assert.Null(new Unpark.Core.Preferences().TrayIcon);
         var control = Read("Unpark", "Services", "TrayControl.cs");
         Assert.Contains("new DialogButton(\"Non merci\", DialogChoice.No, IsPrimary: true, IsCancel: true)", control);
-        Assert.Contains("60 Mo", control);
+        Assert.Contains("moins de 50 Mo", control);
         Assert.Contains("if (S.Preferences.TrayIcon is not null) return;", control);
         var nsi = File.ReadAllText(Path.Combine(Src(), "..", "installer", "unpark.nsi"));
         Assert.True(nsi.IndexOf("--retirer-icone", StringComparison.Ordinal) is > 0 and var i && i < nsi.IndexOf("Call un.WaitUnparkClosed", StringComparison.Ordinal));

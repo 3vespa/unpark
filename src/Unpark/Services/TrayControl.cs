@@ -15,7 +15,7 @@ public static class TrayControl
         "Garder Unpark près de l'horloge ?\n\n" +
         "• Un clic sur l'icône lance « Avant de jouer ».\n" +
         "• Une alerte si un vrai problème apparaît dans Mon PC (écran repassé en 60 Hz, EXPO désactivé, pilote très ancien…), une fois par jour au plus.\n\n" +
-        "Unpark démarre alors avec Windows et reste ouvert en fond (environ 60 Mo de mémoire). Il ne fait rien pendant tes parties et n'envoie rien. " +
+        "Unpark démarre alors avec Windows et reste ouvert en fond (moins de 50 Mo de mémoire : la fenêtre est fermée pour de bon). Il ne fait rien pendant tes parties et n'envoie rien. " +
         "Tu peux changer d'avis à tout moment dans Paramètres.";
 
     /// <summary>Au premier lancement (préférence encore vide) : la question, une seule fois.</summary>

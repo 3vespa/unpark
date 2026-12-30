@@ -244,6 +244,20 @@ public sealed class AppServices
     /// <summary>Prévient les écrans qu'un réglage a changé (bandeau de redémarrage, compteurs…).</summary>
     public event Action? StateChanged;
 
+    /// <summary>
+    /// v1.8.0 : la fenêtre est fermée en mode icône. Seuls les écrans s'abonnent à ces événements : on les vide, sinon AppServices
+    /// (qui vit tout le temps) garderait en mémoire la fenêtre et toutes ses pages. Ils se réabonnent quand la fenêtre est recréée.
+    /// </summary>
+    public void DetachUi()
+    {
+        NavigateRequested = null;
+        OpenProblemRequested = null;
+        OpenTweaksRequested = null;
+        StateChanged = null;
+        BusyChanged = null;
+        BusyStopChanged = null;
+    }
+
     private int _notifyVersion;
 
     /// <summary>

@@ -37,9 +37,10 @@ Unpark devient le plus simple possible : **trois écrans** (Mon PC, Avant de jou
 
 - **Désactivée par défaut.** Au premier lancement, une question claire, avec « Non merci » par défaut. Elle se change dans Paramètres.
 - Un clic sur l'icône lance **Avant de jouer** ; clic droit : Avant de jouer, Ouvrir Mon PC, Quitter Unpark. Fermer la fenêtre la garde près de l'horloge.
-- Unpark démarre avec ta session par une tâche planifiée `\Unpark\Icone` (droits les plus élevés, donc sans fenêtre de contrôle de compte), créée seulement si tu l'acceptes, supprimée quand tu décoches et à la désinstallation. Environ 60 Mo de mémoire.
+- Unpark démarre avec ta session par une tâche planifiée `\Unpark\Icone` (droits les plus élevés, donc sans fenêtre de contrôle de compte), créée seulement si tu l'acceptes, supprimée quand tu décoches et à la désinstallation. Moins de 50 Mo de mémoire en fond.
 - **Alerte** seulement quand un **vrai problème nouveau** apparaît dans Mon PC (écran repassé à une fréquence plus basse, XMP / EXPO désactivé, pilote graphique de base ou de plus de 2 ans, alimentation changée, disque presque plein, valeur de Windows changée par un autre outil), **une fois par jour au plus**, désactivable. La vérification attend si un jeu est ouvert (noms des programmes seulement, aucun processus ouvert). Un problème corrigé puis revenu est annoncé à nouveau.
 - **Une seule instance** d'Unpark : l'ouvrir une deuxième fois affiche la fenêtre déjà ouverte.
+- **Mémoire en fond** : quand tu fermes la fenêtre, elle et toutes ses pages sont vraiment détruites (pas seulement cachées), puis recréées au clic sur l'icône. Il ne reste que l'icône, la vérification du jour et les alertes. L'exe n'est plus compressé (son code n'est plus décompressé en mémoire à chaque lancement) et le ramasse-miettes de .NET est réglé pour une petite appli (mode poste de travail, sans fil en arrière-plan). Pas de « vidage » forcé de la mémoire. La mémoire est notée dans le journal (privée et active). L'exe portable est plus gros, l'installateur reste compressé.
 
 ### Site et aide
 

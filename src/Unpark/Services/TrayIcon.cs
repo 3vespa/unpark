@@ -71,6 +71,45 @@ public sealed class TrayIcon : IDisposable
         }
     }
 
+    // ---------- Mémoire (v1.8.0) ----------
+
+    /// <summary>
+    /// La fenêtre vient d'être détruite. Quand Unpark est inactif, un seul passage complet du ramasse-miettes de .NET libère la
+    /// fenêtre et ses pages (objets devenus inutiles), puis la mémoire est notée dans le journal une minute plus tard.
+    /// Ce n'est pas un « vidage » de la mémoire (EmptyWorkingSet) : rien de ce qui sert encore n'est poussé vers le disque.
+    /// </summary>
+    public void AfterUiReleased()
+    {
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+        {
+            System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+            GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+            LogMemoryLater("1 min après la fermeture de la fenêtre");
+        });
+    }
+
+    /// <summary>Note la mémoire d'Unpark dans le journal après une minute (le temps que Windows et .NET rendent la mémoire libérée).</summary>
+    public static void LogMemoryLater(string when)
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        timer.Tick += (_, _) => { timer.Stop(); LogMemory(when); };
+        timer.Start();
+    }
+
+    /// <summary>Mémoire de son propre processus uniquement (jamais celle d'un autre programme).</summary>
+    public static void LogMemory(string when)
+    {
+        try
+        {
+            using var me = System.Diagnostics.Process.GetCurrentProcess();
+            S.Log.Info(MemoryText.Line(when, me.PrivateMemorySize64, me.WorkingSet64, GC.GetTotalMemory(false)));
+        }
+        catch (Exception e)
+        {
+            S.Log.Error("Mesure de la mémoire", e);
+        }
+    }
+
     /// <summary>Retire l'icône (préférence décochée, ou fermeture d'Unpark).</summary>
     public static void Stop()
     {

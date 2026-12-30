@@ -8,7 +8,7 @@ using Unpark.Services;
 
 namespace Unpark.ViewModels;
 
-public sealed partial class MainViewModel : ObservableObject
+public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
     public MainViewModel()
     {
@@ -35,6 +35,16 @@ public sealed partial class MainViewModel : ObservableObject
         RepairViewModel.RunningChanged += RefreshRepairBanner;
     }
 
+    /// <summary>
+    /// v1.8.0 : fenêtre fermée en mode icône. Les abonnements statiques sont retirés pour que la fenêtre et toutes les pages soient
+    /// vraiment libérées (ceux d'AppServices sont vidés par <see cref="AppServices.DetachUi"/>).
+    /// </summary>
+    public void Dispose()
+    {
+        RepairViewModel.RunningChanged -= RefreshRepairBanner;
+        foreach (var page in Pages.Where(p => p.IsCreated)) (page.Value as IDisposable)?.Dispose();
+    }
+
     /// <summary>Bandeau « Réparation de Windows en cours » (v1.7.1) : quand la console est masquée ou qu'une autre page est affichée.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowRepairBanner))]
@@ -57,7 +67,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Bandeau des mises à jour (en haut, comme celui du redémarrage).</summary>
-    public UpdateBannerViewModel Update { get; } = new();
+    public UpdateBannerViewModel Update => UpdateBannerViewModel.Shared;
 
     /// <summary>Texte de l'opération longue en cours (affiché par-dessus l'appli), null sinon.</summary>
     [ObservableProperty]
