@@ -29,6 +29,14 @@ public static class SingleInstance
         return false;
     }
 
+    /// <summary>Libère la place (relance en « --icone » après la fermeture de la fenêtre) : même fil que <see cref="TryAcquire"/>.</summary>
+    public static void Release()
+    {
+        try { _mutex?.ReleaseMutex(); } catch (ApplicationException) { }
+        _mutex?.Dispose();
+        _mutex = null;
+    }
+
     /// <summary>Écoute les demandes des autres instances : afficher la fenêtre, ou quitter (désinstallation).</summary>
     public static void Listen(Action show, Action quit)
     {

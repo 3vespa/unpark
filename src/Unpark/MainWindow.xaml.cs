@@ -84,7 +84,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
-        if (_toTray) App.ReleaseUi(this);
+        if (_toTray) App.RelaunchTray(this);
         // Fenêtre ouverte depuis l'icône, puis l'icône retirée : fermer la fenêtre ferme Unpark.
         else if (TrayIcon.Current is null && !App.IsQuitting) Application.Current.Shutdown();
     }

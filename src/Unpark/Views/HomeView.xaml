@@ -63,7 +63,7 @@
                     <TextBlock Text="Garder Unpark près de l'horloge" Style="{StaticResource BodyText}" FontWeight="SemiBold" />
                 </CheckBox>
                 <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0"
-                           Text="Un clic sur l'icône lance « Avant de jouer ». Unpark démarre alors avec Windows (tâche planifiée « Unpark\Icone ») et reste ouvert en fond, moins de 50 Mo de mémoire (la fenêtre fermée est libérée). Il ne fait rien pendant tes parties. Décoché : la tâche est supprimée." />
+                           Text="Un clic sur l'icône lance « Avant de jouer ». Unpark démarre alors avec Windows (tâche planifiée « Unpark\Icone ») et reste ouvert en fond, environ 50 Mo de RAM. Il ne fait rien pendant tes parties. Décoché : la tâche est supprimée." />
                 <CheckBox IsChecked="{Binding Notifications}" Margin="0,16,0,0">
                     <TextBlock Text="M'alerter si un vrai problème apparaît dans Mon PC" Style="{StaticResource BodyText}" FontWeight="SemiBold" />
                 </CheckBox>

@@ -15,6 +15,9 @@ public sealed class Preferences
     /// <summary>v1.8.0 : notification quand un vrai problème apparaît dans Mon PC (seulement avec l'icône, au plus une par jour).</summary>
     public bool Notifications { get; set; } = true;
 
+    /// <summary>v1.8.0 : bulle « Unpark reste près de l'horloge » déjà montrée (une seule fois, même si Unpark se relance).</summary>
+    public bool TrayHintShown { get; set; }
+
     /// <summary>Mémoire des notifications : problèmes vus à la dernière vérification du jour.</summary>
     public List<string> NotifySeenKeys { get; set; } = [];
     public DateTime? LastNotifiedUtc { get; set; }
@@ -78,6 +81,20 @@ public sealed class PreferencesStore
                 Save();
             }
             _log.Info($"Préférence : notifications {(value ? "activées" : "désactivées")}");
+        }
+    }
+
+    public bool TrayHintShown
+    {
+        get { lock (_lock) return _value.TrayHintShown; }
+        set
+        {
+            lock (_lock)
+            {
+                if (_value.TrayHintShown == value) return;
+                _value.TrayHintShown = value;
+                Save();
+            }
         }
     }
 

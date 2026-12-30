@@ -44,7 +44,7 @@ public class V180MemoryTests
     {
         var window = Read("Unpark", "MainWindow.xaml.cs");
         Assert.DoesNotContain("Hide();", window);                 // plus de fenêtre simplement cachée
-        Assert.Contains("App.ReleaseUi(this)", window);
+        Assert.Contains("App.RelaunchTray(this)", window);
 
         var app = Read("Unpark", "App.xaml.cs");
         foreach (var step in new[] { "(window.DataContext as IDisposable)?.Dispose();", "window.DataContext = null;",
@@ -70,6 +70,33 @@ public class V180MemoryTests
         Assert.Contains("GetCurrentProcess()", tray);             // seulement son propre processus
         Assert.Contains("PrivateMemorySize64", tray);
         Assert.Contains("WorkingSet64", tray);
+    }
+
+    [Fact]
+    public void Fenetre_fermee_en_mode_icone_Unpark_se_relance_en_icone_seule()
+    {
+        Assert.Equal("--icone --apres-fenetre 4242", TrayAutostart.RelaunchArguments(4242));
+        Assert.Equal(4242, TrayAutostart.AfterWindowPid(["--icone", "--apres-fenetre", "4242"]));
+        Assert.Null(TrayAutostart.AfterWindowPid(["--icone"]));
+        Assert.Null(TrayAutostart.AfterWindowPid(["--icone", "--apres-fenetre"]));
+        Assert.Null(TrayAutostart.AfterWindowPid(["--icone", "--apres-fenetre", "abc"]));
+
+        var app = Read("Unpark", "App.xaml.cs");
+        var relaunch = app[app.IndexOf("public static void RelaunchTray", StringComparison.Ordinal)..];
+        relaunch = relaunch[..relaunch.IndexOf("private static void WaitForOldInstance", StringComparison.Ordinal)];
+        // Ordre : la place est libérée, la nouvelle instance lancée (en --icone), puis celle-ci se ferme ; sinon, secours dans ce processus.
+        var order = new[] { "SingleInstance.Release();", "TrayAutostart.RelaunchArguments(Environment.ProcessId)", "TrayIcon.Stop();", "Current?.Shutdown();", "ReleaseUi(window);" }
+            .Select(x => relaunch.IndexOf(x, StringComparison.Ordinal)).ToList();
+        Assert.DoesNotContain(-1, order);
+        Assert.Equal(order.OrderBy(i => i), order);
+        // La nouvelle instance attend la fin de l'ancienne avant de prendre la place (une seule icône).
+        Assert.True(app.IndexOf("WaitForOldInstance(oldPid)", StringComparison.Ordinal) < app.IndexOf("SingleInstance.TryAcquire(showOther: !trayOnly)", StringComparison.Ordinal));
+        // La tâche planifiée démarre aussi en --icone, et une mise à jour installée au lancement garde l'icône seule.
+        Assert.Contains("<Arguments>{Arg}</Arguments>", Read("Unpark.Core", "Tray", "TrayAutostart.cs"));
+        Assert.Contains("(_trayOnly ? \" \" + Unpark.Core.Tray.TrayAutostart.Arg : \"\")", Read("Unpark", "Services", "UpdateFlow.cs"));
+        // Bulle « reste près de l'horloge » une seule fois, même après les relances.
+        Assert.False(new Unpark.Core.Preferences().TrayHintShown);
+        Assert.Contains("S.Preferences.TrayHintShown = true;", Read("Unpark", "Services", "TrayIcon.cs"));
     }
 
     [Fact]

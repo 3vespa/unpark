@@ -30,6 +30,22 @@ public static class TrayAutostart
     /// <summary>Argument du désinstalleur : ferme l'icône en cours et supprime la tâche.</summary>
     public const string RemoveArg = "--retirer-icone";
 
+    /// <summary>
+    /// v1.8.0 : fenêtre fermée en mode icône. Une fois WPF chargé pour afficher la fenêtre, sa mémoire reste prise jusqu'à la fin du
+    /// processus (mesure de l'utilisateur : 106 Mo de mémoire privée fenêtre fermée, contre 53 Mo pour l'icône seule). Unpark relance donc
+    /// « Unpark.exe --icone --apres-fenetre &lt;pid&gt; » puis se ferme : la nouvelle instance attend la fin de l'ancienne et ne charge jamais la fenêtre.
+    /// </summary>
+    public const string AfterWindowArg = "--apres-fenetre";
+
+    public static string RelaunchArguments(int oldPid) => $"{Arg} {AfterWindowArg} {oldPid}";
+
+    /// <summary>PID de l'ancienne instance à attendre (null si ce n'est pas une relance après la fermeture de la fenêtre).</summary>
+    public static int? AfterWindowPid(IReadOnlyList<string> args)
+    {
+        var i = args.ToList().FindIndex(a => a.Equals(AfterWindowArg, StringComparison.OrdinalIgnoreCase));
+        return i >= 0 && i + 1 < args.Count && int.TryParse(args[i + 1], out var pid) && pid > 0 ? pid : null;
+    }
+
     /// <summary>XML de la tâche (schéma 1.2 du Planificateur de tâches). Toutes les valeurs sont échappées.</summary>
     public static string TaskXml(string exePath, string userSid)
     {

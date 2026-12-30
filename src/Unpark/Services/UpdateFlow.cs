@@ -26,6 +26,8 @@ public static class UpdateFlow
     /// <summary>Mise à jour préparée depuis un dossier local (--maj-depuis), proposée dans le bandeau sans l'installer tout de suite.</summary>
     public static StagedUpdate? LocalStaged { get; private set; }
 
+    private static bool _trayOnly;
+
     private static string? CurrentExe => Environment.ProcessPath is { } p && p.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? p : null;
 
     /// <summary>
@@ -34,6 +36,7 @@ public static class UpdateFlow
     public static bool RunAtStartup(string[] args)
     {
         var exe = CurrentExe;
+        _trayOnly = args.Contains(Unpark.Core.Tray.TrayAutostart.Arg, StringComparer.OrdinalIgnoreCase);
         var afterUpdate = Array.FindIndex(args, a => a.Equals(AfterUpdateArg, StringComparison.OrdinalIgnoreCase));
         if (afterUpdate >= 0)
         {
@@ -123,7 +126,8 @@ public static class UpdateFlow
         S.Updates.DeleteStaged();
         try
         {
-            Start(exe, $"{AfterUpdateArg} {Environment.ProcessId}");
+            // v1.8.0 : lancé en icône seule (tâche planifiée, ou relance après la fermeture de la fenêtre) : la nouvelle version aussi.
+            Start(exe, $"{AfterUpdateArg} {Environment.ProcessId}" + (_trayOnly ? " " + Unpark.Core.Tray.TrayAutostart.Arg : ""));
             S.Log.Info($"Mise à jour : v{staged.Version} lancée, fermeture de l'ancienne version");
             return true;
         }

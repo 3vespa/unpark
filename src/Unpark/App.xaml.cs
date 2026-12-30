@@ -83,6 +83,10 @@ public partial class App : Application
             return;
         }
 
+        // v1.8.0 : relance en icône seule après la fermeture de la fenêtre : l'ancienne instance doit être fermée avant tout (mise à jour, place unique).
+        var afterWindow = Unpark.Core.Tray.TrayAutostart.AfterWindowPid(e.Args);
+        if (afterWindow is { } oldPid) WaitForOldInstance(oldPid);
+
         // Mise à jour téléchargée lors d'une session précédente : installée AVANT d'afficher la fenêtre.
         bool relaunched;
         try { relaunched = UpdateFlow.RunAtStartup(e.Args); }
@@ -122,6 +126,7 @@ public partial class App : Application
             else
             {
                 ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                if (afterWindow is not null) TrayIcon.Current.NoteHidden(); // bulle « reste près de l'horloge », une seule fois
                 TrayIcon.LogMemoryLater("icône seule, 1 min après le démarrage");
             }
             return;
@@ -143,7 +148,54 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// v1.8.0 : la fenêtre vient d'être fermée en mode icône. On lâche tout ce qui la retenait (pages, abonnements, notifications
+    /// v1.8.0 : la fenêtre vient d'être fermée en mode icône. Unpark relance « Unpark.exe --icone » puis se ferme : la mémoire prise par
+    /// la fenêtre (WPF, DirectX, WMI) n'est rendue qu'à la fin du processus. Si la relance échoue, on garde ce processus (<see cref="ReleaseUi"/>).
+    /// </summary>
+    public static void RelaunchTray(MainWindow window)
+    {
+        TrayIcon.LogMemory("fenêtre ouverte, juste avant sa fermeture");
+        var exe = Environment.ProcessPath;
+        if (exe is not null && exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                SingleInstance.Release();
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe,
+                    Unpark.Core.Tray.TrayAutostart.RelaunchArguments(Environment.ProcessId)) { UseShellExecute = false })?.Dispose();
+                AppServices.Current.Log.Info("Fenêtre fermée : Unpark se relance en icône seule (moins de mémoire en fond)");
+                IsQuitting = true;
+                TrayIcon.Stop();
+                Current?.Shutdown();
+                return;
+            }
+            catch (Exception e)
+            {
+                AppServices.Current.Log.Error("Relance en icône seule impossible : Unpark reste ouvert près de l'horloge", e);
+                SingleInstance.TryAcquire(showOther: false);
+            }
+        }
+        ReleaseUi(window);
+    }
+
+    /// <summary>Relance après la fermeture de la fenêtre : on attend la fin de l'ancienne instance (10 s au plus), sans rien lui faire.</summary>
+    private static void WaitForOldInstance(int pid)
+    {
+        try
+        {
+            using var old = System.Diagnostics.Process.GetProcessById(pid);
+            using var me = System.Diagnostics.Process.GetCurrentProcess();
+            if (string.Equals(old.ProcessName, me.ProcessName, StringComparison.OrdinalIgnoreCase)) // seulement Unpark lui-même
+                old.WaitForExit(10_000);
+        }
+        catch (ArgumentException) { } // déjà fermée
+        catch (Exception e)
+        {
+            AppServices.Current.Log.Warn($"Relance : attente de l'ancienne instance impossible ({e.Message})");
+        }
+    }
+
+    /// <summary>
+    /// v1.8.0 : secours si la relance échoue. On lâche tout ce qui la retenait (pages, abonnements, notifications
     /// affichées) pour que le ramasse-miettes de .NET la libère vraiment. Pas de vidage forcé de la mémoire (EmptyWorkingSet…) :
     /// on libère des objets devenus inutiles, on ne pousse pas de la mémoire encore utilisée vers le disque.
     /// </summary>
@@ -151,7 +203,6 @@ public partial class App : Application
     {
         try
         {
-            TrayIcon.LogMemory("fenêtre ouverte, juste avant sa fermeture");
             (window.DataContext as IDisposable)?.Dispose();
             window.DataContext = null;
             if (Current?.MainWindow == window) Current.MainWindow = null;

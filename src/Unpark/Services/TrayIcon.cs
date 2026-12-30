@@ -120,8 +120,9 @@ public sealed class TrayIcon : IDisposable
     /// <summary>La fenêtre vient d'être cachée par la croix : la première fois, une bulle explique qu'Unpark reste près de l'horloge.</summary>
     public void NoteHidden()
     {
-        if (_hiddenTipShown) return;
+        if (_hiddenTipShown || S.Preferences.TrayHintShown) return;
         _hiddenTipShown = true;
+        S.Preferences.TrayHintShown = true;
         Balloon("Unpark reste près de l'horloge", "Clic : Avant de jouer. Clic droit → Quitter pour fermer Unpark.", quiet: true);
     }
 
