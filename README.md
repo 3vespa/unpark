@@ -37,34 +37,45 @@ Dans les deux cas, Unpark demande les droits administrateur à chaque lancement 
 2. Question séparée : **supprimer ou garder tes données** (sauvegarde « Tout annuler » dans `C:\ProgramData\Unpark`, journaux et préférences dans `%AppData%\Unpark`). Par défaut : garder. Si tu n'as pas remis les réglages, garde-les : sans la sauvegarde, ils ne pourront plus être annulés automatiquement.
 3. Unpark, ses raccourcis et son entrée dans les Applications installées sont supprimés. Seuls ses propres fichiers sont effacés, jamais le reste du dossier.
 
-Version portable : fais d'abord **Réglages recommandés → Tout annuler** si tu veux remettre tes réglages, puis supprime l'exe.
+3. **Icône près de l'horloge** (v1.8.0, si tu l'avais activée) : la tâche planifiée `\Unpark\Icone` est supprimée et l'icône est fermée avant tout le reste.
 
-## 2. Le plus simple : le mode Recommandé (page Réglages recommandés)
+Version portable : retire d'abord l'icône près de l'horloge (**Paramètres**), fais **Paramètres → Tout annuler** si tu veux remettre tes réglages, puis supprime l'exe.
 
-Depuis la v1.5.0, le menu de gauche a cinq entrées : **Réglages recommandés**, **Réglages manuels**, **Diagnostic**, **Rapports** et **Paramètres**.
+## 2. Les écrans d'Unpark (v1.8.0)
 
-1. Ouvre **Réglages recommandés** (la page d'accueil d'Unpark).
-2. Clique sur **Appliquer le mode Recommandé** : la liste de ce qui va être fait s'affiche, valide-la. « Voir ce que fait le mode Recommandé » montre chaque réglage et son état (en place, sera appliqué, échoué).
-3. **Point de restauration** : à la première modification, Unpark propose d'en créer un. **Dis oui** (30 s à 1 min). Ce n'est proposé que si la protection du système est active : Unpark ne l'active jamais de force, et un échec de création ne bloque pas la modification (chaque réglage reste annulable).
-4. Le récapitulatif compte les réglages **appliqués et vérifiés**, ceux **en échec** (non appliqués, rien n'a été modifié) et ceux **ignorés** (indisponibles sur ce PC). Un réglage en échec reste affiché « Échoué : non appliqué », jamais « Appliqué ».
-5. Si un bandeau orange **« Redémarrage nécessaire »** apparaît en haut, redémarre le PC.
+Depuis la v1.8.0, le menu a **trois écrans** : **Mon PC**, **Avant de jouer** et **J'ai un problème**. En bas, plus petits : **Avancé** et **Paramètres**.
 
-Le **mode Recommandé** applique tout ce qu'Unpark recommande (alimentation adaptée au PC, jeu, réseau, accessibilité, confidentialité, télémétrie, « Désactiver sans désinstaller » coché par défaut). Il ne désinstalle rien, ne coupe aucun service, ne nettoie rien : il est **100 % annulable** par « Tout annuler ». Ces réglages ont été vérifiés avec UserDiag : aucune modification signalée.
+### Mon PC (écran d'accueil)
 
-**Plus de mode Maximal (v1.7.0).** Nouvelle ligne : « Ton PC bien réglé, rien d'autre ». Unpark ne garde que le mode Recommandé et les réglages à l'effet réel et prouvé. Il ne coupe plus aucun service et ne désinstalle plus aucune appli. Ce qui a été retiré, et pourquoi, est dans **Paramètres → Ce qu'Unpark ne fait pas** et sur https://unpark.fr/ne-fait-pas.
+En quelques secondes, sans rien modifier, tout ce qui compte vraiment : fréquence de l'écran, XMP / EXPO, pilote graphique, pilote chipset (AMD ou Intel), carte mère, cartes réseau (Ethernet et Wi-Fi), BIOS, emplacement des jeux (SSD ou disque dur), espace disque, applis lourdes au démarrage, alimentation (Équilibré + « Meilleures performances »), Mode Jeu, planification GPU et VRR. Une lecture impossible donne « Non vérifiable », jamais un faux résultat.
 
-Si une ancienne version a appliqué le mode Maximal ou un réglage retiré (Intégrité de la mémoire, dossiers de jeux exclus de l'indexation, tâches de télémétrie, effets visuels) :
-- la page Réglages recommandés affiche une carte **« Anciens réglages d'Unpark »**, avec « Remettre comme avant » sur chaque ligne ;
-- le Diagnostic les liste dans la section « Anciens réglages d'Unpark » ;
-- **Tout annuler** les remet aussi.
+- **Pilotes et BIOS** : version et date, ou « Aucun pilote » / « Pilote Microsoft de base ». ✅ récent, ⚠️ plus de 12 mois (2 ans pour le BIOS), ❌ absent ou pilote de base. Bouton **« Page officielle »** : liste fermée de sites officiels (NVIDIA, AMD, Intel, Realtek, ASUS, MSI, Gigabyte, ASRock, Dell, HP, Lenovo, Acer), en https. Page du modèle quand l'adresse est prévisible (ASUS, MSI, ASRock), sinon la recherche support de la marque avec le modèle pré-rempli (portables ASUS), sinon la page support de la marque (Gigabyte, dont l'adresse dépend de la révision ; marque non reconnue : « Non reconnu »). Sur portable, Unpark conseille le site du fabricant du PC. Ligne BIOS : « Mets à jour depuis le BIOS ou l'outil du fabricant, ne coupe jamais le courant pendant. Utile surtout pour la stabilité et la compatibilité (Ryzen notamment). » et, sur PC fixe, **« Redémarrer dans le BIOS »**. **Unpark n'installe, ne télécharge et ne redistribue jamais aucun pilote ni BIOS** ; tout est lu par WMI et le registre, en lecture seule.
+- **Services et réglages changés par un autre outil** : une ligne par élément, seulement s'il n'est pas à la valeur de Windows, avec **« Remettre par défaut »** (la phrase commune est affichée une fois). Tu avais coupé un service exprès ? Recoupe-le toi-même dans `services.msc`.
+- **Anciens réglages d'Unpark** (ancien mode Maximal, Intégrité de la mémoire, dossiers de jeux exclus de l'indexation, tâches de télémétrie, effets visuels, plans Unpark) : **« Remettre comme avant »**. Applis retirées par une ancienne version : bouton vers leur page du Microsoft Store, Unpark ne réinstalle rien.
+- **« Tout corriger »** : la liste de ce qui est sûr, à cocher avant de valider. Cochés : alimentation, Mode Jeu, planification GPU (RTX 40/50), réglages de jeu de Windows (Game Bar, jeux en fenêtre, accessibilité), anciens réglages. Décochées : les valeurs de Windows (un service coupé l'était peut-être exprès). La **confidentialité** et les **applis Microsoft** n'en font pas partie : elles restent dans Avancé. Point de restauration proposé à la première modification, récapitulatif après, et **100 % annulable** par « Tout annuler ».
+- **Espace disque** : bouton vers Paramètres → Stockage (Assistant de stockage). **Applis lourdes au démarrage** : bouton vers Paramètres → Applications → Démarrage. Les pages Nettoyage, Démarrage et Entretien des lecteurs sont **retirées** : Windows le fait déjà. Si un autre outil a coupé l'optimisation planifiée des lecteurs, Mon PC propose de la remettre.
 
-Les applis retirées par une ancienne version sont listées dans la carte **« Applis retirées par une ancienne version »** : « Ouvrir dans le Store » ouvre leur page dans le Microsoft Store, et tu les réinstalles toi-même. Unpark ne réinstalle rien à ta place.
+### Avant de jouer
 
-« Fin de tâche » au clic droit de la barre des tâches reste proposé en option (Réglages manuels → Jeux) : du confort, aucun effet sur les FPS.
+En 4 secondes, ce qui tourne et peut gêner ta partie (connexion, mémoire, processeur, disque), avec « Fermer » ou « Mettre en pause » ligne par ligne. Rien n'est fermé sans ton clic ; Windows, l'antivirus, l'anti-triche, les pilotes, Discord et ton jeu ne sont jamais proposés.
 
-**Garder actif** (Réglages manuels, v1.7.0) : « Carte réseau toujours active » (Windows ne peut plus éteindre la carte, et ses économies d'énergie EEE / Green Ethernet sont coupées, par `Set-NetAdapterPowerManagement` et `Set-NetAdapterAdvancedProperty`) et « Périphériques USB toujours actifs » (veille sélective USB du plan actif à « Désactivée » sur secteur, par powercfg ; sur batterie, Windows garde sa valeur). Aucun gain de FPS ni de ping : ils évitent seulement de rares coupures liées à la veille. Cochés par défaut sur PC fixe, décochés sur portable (batterie), jamais dans le mode Recommandé ; annulables un par un ou avec « Tout annuler ».
+### J'ai un problème
 
-La page **Réglages manuels** présente chaque réglage un par un, en cartes par thème (Jeux, Alimentation, Garder actif, Confidentialité, Applis Microsoft, Services Windows, Démarrage, Nettoyage), avec une recherche et un filtre Recommandés / Optionnels. Les Infos système sont en bas du Diagnostic.
+**Diagnostic** (stabilité et Test de latence, 1 minute), **Réparer Windows** (DISM, sfc, chkdsk, console intégrée), **Copier / Partager le rapport** (anonymisé), « Mes rapports en ligne » et le lien vers le ticket Discord. Les Infos système sont en bas du Diagnostic.
+
+### Avancé
+
+Les réglages à l'unité, en cartes : **Jeux** (souris sans accélération, « Fin de tâche » au clic droit de la barre des tâches, Wi-Fi, envoi des mises à jour à d'autres PC…), **Alimentation** (Mode frais, vrai arrêt du PC), **Garder actif**, **Confidentialité** et **Applis Microsoft** (désactiver sans désinstaller).
+
+**Garder actif** (v1.7.0) : « Carte réseau toujours active » (Windows ne peut plus éteindre la carte, et ses économies d'énergie EEE / Green Ethernet sont coupées, par `Set-NetAdapterPowerManagement` et `Set-NetAdapterAdvancedProperty`) et « Périphériques USB toujours actifs » (veille sélective USB du plan actif à « Désactivée » sur secteur, par powercfg ; sur batterie, Windows garde sa valeur). Aucun gain de FPS ni de ping : ils évitent seulement de rares coupures liées à la veille. Cochés par défaut sur PC fixe, décochés sur portable (batterie), jamais dans « Tout corriger » ; annulables un par un ou avec « Tout annuler ».
+
+### Paramètres
+
+**Tout annuler**, point de restauration, mises à jour automatiques, **icône près de l'horloge** et alertes, journaux, « Ce qu'Unpark ne fait pas » et à propos.
+
+**Icône près de l'horloge** (v1.8.0) : désactivée par défaut, une question au premier lancement (« Non merci » par défaut). Activée : un clic lance « Avant de jouer », clic droit pour ouvrir Mon PC ou quitter ; fermer la fenêtre la garde près de l'horloge. Unpark démarre avec ta session par une tâche planifiée `\Unpark\Icone` (« à l'ouverture de session », droits les plus élevés, donc sans fenêtre de contrôle de compte), et reste ouvert en fond (environ 60 Mo de mémoire). Une fois par jour, il relit Mon PC (jamais si un jeu est ouvert : seulement les noms des programmes) et affiche une alerte Windows **seulement pour un vrai problème nouveau** (écran repassé à une fréquence plus basse, XMP / EXPO désactivé, pilote graphique de base ou de plus de 2 ans, alimentation changée, disque presque plein, valeur de Windows changée par un autre outil), **une par jour au plus**, désactivable. Décocher l'icône supprime la tâche ; la désinstallation aussi.
+
+**Plus de mode Maximal (v1.7.0).** « Ton PC bien réglé, rien d'autre » : Unpark ne garde que les réglages à l'effet réel et prouvé. Il ne coupe plus aucun service et ne désinstalle plus aucune appli. Ce qui a été retiré, et pourquoi : **Paramètres → Ce qu'Unpark ne fait pas** et https://unpark.fr/ne-fait-pas.
 
 ## 3. Ce que fait Unpark
 
@@ -83,17 +94,15 @@ Unpark ne garde que des réglages à l'effet reconnu, et dit honnêtement ce que
 | **Wi-Fi : roaming réduit et 5 GHz préféré** (décoché par défaut) | La carte cherche moins souvent une autre borne et préfère le 5 GHz. Utile seulement si le PC ne bouge pas et capte bien le 5 GHz ; jamais appliqué à la bande si la carte est en 6 GHz. | ✅ |
 | **Vrai arrêt du PC** (décoché par défaut) | **Aucun gain de FPS.** « Arrêter » éteint vraiment Windows au lieu de reprendre un état sauvegardé (démarrage rapide) : démarrage propre, utile après une mise à jour de pilote. PC fixe : veille prolongée coupée (`powercfg /hibernate off`), ce qui coupe aussi le démarrage rapide et supprime `hiberfil.sys` (plusieurs Go libérés). Portable : seulement le démarrage rapide coupé, la veille prolongée est gardée. Démarrage un peu plus long. Diagnostic : ligne « Arrêt du PC ». | ✅ veille prolongée réactivée (même type de fichier), démarrage rapide remis |
 | **Envoi des mises à jour à d'autres PC désactivé** (décoché par défaut) | Optimisation de la distribution : Windows n'envoie plus de morceaux de mises à jour à d'autres PC, la connexion montante reste libre. Les mises à jour arrivent toujours. Stratégie officielle `DODownloadMode = 0` : Paramètres affiche « Certains paramètres sont gérés par votre organisation » sur cette page tant que c'est actif (c'est normal, la mention disparaît avec « Annuler »). | ✅ stratégie retirée |
-| **Démarrage** | Windows démarre plus vite ; en jeu, utile seulement si ces programmes consomment en fond. Les programmes des anti-triche et de Sécurité Windows ne peuvent pas être désactivés. | ✅ réactiver remet l'état d'origine |
-| **Nettoyage** | Espace disque uniquement, aucun effet sur les FPS (corbeille décochée par défaut). | ❌ fichiers supprimés pour de bon |
-| **Optimisation des lecteurs** (Réglages manuels → Nettoyage) | Entretien du disque : temps de chargement et longévité, aucun effet direct sur les FPS. TRIM pour un SSD, défragmentation pour un disque dur, jamais de défragmentation sur un SSD. | — entretien normal de Windows ; l'activation de l'optimisation planifiée, elle, est annulable ✅ |
-| **Confidentialité** (Réglages manuels → Confidentialité) | **Vie privée, aucun effet sur les FPS.** Réglages de Paramètres → Confidentialité et sécurité : identifiant de publicité, contenu suggéré dans Paramètres, suivi des lancements d'applis, liste des langues pour les sites, dictionnaire personnel de saisie, données de diagnostic facultatives, expériences personnalisées, demandes de commentaires, historique des activités, programme d'amélioration de l'expérience utilisateur, recherche web Bing et points forts de la recherche, recommandations et astuces du menu Démarrer, de l'écran de verrouillage et des notifications, Recall (si présent), autorisations des applis (informations de compte, contacts, calendrier, historique des appels, tâches, diagnostics d'application) et envoi P2P des mises à jour. Décochés par défaut, avec un avertissement : contacts, calendrier et tâches (Courrier, Calendrier, Outlook, Teams), fichiers récents du menu Démarrer, reconnaissance vocale en ligne ; décochées aussi : données de diagnostic d'Edge. | ✅ chacun, et « Tout annuler » |
-| **Désactiver sans désinstaller** (Réglages manuels → Applis Microsoft) | Stratégies officielles, rien n'est désinstallé, tout décoché par défaut : Widgets (Windows 11) ou Actualités et centres d'intérêt (Windows 10), Edge en arrière-plan, démarrage rapide d'Edge, barre latérale d'Edge (Copilot). | ✅ chacun, et « Tout annuler » |
+| **Optimisation planifiée des lecteurs** (Mon PC, seulement si un autre outil l'a coupée) | Entretien normal de Windows (TRIM pour un SSD, défragmentation pour un disque dur) : temps de chargement et longévité, aucun effet direct sur les FPS. Les pages Démarrage, Nettoyage et Entretien des lecteurs sont retirées en v1.8.0. | ✅ |
+| **Confidentialité** (Avancé → Confidentialité) | **Vie privée, aucun effet sur les FPS.** Réglages de Paramètres → Confidentialité et sécurité : identifiant de publicité, contenu suggéré dans Paramètres, suivi des lancements d'applis, liste des langues pour les sites, dictionnaire personnel de saisie, données de diagnostic facultatives, expériences personnalisées, demandes de commentaires, historique des activités, programme d'amélioration de l'expérience utilisateur, recherche web Bing et points forts de la recherche, recommandations et astuces du menu Démarrer, de l'écran de verrouillage et des notifications, Recall (si présent), autorisations des applis (informations de compte, contacts, calendrier, historique des appels, tâches, diagnostics d'application) et envoi P2P des mises à jour. Décochés par défaut, avec un avertissement : contacts, calendrier et tâches (Courrier, Calendrier, Outlook, Teams), fichiers récents du menu Démarrer, reconnaissance vocale en ligne ; décochées aussi : données de diagnostic d'Edge. | ✅ chacun, et « Tout annuler » |
+| **Désactiver sans désinstaller** (Avancé → Applis Microsoft) | Stratégies officielles, rien n'est désinstallé, tout décoché par défaut : Widgets (Windows 11) ou Actualités et centres d'intérêt (Windows 10), Edge en arrière-plan, démarrage rapide d'Edge, barre latérale d'Edge (Copilot). | ✅ chacun, et « Tout annuler » |
 | **Diagnostic** | Deux niveaux : **rapide** (30-45 s) et **avancé** (5 min, voir [Diagnostic avancé](#diagnostic-avancé)), avec partage facultatif du rapport (voir [Rapports en ligne](#rapports-en-ligne)). Lecture seule : RAM (XMP/EXPO, double canal), fréquence de l'écran, pilote graphique, erreurs, disques, réseau (voir [Réseau](#réseau-diagnostic-et-gaming))… avec des corrections directement sur la ligne (voir ci-dessous). **« Copier le rapport »** pour Discord. | ✅ la fréquence de l'écran (« Tout annuler ») |
 | **Infos système** | Processeur, carte graphique, mémoire, disques… Bouton **« Copier le résumé »**. | — |
 
 ### Alimentation (v1.7.0)
 
-Unpark n'a plus de plan d'alimentation à lui. Sur **tous les PC** (fixe, portable, veille moderne, Ryzen X3D, sans exception), le mode Recommandé :
+Unpark n'a plus de plan d'alimentation à lui. Sur **tous les PC** (fixe, portable, veille moderne, Ryzen X3D, sans exception), « Tout corriger » de Mon PC :
 - active le plan **Équilibré** de Windows (sans le modifier) ;
 - règle le mode d'alimentation **« Meilleures performances »** sur secteur, comme Paramètres → Système → Alimentation (API de Windows, aucune écriture dans le registre).
 
@@ -110,18 +119,6 @@ Sur un portable, le mode ne se règle que PC branché : sur batterie, Windows ga
 **Tout annuler** remet l'état d'origine : plan d'avant Unpark, mode d'alimentation d'origine, état maximal d'origine si le Mode frais l'avait changé.
 
 Ce qu'Unpark ne fait **jamais**, parce que c'est inutile ou risqué : désactiver Windows Defender, le pare-feu ou Windows Update, « nettoyer la RAM », réglages réseau du registre « anti-ping », désactivation de services au hasard, commandes bcdedit (HPET, dynamic tick…), résolution de la minuterie, effets visuels « performances » (aucun effet en jeu).
-
-### Entretien des lecteurs (Réglages manuels → Nettoyage)
-
-C'est l'outil Windows « Optimiser les lecteurs », dans Unpark :
-
-1. La liste montre chaque lecteur : type (SSD ou disque dur), date du dernier entretien et état (« OK », « 12 % fragmenté »…).
-2. **Analyser** (disques durs seulement, comme dans Windows) mesure la fragmentation sans rien modifier.
-3. **Entretenir** ou **Tout entretenir** fait automatiquement le bon traitement : **TRIM** pour un SSD, **défragmentation** pour un disque dur. Un SSD n'est **jamais** défragmenté. Un lecteur de type inconnu (clé USB, disque virtuel) n'est pas touché.
-4. Une barre de progression s'affiche dans la ligne du lecteur ; tu peux continuer à utiliser le PC, ou cliquer sur **Arrêter** (sans risque pour tes fichiers).
-5. En bas : l'**optimisation planifiée** de Windows (activée et sa fréquence). Si elle est coupée, **Activer** la relance ; c'est annulable.
-
-Entretien du disque : temps de chargement et longévité, aucun effet direct sur les FPS.
 
 ### Diagnostic avancé
 
@@ -171,7 +168,7 @@ Lignes ajoutées au Diagnostic (lecture seule, sans nouveau menu) :
 
 Les corrections passent par les réglages déjà présents dans **Gaming** (jeux en fenêtré, captures de la Game Bar, souris décochée par défaut) et par le nouveau réglage « Dossiers de jeux exclus de l'indexation ». Pas de minuteur système (timer resolution), pas de priorité forcée sur le jeu, aucun réglage des overlays ou des jeux modifié par Unpark.
 
-### Confidentialité (Réglages manuels → Confidentialité)
+### Confidentialité (Avancé → Confidentialité)
 
 Section « Confidentialité » (depuis la v1.5.0 : carte de la page Réglages), présentée comme de la **vie privée** : aucun de ces réglages ne change les FPS.
 
@@ -198,7 +195,7 @@ Section « Confidentialité » (depuis la v1.5.0 : carte de la page Réglages), 
   - Non repris, faute de source Microsoft fiable : suggestions d'applis du menu Partager (`EnablePromotionalAppsForShare` : sens de la valeur contradictoire selon les sources ; la stratégie officielle est réservée à Entreprise et Éducation) et `ShowCopilotNudges` (introuvable dans la documentation).
   - Jamais repris (sans effet ou contraires à un Windows sain) : SysMain, Prefetch, Windows Search en manuel, maintenance automatique, rapport d'erreurs, Smart App Control, VBS / HVCI, BitLocker, mises à jour « sécurité uniquement », Nagle, Network Throttling, priorités MMCSS, `SvcHostSplitThresholdInKB`.
 - Contacts, calendrier et tâches : décochés par défaut, avec une confirmation (Courrier, Calendrier, Outlook, Teams ou To Do peuvent en avoir besoin). Historique des appels : à laisser si tu passes tes appels avec « Lien avec le téléphone ».
-- Chaque réglage est sauvegardé avant d'être changé ; « Annuler la confidentialité » (section) ou « Tout annuler » (Réglages recommandés ou Paramètres) remet l'état d'origine exact.
+- Chaque réglage est sauvegardé avant d'être changé ; « Annuler la confidentialité » (section) ou « Tout annuler » (Paramètres) remet l'état d'origine exact.
 - Diagnostic, section Windows : ligne « Confidentialité » (nombre de réglages en place parmi ceux proposés sur ce PC, simple information) avec un bouton vers la section.
 
 ### Réseau (Diagnostic et Gaming)
@@ -217,7 +214,7 @@ Section **Réseau** du Diagnostic (lecture seule, sans nouveau menu) :
 - **Optimisations pour les jeux en fenêtré coupées** (`SwapEffectUpgradeEnable=0`, v1.4.6) : orange avec **« Remettre par défaut »**, qui retire seulement ce choix (les autres, comme le VRR, sont gardés) ; le bouton « Annuler » de la ligne le remet (« Tout annuler » garde la valeur de Windows depuis la v1.6.0).
 - **Ping sous charge (bufferbloat)**, seulement quand tu cliques sur **« Tester »** : ping au repos, puis pendant un téléchargement et un envoi qui remplissent la connexion (serveur de test de débit de Cloudflare, environ 25 s, jusqu'à 1 à 2 Go sur une fibre rapide). Un avertissement sur le volume de données s'affiche avant, et le test est **bloqué si Windows marque la connexion comme limitée** (forfait mobile). Vert jusqu'à +30 ms, orange jusqu'à +100 ms, rouge au-delà, avec un conseil pour activer la **QoS** sur les box françaises (Freebox, Livebox, box SFR, Bbox) quand le résultat est mauvais.
 
-Dans **Réglages manuels → Jeux** : « Envoi des mises à jour à d'autres PC désactivé » (décoché, avec l'explication de la mention « géré par votre organisation ») et « Wi-Fi : roaming réduit et 5 GHz préféré » (décoché, optionnel). Tout s'annule, un par un ou avec « Tout annuler ».
+Dans **Avancé → Jeux** : « Envoi des mises à jour à d'autres PC désactivé » (décoché, avec l'explication de la mention « géré par votre organisation ») et « Wi-Fi : roaming réduit et 5 GHz préféré » (décoché, optionnel). Tout s'annule, un par un ou avec « Tout annuler ».
 
 Ce qu'Unpark **ne fait pas** : aucun réglage TCP caché (Nagle, `TcpAckFrequency`, `NetworkThrottlingIndex`…), dont l'effet en jeu n'est pas démontré ; aucun pilote. Les propriétés des cartes sont changées par les commandes officielles de Windows (`Set-NetAdapterAdvancedProperty`, puis un seul `Restart-NetAdapter` par carte).
 
@@ -259,10 +256,8 @@ Ces garanties sont vérifiées par des tests automatiques à chaque compilation 
 | Envoi des mises à jour à d'autres PC | Aucun | Stratégie officielle de Windows (`DODownloadMode`) |
 | Confidentialité (Paramètres → Confidentialité et sécurité) | Aucun | Réglages de l'utilisateur et autorisations des applis ; aucune fonction de sécurité touchée |
 | Vrai arrêt du PC (veille prolongée / démarrage rapide) | Aucun | `powercfg /hibernate` et la case officielle du démarrage rapide |
-| Mode Recommandé | Aucun | Ne touche jamais l'Intégrité de la mémoire ni aucun service, ne désinstalle rien |
-| Démarrage | À surveiller (désactiver l'icône d'un anti-triche ou de Sécurité Windows) | **Corrigé** : ces programmes sont protégés |
-| Nettoyage (temporaires, cache Windows Update, corbeille) | Aucun | Fichiers en cours d'utilisation et de moins de 2 h épargnés, dossier `.net` des applis en un seul fichier jamais vidé (v1.6.1) ; Windows Update seulement mis en pause, puis relancé |
-| Optimisation des lecteurs (TRIM / défragmentation) | Aucun | Outil de Windows (`defrag.exe`) |
+| Mon PC et « Tout corriger » | Aucun | Lecture par WMI et registre ; ne touche jamais l'Intégrité de la mémoire, ne coupe aucun service, ne désinstalle rien, n'installe aucun pilote |
+| Icône près de l'horloge (v1.8.0) | Aucun | Vérification du jour reportée si un jeu est ouvert (noms des programmes seulement, aucun processus ouvert) ; tâche planifiée d'Unpark seulement |
 | Fréquence de l'écran (Diagnostic) | Aucun | — |
 | Diagnostic | Aucun (lecture seule) | **Durci** : les processus des anti-triche ne sont jamais ouverts. Réseau : événements de Windows lus sans ouvrir de processus, anti-triche jamais listés |
 | Diagnostic avancé (charge processeur, RAM, carte graphique, SSD) | Aucun | Refusé si un jeu est ouvert, arrêt si un jeu est lancé pendant le test ; aucun pilote, processus des jeux et anti-triche jamais ouverts. Vérifié avec Valorant (Vanguard) |
@@ -288,11 +283,11 @@ Ces garanties sont vérifiées par des tests automatiques à chaque compilation 
 Trois niveaux, du plus simple au plus radical :
 
 1. **Un seul réglage** : bouton **Annuler** à côté du réglage.
-2. **Tout d'un coup** : **Réglages recommandés → Tout annuler** (ou **Paramètres → Tout annuler**). Unpark remet chaque réglage **exactement** comme il était avant, pas une valeur « par défaut ».
+2. **Tout d'un coup** : **Paramètres → Tout annuler**. Unpark remet chaque réglage **exactement** comme il était avant, pas une valeur « par défaut ».
 3. **Si Unpark ne s'ouvre plus** : utilise le point de restauration de Windows.
    Démarrer → tape **« Créer un point de restauration »** → bouton **Restauration du système** → choisis **« Avant modifications Unpark »**.
 
-> Le nettoyage et les applis retirées par une ancienne version ne reviennent pas avec « Tout annuler ». Les applis se réinstallent depuis le Microsoft Store (page Réglages recommandés → « Applis retirées par une ancienne version » → « Ouvrir dans le Store »).
+> Les fichiers supprimés par le Nettoyage d'une ancienne version et les applis retirées par une ancienne version ne reviennent pas avec « Tout annuler ». Les applis se réinstallent depuis le Microsoft Store (Mon PC → « Applis retirées par une ancienne version » → bouton de l'appli).
 
 ## 7. En cas de souci
 
@@ -342,7 +337,7 @@ La politique complète est sur https://unpark.fr/signature.
 ```
 src/Unpark/         interface WPF (MVVM CommunityToolkit.Mvvm, thème sombre)
 src/Unpark.Core/    logique : réglages réversibles (IsApplied/Apply/Revert), sauvegarde, journal,
-                    point de restauration, plan d'alimentation, Gaming, Démarrage, Nettoyage, disques, infos
+                    point de restauration, alimentation, Gaming, Mon PC (Bilan), pilotes, Diagnostic, infos
 src/Unpark.Tests/   tests automatiques (tournent sous Linux, Windows simulé)
 releases/           exe publiés (pas dans git)
 ```

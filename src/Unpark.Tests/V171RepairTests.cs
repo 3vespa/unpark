@@ -298,7 +298,7 @@ public sealed class V171RepairTests
         Assert.Contains("Dialogs.Confirm(RepairTexts.Warning", vm); // prévenir avant de lancer
         Assert.Contains("RepairViewModel.Running is not null", Read("Unpark", "MainWindow.xaml.cs")); // fermeture refusée
         Assert.Contains("RepairViewModel.Running is not null", Read("Unpark", "Services", "UpdateFlow.cs"));
-        Assert.Contains("RepairKey", Read("Unpark", "ViewModels", "TweaksViewModel.cs"));
+        Assert.Contains("RepairKey", Read("Unpark", "ViewModels", "ProblemViewModel.cs")); // v1.8.0 : dans « J'ai un problème »
     }
 
     [Fact]

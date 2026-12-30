@@ -98,68 +98,45 @@
     <section id="fonctionnalites" class="section">
       <div class="wrap">
         <h2>Fonctionnalités</h2>
-        <p class="intro">Une page par sujet dans l'appli. Pour chacune, ce qu'elle apporte <em>vraiment</em>.</p>
+        <p class="intro">Trois écrans dans l'appli : <strong>Mon PC</strong>, <strong>Avant de jouer</strong> et <strong>J'ai un problème</strong>. Pour chacun, ce qu'il apporte <em>vraiment</em>.</p>
         <div class="grid grid-3">
           <article class="card feature">
-            <h3>Bilan du PC</h3>
-            <p>Dès l'ouverture, en quelques secondes et sans rien modifier : fréquence de l'écran, XMP/EXPO, pilote graphique, emplacement des jeux, espace libre, applis au démarrage, Mode Jeu, planification GPU et VRR. « Corriger » quand c'est sans risque, sinon « Comment faire ». Jamais de faux résultat : sinon, « Non vérifiable ».</p>
-            <p class="gain">L'écran d'accueil : ce qu'il faut regarder, en un coup d'œil.</p>
+            <h3>Mon PC</h3>
+            <p>L'écran d'accueil, en quelques secondes et sans rien modifier : fréquence de l'écran, XMP/EXPO, emplacement des jeux, espace libre, applis au démarrage, alimentation (Équilibré + « Meilleures performances »), Mode Jeu, planification GPU et VRR. Un service ou un réglage changé par un autre outil apparaît aussi, avec « Remettre par défaut ». Jamais de faux résultat : sinon, « Non vérifiable ».</p>
+            <p>Un bouton <strong>« Tout corriger »</strong> applique d'un coup ce qui est sûr, avec la liste avant de valider (la confidentialité n'en fait pas partie : elle est dans Avancé).</p>
+            <p class="gain">Ce qu'il faut regarder, en un coup d'œil. « Tout annuler » remet tout comme avant.</p>
+          </article>
+          <article class="card feature">
+            <h3>Pilotes et BIOS</h3>
+            <p>Dans Mon PC : pilote graphique, pilote chipset (AMD ou Intel), carte mère, cartes réseau Ethernet et Wi-Fi, et BIOS, avec leur version et leur date. ✅ récent, ⚠️ plus de 12 mois (2 ans pour le BIOS), ❌ absent ou pilote Microsoft de base. Chaque ligne a un bouton « Page officielle » (NVIDIA, AMD, Intel, Realtek, ASUS, MSI, Gigabyte, ASRock…), et « Redémarrer dans le BIOS » sur un PC fixe. Sur portable, Unpark conseille le site du fabricant du PC.</p>
+            <p class="gain">Unpark n'installe, ne télécharge et ne redistribue jamais aucun pilote ni BIOS : il ouvre seulement la page officielle.</p>
           </article>
           <article class="card feature">
             <h3>Avant de jouer</h3>
-            <p>Un bouton du Bilan : en 4 secondes, ce qui tourne en ce moment et peut gêner ta partie. <strong>Connexion</strong> : ce qui télécharge, avec le programme et son débit. <strong>Mémoire</strong> : les programmes les plus lourds, et la RAM libre pour information (Windows utilise la RAM libre comme cache, c'est normal). <strong>Processeur</strong> : ce qui travaille en continu ou installe une mise à jour. <strong>Disque</strong> : ce qui lit ou écrit beaucoup.</p>
+            <p>En 4 secondes, ce qui tourne en ce moment et peut gêner ta partie. <strong>Connexion</strong> : ce qui télécharge, avec le programme et son débit. <strong>Mémoire</strong> : les programmes les plus lourds, et la RAM libre pour information (Windows utilise la RAM libre comme cache, c'est normal). <strong>Processeur</strong> : ce qui travaille en continu ou installe une mise à jour. <strong>Disque</strong> : ce qui lit ou écrit beaucoup.</p>
             <p>« Fermer » ou « Mettre en pause » ligne par ligne : rien n'est fermé sans ton clic. Windows, l'antivirus, l'anti-triche, les pilotes, Discord et ton jeu ne sont jamais proposés.</p>
             <p class="gain">Résumé : « Prêt à jouer » ou « 3 choses peuvent te gêner ».</p>
           </article>
           <article class="card feature">
-            <h3>Redémarrer dans le BIOS</h3>
-            <p>Un bouton pour redémarrer directement dans le BIOS (UEFI), par exemple pour activer XMP/EXPO, sans chercher la bonne touche au démarrage. Une confirmation est demandée avant, et un message clair s'affiche si le PC ne le permet pas.</p>
-            <p class="gain">Un raccourci : rien n'est changé dans le BIOS à ta place.</p>
-          </article>
-          <article class="card feature">
-            <h3>Diagnostic</h3>
-            <p>En 1 minute, sans rien modifier : la stabilité des 30 derniers jours (écrans bleus, plantages, erreurs matérielles) et un test de latence de 30 secondes (pilotes, système, connexion vers Paris, Francfort et Londres), avec une note simple par partie. Il repère un pilote qui cause des saccades : il ne mesure pas ta latence en jeu. Unpark vérifie d'abord que ton PC est au repos, et rien n'est fermé sans ton clic.</p>
+            <h3>J'ai un problème</h3>
+            <p><strong>Diagnostic</strong>, en 1 minute et sans rien modifier : la stabilité des 30 derniers jours (écrans bleus, plantages, erreurs matérielles) et un test de latence de 30 secondes (pilotes, système, connexion vers Paris, Francfort et Londres). Il repère un pilote qui cause des saccades : il ne mesure pas ta latence en jeu.</p>
+            <p><strong>Réparer Windows</strong> : DISM, sfc et chkdsk, les outils de Windows, avec une console intégrée et un résumé simple. Puis « Copier » ou « Partager » le rapport, et le ticket Discord.</p>
             <p class="gain">Complémentaire de UserDiag : pour les réglages de Windows changés par d'autres outils, Unpark t'envoie vers lui au lieu de refaire son travail.</p>
           </article>
           <article class="card feature">
-            <h3>Réglages recommandés</h3>
-            <p>Un seul bouton applique ce qu'Unpark recommande, avec un récapitulatif avant de valider : plan Équilibré et mode « Meilleures performances » de Windows, Mode Jeu, « Optimisations pour les jeux en fenêtre » (Windows 11), enregistrement en arrière-plan de la Game Bar coupé, planification GPU (seulement sur RTX&nbsp;40/50), raccourcis d'accessibilité coupés, et la confidentialité (publicités, suggestions, données facultatives).</p>
-            <p class="gain">Rien n'est désinstallé, aucun service n'est coupé : « Tout annuler » remet tout comme avant.</p>
-          </article>
-          <article class="card feature">
-            <h3>Alimentation</h3>
-            <p>Le réglage que recommande Windows, sur tous les PC : le plan Équilibré, avec le mode « Meilleures performances » quand le PC est branché (Paramètres → Système → Alimentation). Le processeur monte à fond dès qu'un jeu le demande et se repose le reste du temps. Sur portable, la batterie garde le mode choisi par Windows, et un Mode frais optionnel réduit la chaleur et le bruit.</p>
-            <p class="gain">Plus de plan personnalisé : désactiver le parcage des cœurs n'a pas de gain prouvé en jeu, et le PC consomme plus au repos.</p>
-          </article>
-          <article class="card feature">
-            <h3>Réglages manuels</h3>
-            <p>Chaque réglage à l'unité, en cartes : Jeux, Alimentation, Garder actif (carte réseau et périphériques USB jamais mis en veille, pour éviter de rares coupures, sans gain de FPS), Confidentialité, Applis Microsoft (désactiver sans désinstaller : Edge en arrière-plan, Widgets…) Services Windows (remet à la valeur de Windows les services changés par un autre outil) et Réparer Windows (DISM, sfc et chkdsk, avec une console intégrée). Avec les options : souris sans accélération, Wi-Fi, vrai arrêt du PC, « Fin de tâche » dans la barre des tâches.</p>
-            <p class="gain">Chaque réglage dit son effet réel, souvent faible mais mesurable.</p>
-          </article>
-          <article class="card feature">
-            <h3>Démarrage</h3>
-            <p>Active ou désactive les programmes lancés avec Windows, comme le Gestionnaire des tâches. Rien n'est supprimé. Les programmes des anti-triche et de Sécurité Windows sont protégés.</p>
-            <p class="gain">Démarrage plus rapide ; en jeu, utile si ces programmes tournent en fond.</p>
-          </article>
-          <article class="card feature">
-            <h3>Nettoyage</h3>
-            <p>Fichiers temporaires, cache de Windows Update, corbeille. L'espace récupérable s'affiche avant, l'espace gagné après.</p>
-            <p class="gain">De l'espace disque, aucun effet sur les FPS.</p>
-          </article>
-          <article class="card feature">
-            <h3>Entretien des lecteurs</h3>
-            <p>L'outil Windows « Optimiser les lecteurs », dans Unpark : TRIM pour un SSD, défragmentation pour un disque dur (jamais sur un SSD), avec la progression et l'état de l'optimisation planifiée de Windows.</p>
-            <p class="gain">Entretien du disque : temps de chargement et longévité, aucun effet direct sur les FPS.</p>
-          </article>
-          <article class="card feature">
-            <h3>Infos système</h3>
-            <p>Processeur, carte graphique, mémoire, disques, version de Windows. Un bouton copie le résumé pour demander de l'aide sur Discord.</p>
-            <p class="gain">Pour savoir ce qu'il y a dans ton PC.</p>
-          </article>
-          <article class="card feature">
-            <h3>Rapports</h3>
-            <p>« Copier le rapport » ou « Partager le rapport » après le Diagnostic : un rapport anonymisé (nom du PC, nom d'utilisateur, chemins, adresses IP et MAC, numéros de série remplacés par « [masqué] »), que tu vois en entier avant l'envoi. Le lien privé se supprime depuis « Mes rapports en ligne ».</p>
+            <h3>Rapport anonymisé</h3>
+            <p>« Copier le rapport » ou « Partager le rapport » après le Diagnostic : nom du PC, nom d'utilisateur, chemins, adresses IP et MAC, numéros de série remplacés par « [masqué] ». Tu vois le rapport en entier avant l'envoi, et le lien privé se supprime depuis « Mes rapports en ligne ».</p>
             <p class="gain">Pour demander de l'aide sur le Discord. Rien ne part sans ton clic.</p>
+          </article>
+          <article class="card feature">
+            <h3>Icône près de l'horloge</h3>
+            <p>En option, désactivée par défaut : un clic lance « Avant de jouer ». Si un vrai problème apparaît dans Mon PC (écran repassé en 60 Hz, EXPO désactivé, pilote très ancien…), une alerte, une fois par jour au plus et jamais pendant un jeu. Unpark démarre alors avec Windows et reste ouvert en fond (environ 60 Mo de mémoire).</p>
+            <p class="gain">Rien n'est envoyé. Tu la retires dans Paramètres quand tu veux.</p>
+          </article>
+          <article class="card feature">
+            <h3>Avancé</h3>
+            <p>Les réglages à l'unité, en cartes : Jeux (souris sans accélération, « Fin de tâche » dans la barre des tâches…), Alimentation (Mode frais, vrai arrêt du PC), Garder actif (carte réseau et périphériques USB jamais mis en veille, pour éviter de rares coupures, sans gain de FPS), Confidentialité et Applis Microsoft (désactiver sans désinstaller : Edge en arrière-plan, Widgets…).</p>
+            <p class="gain">Chaque réglage dit son effet réel, souvent faible, parfois nul sur les FPS (la confidentialité, c'est de la vie privée).</p>
           </article>
           <article class="card feature">
             <h3>Guides</h3>
@@ -189,7 +166,7 @@
             <h3>Protégés automatiquement</h3>
             <ul class="checks">
               <li><strong>Intégrité de la mémoire.</strong> Unpark ne propose jamais de la désactiver. Si Riot Vanguard est installé et qu'elle est coupée, le Diagnostic propose de la réactiver (erreur VAN: RESTRICTION évitée).</li>
-              <li><strong>Démarrage.</strong> Les programmes de Vanguard, FACEIT, Easy Anti-Cheat, BattlEye et de Sécurité Windows ne peuvent pas être désactivés.</li>
+              <li><strong>Avant de jouer.</strong> Les programmes de Vanguard, FACEIT, Easy Anti-Cheat, BattlEye et de Sécurité Windows ne sont jamais proposés à la fermeture.</li>
               <li><strong>Aucune désinstallation.</strong> Unpark ne retire aucune appli et ne coupe aucun service.</li>
             </ul>
           </div>

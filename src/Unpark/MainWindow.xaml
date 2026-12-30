@@ -29,10 +29,22 @@
                     </StackPanel>
                 </StackPanel>
                 <TextBlock DockPanel.Dock="Bottom" Text="{Binding Version}" Margin="8,12,0,0" FontSize="12" Foreground="{StaticResource TextDimBrush}" />
+                <!-- v1.8.0 : trois écrans en haut ; Avancé et Paramètres plus petits, séparés par un espace -->
                 <ListBox ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}" PreviewMouseLeftButtonUp="OnNavClicked"
                          Background="Transparent" BorderThickness="0"
-                         ItemContainerStyle="{StaticResource NavItem}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavItem}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSecondary}" Value="True">
+                                    <Setter Property="FontSize" Value="13" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Title}" Value="Avancé">
+                                    <Setter Property="Margin" Value="0,32,0,0" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Orientation="Horizontal">

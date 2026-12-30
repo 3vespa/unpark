@@ -1,0 +1,56 @@
+<UserControl x:Class="Unpark.Views.ProblemView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- « J'ai un problème » (v1.8.0) : choix de l'outil en haut, l'outil en dessous, puis partager et le ticket Discord. -->
+    <StackPanel>
+        <TextBlock Text="J'ai un problème" Style="{StaticResource TitleText}" />
+        <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0" TextWrapping="Wrap"
+                   Text="Saccades, écrans bleus, plantages, connexion qui coupe ? Commence par le Diagnostic. Rien n'est envoyé sans ton accord." />
+        <ItemsControl ItemsSource="{Binding Tools}" Margin="0,16,0,0">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Rows="1" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Button Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                            HorizontalContentAlignment="Stretch" Padding="16,12" Margin="0,0,12,0">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource BaseButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" FontSize="20" Margin="0,0,12,0"
+                                       VerticalAlignment="Top" Foreground="{StaticResource AccentBrush}" />
+                            <StackPanel>
+                                <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                                <TextBlock Text="{Binding Summary}" Style="{StaticResource DimText}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Button>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Outil choisi (DataTemplate de l'outil, dans App.xaml) -->
+        <ContentControl Content="{Binding CurrentPage}" Focusable="False" Margin="0,24,0,0" />
+
+        <Border Style="{StaticResource Card}" Margin="0,32,0,0">
+            <StackPanel>
+                <TextBlock Text="Partager et demander de l'aide" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                <TextBlock Style="{StaticResource DimText}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
+                           Text="Après le Diagnostic : « Copier le rapport » ou « Partager le rapport » (en haut du Diagnostic). Le rapport est anonymisé, et rien n'est envoyé sans ton clic. Toujours bloqué ? Ouvre un ticket sur le Discord d'Unpark et colle ton rapport." />
+                <WrapPanel Margin="0,12,0,0">
+                    <Button Content="Mes rapports en ligne" Command="{Binding ShowSharedReportsCommand}" Margin="0,0,8,0" />
+                    <Button Content="Ouvrir un ticket sur Discord" Command="{Binding OpenDiscordCommand}" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

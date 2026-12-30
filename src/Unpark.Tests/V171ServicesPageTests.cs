@@ -3,6 +3,7 @@ using Unpark.Core.Backup;
 using Unpark.Core.Diagnostics;
 using Unpark.Core.Modes;
 using Unpark.Core.Settings;
+using Unpark.Core.Bilan;
 using Xunit;
 
 namespace Unpark.Tests;
@@ -75,21 +76,17 @@ public sealed class V171ServicesPageTests : IDisposable
     }
 
     [Fact]
-    public void Page_affiche_seulement_ce_qui_n_est_pas_a_la_valeur_de_Windows_sans_Annuler()
+    public void Mon_PC_affiche_seulement_ce_qui_n_est_pas_a_la_valeur_de_Windows_sans_Annuler()
     {
-        var vm = Read("Unpark", "ViewModels", "TweaksViewModel.cs");
-        Assert.Contains("public const string AllDefaultText = \"✅ Tout est à la valeur de Windows\";", vm);
-        Assert.Contains(".Where(i => !i.IsWindowsDefault || (!i.IsLoading && (!i.IsApplied || i.HasBackup)))", vm);
-        Assert.Contains("WindowsDefaults.PageIntro", vm);
-        Assert.Contains("RestoreAllAsync", vm);
-
-        var item = Read("Unpark", "ViewModels", "SettingItemViewModel.cs");
-        Assert.Contains("\"Remis par Unpark\"", item);
-        Assert.Contains("public bool ShowApplyRevert => !IsWindowsDefault;", item);
-
-        var card = Read("Unpark", "Views", "SettingCard.xaml");
-        Assert.Contains("Content=\"Remettre par défaut\"", card);
-        Assert.Contains("Visibility=\"{Binding ShowApplyRevert", card); // Appliquer / Annuler cachés sur cette page
-        Assert.Contains("Content=\"Tout remettre par défaut\"", Read("Unpark", "Views", "TweaksView.xaml"));
+        // v1.8.0 : la page Services Windows devient des lignes de Mon PC, seulement pour les éléments changés par un autre outil.
+        var scan = Read("Unpark", "Services", "MyPcScan.cs");
+        Assert.Contains("MyPcRules.Defaults(", scan);
+        var vm = Read("Unpark", "ViewModels", "MyPcViewModel.cs");
+        Assert.Contains("DefaultFix => \"Remettre par défaut\"", vm);
+        Assert.Contains("\"Remis par Unpark\"", vm);
+        Assert.Contains("{Binding DefaultsIntro}", Read("Unpark", "Views", "MyPcView.xaml")); // phrase commune une seule fois
+        Assert.False(MyPcRules.CheckedByDefault(new DefaultFix("defaut-windows.service.Spooler"))); // « Tout corriger » : décoché
+        Assert.Equal(WindowsDefaults.PageIntro, MyPcRules.DefaultsIntro);
     }
+
 }

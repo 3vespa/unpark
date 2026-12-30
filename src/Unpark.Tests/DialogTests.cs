@@ -79,7 +79,7 @@ public class DialogTests
         Assert.True(app.IndexOf("DispatcherUnhandledException += OnUnhandledException", StringComparison.Ordinal) < app.IndexOf("AppServices.Init()", StringComparison.Ordinal));
         Assert.Contains("AppDomain.CurrentDomain.UnhandledException += OnFatalException", app);
         // Fenêtre principale impossible à ouvrir : message, puis fermeture (pas de processus invisible).
-        Assert.Matches(@"new MainWindow\(\)\.Show\(\);\s*\}\s*catch \(Exception ex\)\s*\{[\s\S]{0,400}?ShowError\([\s\S]{0,300}?Shutdown\(1\);", app);
+        Assert.Matches(@"var window = new MainWindow\(\);\s*window\.Show\(\);[\s\S]{0,300}?\}\s*catch \(Exception ex\)\s*\{[\s\S]{0,400}?ShowError\([\s\S]{0,300}?Shutdown\(1\);", app);
     }
 
     [Fact]

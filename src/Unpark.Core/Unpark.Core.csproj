@@ -14,7 +14,6 @@
     <!-- WMI (points de restauration, infos système). Fonctionne seulement sous Windows. -->
     <PackageReference Include="System.Management" Version="10.0.15" />
     <!-- Arrêt/relance propre de Windows Update pendant le nettoyage. Fonctionne seulement sous Windows. -->
-    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.15" />
     <!-- Lecture de l'Observateur d'événements (diagnostic : WHEA, écrans bleus, Kernel-Power 41). -->
     <PackageReference Include="System.Diagnostics.EventLog" Version="10.0.15" />
     <!-- Vérification des signatures Ed25519 des mises à jour (.NET 8 ne sait pas le faire seul). Code 100 % managé, licence MIT. -->

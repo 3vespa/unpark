@@ -15,15 +15,13 @@ public sealed partial class MainViewModel : ObservableObject
         // Titre et icône tout de suite ; chaque page n'est construite qu'à sa première ouverture (démarrage plus rapide).
         Pages =
         [
-            // v1.5.0 : cinq entrées. Plan d'alimentation, Gaming, Démarrage, Nettoyage et la vie privée sont des cartes de « Réglages » ;
-            // Infos système est dans le Diagnostic ; l'ancien Accueil devient « Paramètres ».
-            // v1.6.3 : le Bilan du PC est l'écran d'accueil (lecture seule, moins de 10 secondes).
-            Page<BilanViewModel>("Bilan", "\uE80F"),
-            Page<OptimizeViewModel>("Réglages recommandés", "\uE768"),
-            Page<TweaksViewModel>("Réglages manuels", "\uE9E9"),
-            Page<DiagnosticViewModel>("Diagnostic", "\uE9D9"),
-            Page<ReportsViewModel>("Rapports", "\uE8A5"),
-            Page<HomeViewModel>("Paramètres", "\uE713"),
+            // v1.8.0 : trois écrans (Mon PC, Avant de jouer, J'ai un problème), puis Avancé et Paramètres, plus discrets, en bas.
+            // Mon PC remplace le Bilan et les Réglages recommandés ; le Diagnostic, Réparer Windows et les rapports sont dans « J'ai un problème ».
+            Page<MyPcViewModel>("Mon PC", "\uE80F"),
+            Page<BeforeGamingViewModel>("Avant de jouer", "\uE7FC"),
+            Page<ProblemViewModel>("J'ai un problème", "\uE90F"),
+            Page<TweaksViewModel>("Avancé", "\uE9E9", secondary: true),
+            Page<HomeViewModel>("Paramètres", "\uE713", secondary: true),
         ];
         _selectedPage = Pages[0];
         _currentPage = Pages[0].Value;
@@ -46,7 +44,7 @@ public sealed partial class MainViewModel : ObservableObject
     private void RefreshRepairBanner()
     {
         var repair = RepairViewModel.Running;
-        var onScreen = repair is { ConsoleHidden: false } && CurrentPage is TweaksViewModel { OpenCard.Key: TweaksViewModel.RepairKey };
+        var onScreen = repair is { ConsoleHidden: false } && CurrentPage is ProblemViewModel { Current.Key: ProblemViewModel.RepairKey };
         RepairBanner = repair is null || onScreen ? null : repair.BannerText;
     }
 
@@ -54,7 +52,7 @@ public sealed partial class MainViewModel : ObservableObject
     private void ShowRepair()
     {
         RepairViewModel.Running?.ShowCommand.Execute(null);
-        AppServices.Current.OpenTweaks(TweaksViewModel.RepairKey);
+        AppServices.Current.OpenProblem(ProblemViewModel.RepairKey);
         RefreshRepairBanner();
     }
 
@@ -108,8 +106,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     public ObservableCollection<LazyPage<PageViewModel>> Pages { get; }
 
-    private static LazyPage<PageViewModel> Page<T>(string title, string icon) where T : PageViewModel, new() =>
-        new(title, icon, typeof(T), () => new T());
+    private static LazyPage<PageViewModel> Page<T>(string title, string icon, bool secondary = false) where T : PageViewModel, new() =>
+        new(title, icon, typeof(T), () => new T()) { IsSecondary = secondary };
 
     /// <summary>Entrée choisie dans le menu.</summary>
     [ObservableProperty]

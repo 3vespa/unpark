@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Unpark.Core.Backup;
-using Unpark.Core.Cleanup;
 using Unpark.Core.Debloat;
 using Unpark.Core.Gaming;
 using Unpark.Core.Registry;
@@ -193,7 +192,7 @@ public class AntiCheatTests : IDisposable
         // DISM : seulement dans MaximalSettings.cs, et seulement pour le stockage réservé (option orange du mode Maximal, commande documentée).
         // v1.7.1 : et l'outil « Réparer Windows » (CheckHealth, RestoreHealth), seulement par la liste fermée de RepairCommands.
         Assert.Empty(Offenders(@"\bdism(\.exe)?\b", "*.cs", "MaximalSettings.cs", "RepairFlow.cs", "RepairOutput.cs", "ConsoleText.cs",
-            "ConsoleProcessRunner.cs", "RepairViewModel.cs", "TweaksViewModel.cs", "MainWindow.xaml.cs"));
+            "ConsoleProcessRunner.cs", "RepairViewModel.cs", "ProblemViewModel.cs", "MainWindow.xaml.cs")); // ProblemViewModel : description de l'outil seulement
         Assert.Equal(["dism.exe /Online /Cleanup-Image /CheckHealth /English", "dism.exe /Online /Cleanup-Image /RestoreHealth /English",
                 "sfc.exe /scannow", "chkdsk.exe C: /scan", "chkdsk.exe C: /f"],
             Enum.GetValues<Unpark.Core.Repair.RepairStepKind>().Select(k => Unpark.Core.Repair.RepairCommands.For(k, "C:")).Select(c => $"{c.Program} {c.Arguments}"));
@@ -207,10 +206,10 @@ public class AntiCheatTests : IDisposable
     }
 
     [Fact]
-    public void Services_seul_Windows_Update_est_mis_en_pause_le_temps_du_nettoyage()
+    public void Services_aucun_arret_ni_type_de_demarrage_hors_valeur_de_Windows()
     {
-        Assert.Equal(["wuauserv", "bits"], CleanupService.UpdateServices);
-        Assert.Empty(Offenders(@"ServiceController", "*.cs", "WindowsCleanupSystem.cs"));
+        // v1.8.0 : Nettoyage supprimé, plus aucun service mis en pause (Windows Update compris).
+        Assert.Empty(Offenders(@"ServiceController", "*.cs"));
         // Type de démarrage : seulement ServiceConfig.cs (« Remettre par défaut » du Diagnostic, valeur de Windows de services
         // désactivés par un autre optimiseur, voir WindowsDefaultsTests : jamais « désactivé » écrit par Unpark).
         // v1.6.0 : et le mode Maximal (MaximalSettings.cs), sur un choix explicite, par le même gestionnaire de services (ServiceStartRegistry).
@@ -234,8 +233,8 @@ public class AntiCheatTests : IDisposable
                     < times.IndexOf("OpenProcess(", StringComparison.Ordinal));
         // « Fermer » : demande de fermeture de la fenêtre (comme ✕), jamais d'arrêt forcé.
         Assert.Contains("p.CloseMainWindow()", idle);
-        // Arrêt de processus : seulement les programmes lancés par Unpark lui-même (powercfg, defrag) en cas de délai dépassé.
-        Assert.Empty(Offenders(@"\.Kill\(|TerminateProcess", "*.cs", "CommandRunner.cs", "WindowsDiskSystem.cs"));
+        // Arrêt de processus : seulement les programmes lancés par Unpark lui-même (powercfg…) en cas de délai dépassé.
+        Assert.Empty(Offenders(@"\.Kill\(|TerminateProcess", "*.cs", "CommandRunner.cs"));
         // Bibliothèques de jeux : lues seulement pour savoir sur quel disque sont les jeux (aucune écriture, aucune suppression).
         var diag = File.ReadAllText(Path.Combine(Src(), "Unpark.Core", "Diagnostics", "WindowsDiagnostics.cs"));
         Assert.DoesNotMatch(@"File\.(Write|Delete|Move|Copy)|Directory\.(Delete|Move)", diag);
@@ -254,18 +253,11 @@ public class AntiCheatTests : IDisposable
     public void Processus_des_anti_triche_reconnus(string name, bool antiCheat) => Assert.Equal(antiCheat, AntiCheat.IsAntiCheatProcess(name));
 
     [Fact]
-    public void Nettoyage_seulement_les_dossiers_temporaires_le_cache_Windows_Update_et_la_corbeille()
-    {
-        var targets = new CleanupService(new FakeCleanupSystem(), _log, new CleanupPaths(@"C:\T", @"C:\W\Temp", @"C:\W\SoftwareDistribution\Download")).Targets;
-        Assert.Equal([@"C:\T", @"C:\W\Temp", @"C:\W\SoftwareDistribution\Download", null], targets.Select(t => t.Folder));
-    }
-
-    [Fact]
     public void Bibliotheques_autorisees_aucune_ne_contient_de_pilote()
     {
         var packages = new[] { "Unpark", "Unpark.Core" }
             .SelectMany(p => Regex.Matches(File.ReadAllText(Path.Combine(Src(), p, p + ".csproj")), @"PackageReference Include=""([^""]+)""").Select(m => m.Groups[1].Value))
             .Order().ToList();
-        Assert.Equal(["BouncyCastle.Cryptography", "CommunityToolkit.Mvvm", "System.Diagnostics.EventLog", "System.Management", "System.ServiceProcess.ServiceController"], packages);
+        Assert.Equal(["BouncyCastle.Cryptography", "CommunityToolkit.Mvvm", "System.Diagnostics.EventLog", "System.Management"], packages);
     }
 }

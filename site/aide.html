@@ -163,15 +163,45 @@
 
       <details id="modifications">
         <summary>Qu'est-ce qu'Unpark modifie exactement, et comment tout annuler ?</summary>
-        <p>Seulement des réglages de Windows à l'effet réel : plan Équilibré et mode « Meilleures performances », Mode Jeu, Game Bar, jeux en fenêtre, confidentialité, et ce que tu choisis toi-même (programmes au démarrage, nettoyage…). Aucun service n'est coupé, aucune appli n'est désinstallée. La liste complète, avec l'effet réel de chacun, est dans la section <a href="/#fonctionnalites">Fonctionnalités</a>.
-          Le Diagnostic, lui, ne modifie rien.</p>
+        <p>Seulement des réglages de Windows à l'effet réel : plan Équilibré et mode « Meilleures performances », Mode Jeu, Game Bar, jeux en fenêtre, et ce que tu choisis toi-même dans Avancé (confidentialité, souris, Garder actif…). Aucun service n'est coupé, aucune appli n'est désinstallée. La liste complète, avec l'effet réel de chacun, est dans la section <a href="/#fonctionnalites">Fonctionnalités</a>.
+          Mon PC et le Diagnostic ne modifient rien sans ton clic.</p>
         <p>Avant chaque modification, Unpark sauvegarde la valeur d'origine. Pour revenir en arrière :</p>
         <ol class="steps">
           <li><strong>Un seul réglage :</strong> bouton <strong>Annuler</strong> à côté du réglage.</li>
-          <li><strong>Tout :</strong> <strong>Réglages recommandés → Tout annuler</strong> remet chaque réglage exactement comme avant.</li>
+          <li><strong>Tout :</strong> <strong>Paramètres → Tout annuler</strong> remet chaque réglage exactement comme avant.</li>
           <li><strong>Si Unpark ne s'ouvre plus :</strong> point de restauration de Windows « Avant modifications Unpark » (menu Démarrer → « Créer un point de restauration » → Restauration du système).</li>
         </ol>
-        <p>Ne reviennent pas : les fichiers supprimés par le Nettoyage, et les applis qu'une ancienne version a retirées (voir <a href="#maximal">Où est passé le mode Maximal ?</a>).</p>
+        <p>Ne reviennent pas : les fichiers supprimés par le Nettoyage d'une ancienne version, et les applis qu'une ancienne version a retirées (voir <a href="#maximal">Où est passé le mode Maximal ?</a>).</p>
+      </details>
+
+      <details id="nouveaux-ecrans">
+        <summary>Où sont passés Nettoyage, Démarrage et les autres pages ?</summary>
+        <p>Depuis la v1.8.0, Unpark a trois écrans : <strong>Mon PC</strong>, <strong>Avant de jouer</strong> et <strong>J'ai un problème</strong>, puis <strong>Avancé</strong> et <strong>Paramètres</strong>, plus petits, en bas du menu.</p>
+        <ul>
+          <li><strong>Réglages recommandés</strong> : le bouton <strong>« Tout corriger »</strong> de Mon PC. La confidentialité n'en fait plus partie : elle est dans Avancé.</li>
+          <li><strong>Réglages manuels</strong> : <strong>Avancé</strong>. Les Services Windows sont des lignes de Mon PC, seulement quand un autre outil les a changés.</li>
+          <li><strong>Nettoyage</strong>, <strong>Démarrage</strong> et <strong>Entretien des lecteurs</strong> : retirés, Windows le fait déjà. Mon PC ouvre directement <em>Paramètres → Stockage</em> (Assistant de stockage) quand le disque se remplit, et <em>Paramètres → Applications → Démarrage</em> quand des applis lourdes se lancent avec Windows. Si un autre outil a coupé l'optimisation planifiée des lecteurs, Mon PC propose de la remettre.</li>
+          <li><strong>Diagnostic</strong>, <strong>Réparer Windows</strong> et les <strong>rapports</strong> : dans <strong>J'ai un problème</strong>.</li>
+          <li><strong>Tout annuler</strong> : dans <strong>Paramètres</strong>.</li>
+        </ul>
+      </details>
+
+      <details id="pilotes">
+        <summary>Unpark met-il à jour mes pilotes et mon BIOS ?</summary>
+        <p><strong>Non.</strong> Mon PC lit seulement la version et la date du pilote graphique, du pilote chipset, des cartes réseau et du BIOS (lecture par Windows, rien n'est envoyé). Chaque ligne a un bouton <strong>« Page officielle »</strong> : la page du fabricant (NVIDIA, AMD, Intel, Realtek, ASUS, MSI, Gigabyte, ASRock…), celle de ton modèle quand son adresse est connue, sinon la page support de la marque. Unpark n'installe, ne télécharge et ne redistribue jamais aucun pilote ni BIOS.</p>
+        <p><strong>BIOS :</strong> mets-le à jour depuis le BIOS ou l'outil du fabricant, et ne coupe jamais le courant pendant. C'est utile surtout pour la stabilité et la compatibilité (Ryzen notamment), rarement pour les FPS.</p>
+        <p><strong>Sur portable</strong>, prends de préférence les pilotes du site du fabricant du PC : ils sont prévus pour ton modèle.</p>
+      </details>
+
+      <details id="icone">
+        <summary>À quoi sert l'icône près de l'horloge ?</summary>
+        <p>Elle est <strong>désactivée par défaut</strong>. Unpark te pose la question une fois, au premier lancement de la v1.8.0 (« Non merci » par défaut). Si tu l'actives :</p>
+        <ul>
+          <li>un clic sur l'icône lance <strong>Avant de jouer</strong> ; clic droit : ouvrir Mon PC ou quitter Unpark ;</li>
+          <li>une alerte si un <strong>vrai problème</strong> apparaît dans Mon PC (écran repassé en 60 Hz, EXPO / XMP désactivé, pilote très ancien, disque presque plein…), <strong>une fois par jour au plus</strong>, jamais pendant un jeu ;</li>
+          <li>Unpark démarre avec Windows (tâche planifiée « Unpark\Icone », sans fenêtre de contrôle de compte) et reste ouvert en fond : environ 60 Mo de mémoire, aucun effet sur tes parties.</li>
+        </ul>
+        <p>Pour la retirer : <strong>Paramètres → Icône près de l'horloge</strong>, décoche la case (la tâche est supprimée). Les alertes se coupent au même endroit. Rien n'est envoyé.</p>
       </details>
 
       <details id="maximal">
@@ -180,8 +210,8 @@
           Couper des services ou désinstaller des applis n'apporte pas de gain mesurable en jeu, et ça peut casser des fonctions de Windows. Le détail est sur la page <a href="/ne-fait-pas">Ce qu'Unpark ne fait pas</a>.</p>
         <p>Si tu l'avais appliqué :</p>
         <ol class="steps">
-          <li><strong>Services et réglages :</strong> la page <strong>Réglages recommandés</strong> (et le <strong>Diagnostic</strong>) liste les « Anciens réglages d'Unpark » encore en place, avec <strong>Remettre comme avant</strong> pour chacun. <strong>Tout annuler</strong> les remet aussi.</li>
-          <li><strong>Applis retirées :</strong> la page Réglages recommandés les liste, avec <strong>Ouvrir dans le Store</strong> pour chacune. Unpark ouvre seulement la page de l'appli : clique sur « Obtenir » si tu la veux. Unpark ne réinstalle rien à ta place. Certaines (Cortana, Skype, Contacts, l'ancien Teams) n'existent plus dans le Store.</li>
+          <li><strong>Services et réglages :</strong> <strong>Mon PC</strong> (et le <strong>Diagnostic</strong>) liste les « Anciens réglages d'Unpark » encore en place, avec <strong>Remettre comme avant</strong> pour chacun. <strong>Tout annuler</strong> les remet aussi.</li>
+          <li><strong>Applis retirées :</strong> Mon PC les liste, avec <strong>Ouvrir dans le Store</strong> pour chacune. Unpark ouvre seulement la page de l'appli : clique sur « Obtenir » si tu la veux. Unpark ne réinstalle rien à ta place. Certaines (Cortana, Skype, Contacts, l'ancien Teams) n'existent plus dans le Store.</li>
         </ol>
         <p>Les autres réglages retirés en v1.7.0 sont traités de la même façon : intégrité de la mémoire désactivée, dossiers de jeux exclus de l'indexation et tâches de télémétrie.</p>
       </details>
@@ -189,13 +219,13 @@
       <details id="plan-unpark">
         <summary>Où est passé le plan « Unpark Performance » ?</summary>
         <p>Depuis la v1.7.0, Unpark n'a plus de plan d'alimentation à lui (ni « Unpark Performance », ni « Unpark Portable »). Il utilise le réglage que recommande Windows : le plan <strong>Équilibré</strong> avec le mode <strong>« Meilleures performances »</strong> sur secteur. Désactiver le parcage des cœurs n'a pas de gain prouvé en jeu, et le PC consomme plus au repos.</p>
-        <p>Si tu avais un plan Unpark, la v1.7.0 passe toute seule sur Équilibré + Meilleures performances à son premier lancement, puis supprime les plans Unpark (c'est noté dans le journal). <strong>Réglages recommandés → Tout annuler</strong> remet le plan que tu avais avant Unpark.</p>
+        <p>Si tu avais un plan Unpark, la v1.7.0 passe toute seule sur Équilibré + Meilleures performances à son premier lancement, puis supprime les plans Unpark (c'est noté dans le journal). <strong>Paramètres → Tout annuler</strong> remet le plan que tu avais avant Unpark.</p>
       </details>
 
       <details id="services">
         <summary>Pourquoi Unpark ne coupe pas les services Windows ?</summary>
         <p>Parce que sur un PC récent avec un SSD, couper des services (SysMain, Windows Search, télémétrie, impression…) ne donne aucun gain de FPS mesurable. Par contre, on perd des fonctions (recherche, impression, point d'accès mobile), et des outils comme UserDiag le signalent.</p>
-        <p>Si un autre outil a coupé un service, Unpark peut le remettre à sa valeur de Windows : <strong>Réglages manuels → Services Windows → Remettre par défaut</strong>. La liste des autres « astuces » refusées est sur <a href="/ne-fait-pas">Ce qu'Unpark ne fait pas</a>.</p>
+        <p>Si un autre outil a coupé un service, Unpark peut le remettre à sa valeur de Windows : la ligne du service apparaît dans <strong>Mon PC</strong>, avec <strong>Remettre par défaut</strong>. La liste des autres « astuces » refusées est sur <a href="/ne-fait-pas">Ce qu'Unpark ne fait pas</a>.</p>
       </details>
 
       <details id="mise-a-jour">
@@ -206,9 +236,9 @@
         <ol class="steps">
           <li><strong>Paramètres → Applications installées → Unpark → Désinstaller</strong>.</li>
           <li>À la question « Remettre les réglages Windows comme avant Unpark ? », réponds <strong>Oui</strong> pour tout annuler, ou <strong>Non</strong> pour garder tes réglages.</li>
-          <li>Choisis ensuite si tu gardes ou supprimes les données d'Unpark (journaux, sauvegarde).</li>
+          <li>Choisis ensuite si tu gardes ou supprimes les données d'Unpark (journaux, sauvegarde). L'icône près de l'horloge et sa tâche planifiée sont retirées dans tous les cas.</li>
         </ol>
-        <p><strong>Version portable :</strong> fais d'abord <strong>Réglages recommandés → Tout annuler</strong> si tu veux revenir aux réglages d'origine, puis supprime le fichier, et le dossier <code>%AppData%\Unpark</code> si tu veux tout effacer.</p>
+        <p><strong>Version portable :</strong> retire d'abord l'icône près de l'horloge si tu l'avais activée (<strong>Paramètres</strong>), fais <strong>Paramètres → Tout annuler</strong> si tu veux revenir aux réglages d'origine, puis supprime le fichier, et le dossier <code>%AppData%\Unpark</code> si tu veux tout effacer.</p>
       </details>
 
       <details id="donnees">
@@ -225,7 +255,7 @@
       <details id="rapport">
         <summary>Comment envoyer mon rapport de diagnostic au support ?</summary>
         <ol class="steps">
-          <li>Dans Unpark, ouvre la page <strong>Diagnostic</strong> et clique sur <strong>« Lancer le diagnostic »</strong> (environ 1 minute).</li>
+          <li>Dans Unpark, ouvre <strong>J'ai un problème → Diagnostic</strong> et clique sur <strong>« Lancer le diagnostic »</strong> (environ 1 minute).</li>
           <li>Clique sur <strong>« Copier le rapport »</strong>, puis colle-le (Ctrl+V) dans ton ticket sur le Discord.</li>
           <li>Ou, à partir de la v1.4.0 : <strong>« Partager le rapport »</strong> crée un lien <code>unpark.fr/r/…</code> à donner au support. Tu pourras le supprimer depuis <strong>« Mes rapports en ligne »</strong>.</li>
         </ol>

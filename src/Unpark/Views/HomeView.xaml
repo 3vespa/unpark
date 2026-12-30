@@ -55,6 +55,23 @@
             </StackPanel>
         </Border>
 
+        <!-- Icône près de l'horloge (v1.8.0) -->
+        <TextBlock Text="Icône près de l'horloge" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,28,0,0" />
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+            <StackPanel>
+                <CheckBox IsChecked="{Binding TrayIcon}">
+                    <TextBlock Text="Garder Unpark près de l'horloge" Style="{StaticResource BodyText}" FontWeight="SemiBold" />
+                </CheckBox>
+                <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0"
+                           Text="Un clic sur l'icône lance « Avant de jouer ». Unpark démarre alors avec Windows (tâche planifiée « Unpark\Icone ») et reste ouvert en fond, environ 60 Mo de mémoire. Il ne fait rien pendant tes parties. Décoché : la tâche est supprimée." />
+                <CheckBox IsChecked="{Binding Notifications}" Margin="0,16,0,0">
+                    <TextBlock Text="M'alerter si un vrai problème apparaît dans Mon PC" Style="{StaticResource BodyText}" FontWeight="SemiBold" />
+                </CheckBox>
+                <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0"
+                           Text="Écran repassé en 60 Hz, EXPO / XMP désactivé, pilote très ancien… Une alerte par jour au plus, jamais pendant un jeu, seulement avec l'icône près de l'horloge. Rien n'est envoyé." />
+            </StackPanel>
+        </Border>
+
         <!-- Mises à jour -->
         <TextBlock Text="Mises à jour" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,28,0,0" />
         <Border Style="{StaticResource Card}" Margin="0,12,0,0">

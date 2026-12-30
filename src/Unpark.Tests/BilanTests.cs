@@ -22,7 +22,9 @@ public class BilanTests
     public void Tout_illisible_donne_non_verifiable_partout_et_aucun_point_a_regarder()
     {
         var checks = BilanAnalyzer.Analyze(Empty(), Now);
-        Assert.Equal(BilanAnalyzer.Titles.Count, checks.Count);
+        // La ligne Alimentation est ajoutée par Mon PC (elle vient du catalogue des réglages), pas par l'analyse.
+        Assert.Equal(BilanAnalyzer.Titles.Count - 1, checks.Count);
+        Assert.DoesNotContain(checks, c => c.Title == MyPcRules.PowerTitle);
         Assert.All(checks, c =>
         {
             Assert.Equal(BilanStatus.Unknown, c.Status);
@@ -30,7 +32,7 @@ public class BilanTests
             Assert.Null(c.Fix);
         });
         Assert.Equal("Ton PC est bien réglé", BilanAnalyzer.Summary(checks));
-        Assert.Equal("9 vérifications impossibles sur ce PC", BilanAnalyzer.UnknownSummary(checks));
+        Assert.Equal($"{checks.Count} vérifications impossibles sur ce PC", BilanAnalyzer.UnknownSummary(checks));
     }
 
     [Fact]
@@ -50,7 +52,9 @@ public class BilanTests
         Assert.Equal("1 point OK", BilanAnalyzer.OkSummary(1));
         Assert.Equal("6 points OK", BilanAnalyzer.OkSummary(6));
         Assert.Equal("Emplacement des jeux", BilanAnalyzer.GamesTitle);
-        Assert.Equal("Le Bilan ne modifie rien. Pour aller plus loin : Diagnostic.", BilanAnalyzer.FooterText);
+        Assert.StartsWith("Mon PC ne modifie rien sans ton clic.", BilanAnalyzer.FooterText); // v1.8.0
+        Assert.Contains("n'installe, ne télécharge et ne redistribue aucun pilote ni BIOS", BilanAnalyzer.FooterText);
+        Assert.Contains("« J'ai un problème »", BilanAnalyzer.FooterText);
         Assert.Equal("Ton PC bien réglé", Unpark.Core.AppInfo.Subtitle);
     }
 
@@ -61,12 +65,12 @@ public class BilanTests
     private static void CheckFolding([CallerFilePath] string file = "")
     {
         var ui = Path.Combine(Path.GetDirectoryName(file)!, "..", "Unpark");
-        var view = File.ReadAllText(Path.Combine(ui, "Views", "BilanView.xaml"));
+        var view = File.ReadAllText(Path.Combine(ui, "Views", "MyPcView.xaml"));
         Assert.Contains(@"<ItemsControl ItemsSource=""{Binding Rows}"" ItemTemplate=""{StaticResource BilanRow}"" Margin=""0,12,0,0"" />", view);
         Assert.Contains(@"<ItemsControl ItemsSource=""{Binding OkRows}"" ItemTemplate=""{StaticResource BilanRow}""" + "\n" + @"                      Visibility=""{Binding IsOkOpen, Converter={StaticResource BoolToVis}}"" />", view.Replace("\r\n", "\n"));
         Assert.Contains(@"Text=""{Binding FooterText}""", view);
-        var vm = File.ReadAllText(Path.Combine(ui, "ViewModels", "BilanViewModel.cs"));
-        Assert.Contains("(c.Status == BilanStatus.Ok ? OkRows : Rows).Add(", vm);
+        var vm = File.ReadAllText(Path.Combine(ui, "ViewModels", "MyPcViewModel.cs"));
+        Assert.Contains("foreach (var c in checks.Where(c => c.Status == BilanStatus.Ok)) OkRows.Add(", vm);
     }
 
     // ---------- 1. Taux de rafraîchissement ----------
@@ -158,21 +162,24 @@ public class BilanTests
     private static GpuData Gpu(string name, DateTime? date) => new(name, "32.0.15.6636", date, null, false);
 
     [Fact]
-    public void Pilote_de_plus_de_6_mois_sur_pc_fixe_donne_le_lien_officiel()
+    public void Pilote_de_plus_de_12_mois_sur_pc_fixe_donne_le_lien_officiel()
     {
-        var c = Assert.Single(BilanAnalyzer.Drivers([Gpu("NVIDIA GeForce RTX 4070", Now.AddMonths(-8))], isLaptop: false, Now));
+        Assert.Equal(BilanStatus.Ok, Assert.Single(BilanAnalyzer.Drivers([Gpu("NVIDIA GeForce RTX 4070", Now.AddMonths(-8))], isLaptop: false, Now)).Status);
+        var c = Assert.Single(BilanAnalyzer.Drivers([Gpu("NVIDIA GeForce RTX 4070", Now.AddMonths(-14))], isLaptop: false, Now));
         Assert.Equal(BilanStatus.Warn, c.Status);
-        Assert.Equal(HowToTarget.WebPage, c.HowTo!.Target);
-        Assert.Equal(DriverPages.Nvidia, c.HowTo.Uri);
+        var link = Assert.Single(c.Links);
+        Assert.Equal(BilanLinkKind.WebPage, link.Kind);
+        Assert.Equal(DriverPages.Nvidia, link.Uri);
+        Assert.Null(c.NotifyKey); // alerte seulement au-delà de 2 ans
+        Assert.Equal("pilote-graphique", Assert.Single(BilanAnalyzer.Drivers([Gpu("NVIDIA GeForce RTX 4070", Now.AddMonths(-30))], false, Now)).NotifyKey);
     }
 
     [Fact]
-    public void Pilote_de_plus_de_6_mois_sur_portable_est_une_info_avec_le_conseil_du_fabricant()
+    public void Pilote_de_plus_de_12_mois_sur_portable_conseille_le_fabricant_du_PC()
     {
-        var c = Assert.Single(BilanAnalyzer.Drivers([Gpu("NVIDIA GeForce RTX 4060 Laptop GPU", Now.AddMonths(-8))], isLaptop: true, Now));
-        Assert.Equal(BilanStatus.Info, c.Status);
-        Assert.Contains("Sur portable, prends de préférence le pilote du site du fabricant du PC", c.Explanation);
-        Assert.Null(c.HowTo);
+        var c = Assert.Single(BilanAnalyzer.Drivers([Gpu("NVIDIA GeForce RTX 4060 Laptop GPU", Now.AddMonths(-14))], isLaptop: true, Now));
+        Assert.Equal(BilanStatus.Warn, c.Status);
+        Assert.Contains(DriverChecks.LaptopAdvice, c.Explanation);
     }
 
     [Fact]
@@ -186,7 +193,8 @@ public class BilanTests
     public void Pilote_de_base_de_windows_seul_est_a_regarder()
     {
         var c = Assert.Single(BilanAnalyzer.Drivers([Gpu("Microsoft Basic Display Adapter", Now.AddYears(-5))], false, Now));
-        Assert.Equal(BilanStatus.Warn, c.Status);
+        Assert.Equal(BilanStatus.Bad, c.Status); // v1.8.0 : ❌
+        Assert.Equal(DriverChecks.BaseDriverText, c.Value);
     }
 
     // ---------- 4. Emplacement des jeux ----------
@@ -234,7 +242,7 @@ public class BilanTests
         var c = BilanAnalyzer.FreeSpace(volumes, "C:");
         Assert.Equal(expected, c.Status);
         Assert.Contains("(C:)", c.Title);
-        if (expected == BilanStatus.Warn) Assert.Equal(HowToTarget.UnparkCleanup, c.HowTo!.Target);
+        if (expected == BilanStatus.Warn) { Assert.Equal(HowToTarget.WindowsSettings, c.HowTo!.Target); Assert.Equal("ms-settings:storagesense", c.HowTo.Uri); }
     }
 
     [Fact]
@@ -259,7 +267,7 @@ public class BilanTests
         var c = BilanAnalyzer.Startup(apps);
         Assert.Equal(BilanStatus.Warn, c.Status);
         Assert.Equal("Microsoft Teams, Spotify, Adobe", c.Value);
-        Assert.Equal(HowToTarget.UnparkStartup, c.HowTo!.Target);
+        Assert.Equal(HowToTarget.WindowsSettings, c.HowTo!.Target); Assert.Equal("ms-settings:startupapps", c.HowTo.Uri);
     }
 
     [Fact]
@@ -356,6 +364,10 @@ public class BilanTests
         public bool GameMode() => true;
         public HagsState Hags() => HagsState.On;
         public bool VariableRefreshRate() => true;
+        public BiosData Bios() => new("3024", Now.AddMonths(-3), "American Megatrends Inc.");
+        public IReadOnlyList<DeviceDriver> SystemDrivers() =>
+            [new DeviceDriver("AMD SMBus", "5.12.0.38", Now.AddMonths(-2), "Advanced Micro Devices, Inc.", @"PCI\VEN_1022&DEV_790B")];
+        public IReadOnlyList<Unpark.Core.Network.NetAdapterInfo> NetworkAdapters() => [];
     }
 
     [Fact]

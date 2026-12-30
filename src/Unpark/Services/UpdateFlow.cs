@@ -87,7 +87,6 @@ public static class UpdateFlow
     public static string? RunningOperation()
     {
         if (S.IsBusy) return "une opération est en cours";
-        if (DriveOptimizationViewModel.Running is not null) return "un entretien de lecteur est en cours";
         if (RepairViewModel.Running is not null) return "une réparation de Windows est en cours";
         return null;
     }

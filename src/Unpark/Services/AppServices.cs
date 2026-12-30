@@ -1,7 +1,6 @@
 using System.Security.Principal;
 using Unpark.Core;
 using Unpark.Core.Backup;
-using Unpark.Core.Cleanup;
 using Unpark.Core.Commands;
 using Unpark.Core.Debloat;
 using Unpark.Core.Diagnostics;
@@ -64,13 +63,11 @@ public sealed class AppServices
         var trueShutdown = new TrueShutdownSetting(Context, Power, Commands);
         Gaming = [.. GamingSettings.Create(Context, systemUi, WindowsVersionInfo.Read(Registry).Build), .. NetworkSettings.Create(Context, Network), gameFolders, trueShutdown];
         var legacy = GamingSettings.Legacy(Context, systemUi);
-        Cleanup = new CleanupService(new WindowsCleanupSystem(), Log, CleanupPaths.For(Users, Registry));
         // v1.7.0 : plus aucune désinstallation. Seul l'historique des applis retirées par une ancienne version est relu (liens du Store).
         RemovedApps = new RemovedAppsHistory(Log, Paths.DebloatHistoryFile);
         Startup = new StartupService(Context, new WindowsLogonTaskApi(), StartupFolders.For(Users, Registry));
         // Mode dynamique (retiré en v0.9.1) : seulement pour que « Tout annuler » défasse ce qu'une ancienne version avait fait.
         var legacyDynamic = new LegacyDynamicAutostart(Context, new WindowsLegacyDynamicSystem(System.IO.Path.Combine(Paths.Root, "dynamic.json")));
-        Disks = new DiskOptimizer(new WindowsDiskSystem(), Log);
         ScheduledOptimization = new ScheduledOptimizationSetting(Context, new WindowsScheduledOptimizationApi());
         RefreshRate = new RefreshRateChanger(Context, new WindowsDisplayModeApi());
         // Confidentialité et « Désactiver sans désinstaller » : réglages proposés seulement si la fonction existe (Edge, Recall, Windows 10 ou 11).
@@ -181,8 +178,6 @@ public sealed class AppServices
     public IReadOnlyList<ISetting> Defaults { get; }
     public ISearchIndexApi SearchIndex { get; }
     public StartupService Startup { get; }
-    public CleanupService Cleanup { get; }
-    public DiskOptimizer Disks { get; }
     public ScheduledOptimizationSetting ScheduledOptimization { get; }
     /// <summary>Applis retirées par une ancienne version d'Unpark (lecture seule).</summary>
     public RemovedAppsHistory RemovedApps { get; }
@@ -231,6 +226,14 @@ public sealed class AppServices
     public void Navigate(Type pageViewModel) => NavigateRequested?.Invoke(pageViewModel);
 
     /// <summary>Ouvre la page Réglages sur une carte (thème ou outil) : la page se construit à la navigation, puis reçoit la carte.</summary>
+    /// <summary>v1.8.0 : ouvre un outil de « J'ai un problème » (Diagnostic, Réparer Windows).</summary>
+    public event Action<string>? OpenProblemRequested;
+    public void OpenProblem(string key)
+    {
+        Navigate(typeof(ViewModels.ProblemViewModel));
+        OpenProblemRequested?.Invoke(key);
+    }
+
     public event Action<string>? OpenTweaksRequested;
     public void OpenTweaks(string cardKey)
     {

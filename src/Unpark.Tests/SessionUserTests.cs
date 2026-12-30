@@ -5,7 +5,6 @@ using Unpark.Core.Privacy;
 using Unpark.Core.Registry;
 using Unpark.Core.Settings;
 using Unpark.Core.Startup;
-using Unpark.Core.Cleanup;
 
 namespace Unpark.Tests;
 
@@ -364,68 +363,4 @@ public class BackupMoveAndTempTests : IDisposable
     }
 
     private static readonly SessionUsers Elevated = new(new WindowsAccount(AdminSid, @"PC\Admin"), new WindowsAccount(UserSid, @"PC\Joueur"));
-
-    [Fact]
-    public void TEMP_lu_dans_le_profil_du_compte_connecte()
-    {
-        Profile(@"%USERPROFILE%\AppData\Local\Temp");
-        var paths = Unpark.Core.Cleanup.CleanupPaths.For(Elevated, _reg);
-        Assert.Equal(@"C:\Users\Joueur\AppData\Local\Temp", paths.UserTemp);
-        Assert.Equal(@"C:\Users\Joueur", paths.GuardedProfile);
-        Profile(@"%LOCALAPPDATA%\Temp");
-        Assert.Equal(@"C:\Users\Joueur\AppData\Local\Temp", Unpark.Core.Cleanup.CleanupPaths.For(Elevated, _reg).UserTemp);
-    }
-
-    [Theory]
-    [InlineData(@"C:\Windows\System32")]
-    [InlineData(@"C:\Users\Joueur")]
-    [InlineData(@"C:\Users\Joueur\..\Admin\AppData\Local\Temp")]
-    [InlineData(@"C:\Users\JoueurBis\Temp")]
-    [InlineData(@"%SYSTEMROOT%\Temp")]
-    public void TEMP_hors_du_profil_jamais_propose(string temp)
-    {
-        Profile(temp);
-        var paths = Unpark.Core.Cleanup.CleanupPaths.For(Elevated, _reg);
-        Assert.Equal("", paths.UserTemp);
-        var service = new Unpark.Core.Cleanup.CleanupService(new FakeCleanupSystem(), _log, paths);
-        Assert.DoesNotContain(service.Targets, t => t.Id == "temp-user");
-    }
-
-    [Fact]
-    public void Meme_compte_TEMP_de_Windows_comme_avant()
-    {
-        var same = new SessionUsers(new WindowsAccount(UserSid, "x"), new WindowsAccount(UserSid, "x"));
-        Assert.Equal(Path.GetTempPath(), Unpark.Core.Cleanup.CleanupPaths.For(same, _reg).UserTemp);
-        Assert.Null(Unpark.Core.Cleanup.CleanupPaths.For(same, _reg).GuardedProfile);
-    }
-
-    [Fact]
-    public void Lien_dans_le_TEMP_d_un_autre_compte_jamais_suivi()
-    {
-        var profile = Path.Combine(_dir.Path, "Joueur");
-        var temp = Path.Combine(profile, "Temp");
-        var outside = Path.Combine(_dir.Path, "Windows");
-        Directory.CreateDirectory(temp);
-        Directory.CreateDirectory(outside);
-        var precious = Path.Combine(outside, "systeme.dll");
-        File.WriteAllText(precious, "x");
-        File.SetLastWriteTimeUtc(precious, DateTime.UtcNow.AddDays(-3));
-        Directory.CreateSymbolicLink(Path.Combine(temp, "piege"), outside);
-        var old = Path.Combine(temp, "vieux.tmp");
-        File.WriteAllText(old, "x");
-        File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-3));
-
-        Assert.True(Unpark.Core.Cleanup.CleanupService.LinkOnTheWay(Path.Combine(temp, "piege", "systeme.dll"), temp));
-        var paths = new Unpark.Core.Cleanup.CleanupPaths(temp, Path.Combine(_dir.Path, "wt"), Path.Combine(_dir.Path, "wu")) { GuardedProfile = profile };
-        new Unpark.Core.Cleanup.CleanupService(new FakeCleanupSystem(), _log, paths).Clean(["temp-user"]);
-
-        Assert.True(File.Exists(precious));
-        Assert.False(File.Exists(old));
-
-        // Le TEMP lui-même remplacé par un lien : rien n'est touché.
-        Directory.Delete(temp, recursive: true);
-        Directory.CreateSymbolicLink(temp, outside);
-        new Unpark.Core.Cleanup.CleanupService(new FakeCleanupSystem(), _log, paths).Clean(["temp-user"]);
-        Assert.True(File.Exists(precious));
-    }
 }

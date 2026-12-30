@@ -11,7 +11,7 @@ namespace Unpark.Core.Bilan;
 /// Rien de lent ni d'externe : pas de nvidia-smi, pas de réseau, aucun processus ouvert (ni de jeu ni d'anti-triche).
 /// </summary>
 [SupportedOSPlatform("windows")]
-public sealed class WindowsBilanSource(IRegistry registry, StartupService startup, Func<bool> isLaptop) : IBilanSource
+public sealed class WindowsBilanSource(IRegistry registry, StartupService startup, Func<bool> isLaptop, Unpark.Core.Network.INetworkApi network) : IBilanSource
 {
     public IReadOnlyList<DisplayData> Displays() => WindowsDiagnostics.ReadDisplays();
     public RamData Ram() => WindowsDiagnostics.ReadRam();
@@ -39,4 +39,8 @@ public sealed class WindowsBilanSource(IRegistry registry, StartupService startu
         };
 
     public bool VariableRefreshRate() => GamingState.VariableRefreshRate(registry);
+
+    public BiosData Bios() => WindowsDiagnostics.ReadBios();
+    public IReadOnlyList<DeviceDriver> SystemDrivers() => Bilan.SystemDrivers.Read(registry);
+    public IReadOnlyList<Unpark.Core.Network.NetAdapterInfo> NetworkAdapters() => network.Adapters();
 }

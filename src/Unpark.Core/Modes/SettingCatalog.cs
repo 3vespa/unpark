@@ -133,4 +133,11 @@ public static class HealthyMode
     public static IReadOnlyList<CatalogEntry> Select(IEnumerable<CatalogEntry> entries) =>
         entries.Where(e => e.Recommended && e.Theme is not (SettingTheme.WindowsServices or SettingTheme.KeepActive) && !NeverIncluded.Contains(e.Setting.Id)
                            && !SettingCatalog.IsRetired(e.Setting.Id)).ToList();
+
+    /// <summary>
+    /// v1.8.0 : réglages que « Tout corriger » de Mon PC peut appliquer : ceux du mode Recommandé SANS la confidentialité ni les applis Microsoft
+    /// (choix de l'utilisateur du 30/12/2026 : ce ne sont pas des problèmes du PC ; ils restent dans Avancé).
+    /// </summary>
+    public static IReadOnlyList<CatalogEntry> FixAll(IEnumerable<CatalogEntry> entries) =>
+        Select(entries).Where(e => e.Theme is not (SettingTheme.Privacy or SettingTheme.MicrosoftApps)).ToList();
 }

@@ -1,9 +1,9 @@
-<UserControl x:Class="Unpark.Views.BilanView"
+<UserControl x:Class="Unpark.Views.MyPcView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:s="clr-namespace:Unpark.Services">
     <UserControl.Resources>
-        <!-- Icône d'état : ✅ vert, ⚠️ orange, ℹ️ bleu, non vérifiable gris -->
+        <!-- Icône d'état : ✅ vert, ⚠️ orange, ❌ rouge, ℹ️ bleu, non vérifiable gris -->
         <Style x:Key="BilanIcon" TargetType="TextBlock">
             <Setter Property="Text" Value="{Binding Icon}" />
             <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
@@ -17,6 +17,9 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="Warn">
                     <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Bad">
+                    <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="Info">
                     <Setter Property="Foreground" Value="{StaticResource InfoBrush}" />
@@ -38,6 +41,19 @@
                             <TextBlock Text="{Binding Value}" Style="{StaticResource BodyText}" Foreground="{StaticResource TextBrush}" Opacity="0.85" TextWrapping="Wrap" />
                         </WrapPanel>
                         <TextBlock Text="{Binding Explanation}" Style="{StaticResource DimText}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
+                        <!-- Pages officielles, Store, BIOS : rien n'est changé par ces boutons -->
+                        <ItemsControl ItemsSource="{Binding Links}" Margin="0,8,0,0" Visibility="{Binding HasLinks, Converter={StaticResource BoolToVis}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Content="{Binding Text}" Command="{Binding OpenCommand}" Margin="0,0,8,4" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                         <!-- « Comment faire » déplié -->
                         <Border Margin="0,8,0,0" Padding="12" Background="{StaticResource BgBrush}" CornerRadius="{StaticResource RadiusControl}"
                                 Visibility="{Binding IsHowToOpen, Converter={StaticResource BoolToVis}}">
@@ -49,7 +65,7 @@
                         </Border>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
-                        <Button Content="Corriger" Style="{StaticResource AccentButton}" Command="{Binding CorrectCommand}"
+                        <Button Content="{Binding FixText}" Style="{StaticResource AccentButton}" Command="{Binding CorrectCommand}"
                                 Visibility="{Binding HasFix, Converter={StaticResource BoolToVis}}" />
                         <Button Content="{Binding HowToToggleText}" Command="{Binding ToggleHowToCommand}" Margin="8,0,0,0"
                                 Visibility="{Binding HasHowTo, Converter={StaticResource BoolToVis}}" />
@@ -59,14 +75,13 @@
         </DataTemplate>
     </UserControl.Resources>
     <StackPanel>
-        <!-- En-tête : titre, résumé « X points à regarder » et « Relancer le bilan » -->
+        <!-- En-tête : titre, « Tout corriger » et « Relire » -->
         <DockPanel>
-            <Button DockPanel.Dock="Right" Content="Relancer le bilan" Command="{Binding RunCommand}"
-                    VerticalAlignment="Center" />
-            <Button DockPanel.Dock="Right" Content="Avant de jouer" Style="{StaticResource AccentButton}" Command="{Binding BeforeGamingCommand}"
-                    VerticalAlignment="Center" Margin="0,0,12,0"
-                    ToolTip="En 4 secondes : ce qui tourne et peut gêner ta partie. Rien n'est fermé sans ton clic." />
-            <TextBlock Text="Bilan du PC" Style="{StaticResource TitleText}" />
+            <Button DockPanel.Dock="Right" Content="Relire" Command="{Binding RunCommand}" VerticalAlignment="Center" />
+            <Button DockPanel.Dock="Right" Content="{Binding FixAllText}" Style="{StaticResource AccentButton}" Command="{Binding FixAllCommand}"
+                    VerticalAlignment="Center" Margin="0,0,12,0" Visibility="{Binding CanFixAll, Converter={StaticResource BoolToVis}}"
+                    ToolTip="Applique d'un coup les corrections sûres (liste à cocher avant). Tout reste annulable." />
+            <TextBlock Text="Mon PC" Style="{StaticResource TitleText}" />
         </DockPanel>
         <Border Style="{StaticResource Card}" Margin="0,20,0,0" s:Motion.Appear="True">
             <StackPanel>
@@ -95,6 +110,8 @@
         </Border>
 
         <!-- Lignes à regarder, infos et « Non vérifiable » : toujours visibles -->
+        <TextBlock Text="{Binding DefaultsIntro}" Style="{StaticResource DimText}" FontSize="12" Margin="0,12,0,0" TextWrapping="Wrap"
+                   Visibility="{Binding HasDefaults, Converter={StaticResource BoolToVis}}" />
         <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource BilanRow}" Margin="0,12,0,0" />
 
         <!-- Lignes ✅ repliées dans « X points OK » -->

@@ -91,12 +91,12 @@ public static class DiagnosticAnalyzer
             { Action = new RevertLegacyAction(l.Id) })
         .ToList();
 
-    /// <summary>Renvois vers le Bilan (réglages de base) et vers UserDiag (modifications de Windows par d'autres outils).</summary>
+    /// <summary>Renvois vers Mon PC (réglages de base) et vers UserDiag (modifications de Windows par d'autres outils).</summary>
     public static IReadOnlyList<DiagCheck> Links() =>
     [
-        new(BilanLinkTitle, DiagStatus.Info, "Voir le Bilan",
+        new(BilanLinkTitle, DiagStatus.Info, "Voir Mon PC",
             "Fréquence de l'écran, XMP / EXPO, pilote graphique, emplacement des jeux, espace libre, applis au démarrage, Mode Jeu, planification GPU et VRR : " +
-            "tout est dans le Bilan du PC.") { Action = new OpenBilanAction() },
+            "tout est dans Mon PC, avec les pilotes et le BIOS.") { Action = new OpenBilanAction() },
         new(UserDiagTitle, DiagStatus.Info, "Voir avec UserDiag",
             "Pour la liste des réglages de Windows changés par d'autres outils (services, registre, tâches), utilise UserDiag, un outil gratuit fait pour ça. " +
             "Unpark ne refait pas ce travail.") { Action = new OpenWebPageAction(UserDiagUrl, "Ouvrir UserDiag") },
@@ -485,7 +485,7 @@ public static class DiagnosticAnalyzer
             checks.Add(ms
                 ? new("Veille moderne (S0 faible consommation)", DiagStatus.Info, "Oui",
                     "Ce PC utilise la veille moderne : Windows n'y accepte souvent que le plan d'alimentation Équilibré. C'est ce qu'Unpark utilise " +
-                    "sur tous les PC, avec le mode d'alimentation de Windows « Meilleures performances » (Réglages manuels → Alimentation).", DiagFix.PowerPlan)
+                    "sur tous les PC, avec le mode d'alimentation de Windows « Meilleures performances » (ligne Alimentation de Mon PC).", DiagFix.PowerPlan)
                 : new("Veille moderne (S0 faible consommation)", DiagStatus.Info, "Non (veille classique)",
                     "Veille classique : rien de particulier à régler pour l'alimentation."));
 
@@ -636,7 +636,7 @@ public static class DiagnosticAnalyzer
         if (fast)
             return [new(title, DiagStatus.Info, "Démarrage rapide actif" + file,
                 "« Arrêter » ne ferme pas complètement Windows : il met son cœur en veille prolongée et le reprend au démarrage suivant. " +
-                "« Vrai arrêt du PC » (Réglages manuels → Alimentation) le rend complet : démarrage propre, utile après une mise à jour de pilote" +
+                "« Vrai arrêt du PC » (Avancé → Alimentation) le rend complet : démarrage propre, utile après une mise à jour de pilote" +
                 (w.IsLaptop ? "." : ", et sur un PC fixe hiberfil.sys est supprimé.") + " Aucun effet sur les FPS ; annulable.", DiagFix.Gaming)];
         return [new(title, DiagStatus.Green, hibernation ? "Arrêt complet (veille prolongée disponible)" + file : "Arrêt complet (veille prolongée désactivée)",
             "« Arrêter » éteint vraiment Windows : chaque démarrage repart de zéro.")];
@@ -655,7 +655,7 @@ public static class DiagnosticAnalyzer
             : $"{applied} réglage(s) sur {total} en place";
         return [new("Confidentialité", DiagStatus.Info, value,
             "Réglages de vie privée de Paramètres → Confidentialité et sécurité (identifiant de publicité, données de diagnostic facultatives, " +
-            "historique des activités, autorisations des applis…). Aucun effet sur les FPS. Page Réglages manuels → Confidentialité pour les voir et les changer, " +
+            "historique des activités, autorisations des applis…). Aucun effet sur les FPS. Page Avancé → Confidentialité pour les voir et les changer, " +
             "chacun annulable." + home, DiagFix.Privacy)];
     }
 

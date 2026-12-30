@@ -30,10 +30,13 @@ public static class BilanScanner
         var gameMode = ReadValue("Mode Jeu", source.GameMode);
         var hags = ReadValue("planification GPU", source.Hags);
         var vrr = ReadValue("fréquence variable", source.VariableRefreshRate);
-        await Task.WhenAll(displays, ram, board, gpus, disks, volumes, systemDrive, games, laptop, startup, gameMode, hags, vrr);
+        var bios = Read("BIOS", source.Bios);
+        var system = Read("pilotes du système", source.SystemDrivers);
+        var network = Read("cartes réseau", source.NetworkAdapters);
+        await Task.WhenAll(displays, ram, board, gpus, disks, volumes, systemDrive, games, laptop, startup, gameMode, hags, vrr, bios, system, network);
 
         return new BilanData(displays.Result, ram.Result, board.Result, gpus.Result, disks.Result, volumes.Result, systemDrive.Result,
-            games.Result, laptop.Result, startup.Result, gameMode.Result, hags.Result, vrr.Result);
+            games.Result, laptop.Result, startup.Result, gameMode.Result, hags.Result, vrr.Result, bios.Result, system.Result, network.Result);
     }
 
     /// <summary>
@@ -46,18 +49,18 @@ public static class BilanScanner
     private static async Task<T?> Guard<T>(string what, Func<T> read, TimeSpan limit, IActionLog? log, CancellationToken cancel) where T : class
     {
         try { return await Start(read, cancel).WaitAsync(limit, cancel); }
-        catch (TimeoutException) { log?.Warn($"Bilan : lecture « {what} » trop longue (plus de {limit.TotalSeconds:0} s), non vérifiable"); }
+        catch (TimeoutException) { log?.Warn($"Mon PC : lecture « {what} » trop longue (plus de {limit.TotalSeconds:0} s), non vérifiable"); }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested) { throw; }
-        catch (Exception e) { log?.Warn($"Bilan : lecture « {what} » impossible ({e.Message})"); }
+        catch (Exception e) { log?.Warn($"Mon PC : lecture « {what} » impossible ({e.Message})"); }
         return null;
     }
 
     private static async Task<T?> GuardValue<T>(string what, Func<T> read, TimeSpan limit, IActionLog? log, CancellationToken cancel) where T : struct
     {
         try { return await Start(read, cancel).WaitAsync(limit, cancel); }
-        catch (TimeoutException) { log?.Warn($"Bilan : lecture « {what} » trop longue (plus de {limit.TotalSeconds:0} s), non vérifiable"); }
+        catch (TimeoutException) { log?.Warn($"Mon PC : lecture « {what} » trop longue (plus de {limit.TotalSeconds:0} s), non vérifiable"); }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested) { throw; }
-        catch (Exception e) { log?.Warn($"Bilan : lecture « {what} » impossible ({e.Message})"); }
+        catch (Exception e) { log?.Warn($"Mon PC : lecture « {what} » impossible ({e.Message})"); }
         return null;
     }
 }

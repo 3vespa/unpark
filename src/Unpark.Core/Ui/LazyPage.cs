@@ -14,6 +14,8 @@ public sealed class LazyPage<T>(string title, string icon, Type key, Func<T> fac
     /// <summary>Type de la page : sert à y aller depuis une autre page (ex. « Corriger dans Unpark » du Diagnostic).</summary>
     public Type Key { get; } = key;
     public bool IsCreated => _value is not null;
+    /// <summary>v1.8.0 : entrée secondaire du menu (Avancé, Paramètres), plus discrète, en bas.</summary>
+    public bool IsSecondary { get; init; }
 
     /// <summary>La page, construite au premier appel (toujours sur le fil de l'interface, comme avant).</summary>
     public T Value => _value ??= factory() ?? throw new InvalidOperationException($"Page « {Title} » non construite.");

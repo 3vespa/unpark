@@ -91,8 +91,10 @@ public sealed class V150ModesTests : IDisposable
     public void Mode_Sain_100_pourcent_annulable_aucune_desinstallation_ni_nettoyage()
     {
         // Le mode Recommandé ne passe que par des ISetting du moteur (sauvegarde + relecture) : ni DebloatService, ni CleanupService.
-        var vm = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "OptimizeViewModel.cs"));
-        Assert.Contains("HealthyMode.Select", vm);
+        // v1.8.0 : le mode Recommandé est le bouton « Tout corriger » de Mon PC (HealthyMode.FixAll = Select sans confidentialité ni applis).
+        var vm = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "MyPcViewModel.cs"))
+                 + File.ReadAllText(Path.Combine(Src(), "Unpark", "Services", "MyPcScan.cs"));
+        Assert.Contains("HealthyMode.FixAll", vm);
         Assert.DoesNotContain("S.Debloat.", vm);
         Assert.DoesNotContain("S.Cleanup.", vm);
         Assert.Contains("SafetyFlow.ApplyManyAsync", vm);
@@ -140,8 +142,8 @@ public sealed class V150ModesTests : IDisposable
     public void Mesure_avant_apres_retiree()
     {
         Assert.False(Directory.Exists(Path.Combine(Src(), "Unpark.Core", "Measurements")));
-        var optimize = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "OptimizeViewModel.cs"))
-                     + File.ReadAllText(Path.Combine(Src(), "Unpark", "Views", "OptimizeView.xaml"));
+        var optimize = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "MyPcViewModel.cs"))
+                     + File.ReadAllText(Path.Combine(Src(), "Unpark", "Views", "MyPcView.xaml"));
         foreach (var gone in new[] { "Measure", "Snapshot", "Mesurer après", "Mesure de référence", "Gain mesuré" })
             Assert.DoesNotContain(gone, optimize);
         foreach (var f in Directory.EnumerateFiles(Src(), "*.cs", SearchOption.AllDirectories).Where(f => !f.Contains("/obj/") && !f.Contains("/bin/") && !f.EndsWith("V150ModesTests.cs")))

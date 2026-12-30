@@ -98,6 +98,14 @@ public sealed class WindowsDiagnostics(
             Str(system?["Manufacturer"]).Trim(), Str(system?["Model"]).Trim(), Str(cpu?["Manufacturer"]).Trim(), Str(cpu?["Name"]).Trim());
     }
 
+    /// <summary>v1.8.0 (Mon PC) : version et date du BIOS (Win32_BIOS), lecture seule.</summary>
+    internal static Bilan.BiosData ReadBios()
+    {
+        var bios = Wmi(@"root\cimv2", "SELECT SMBIOSBIOSVersion, ReleaseDate, Manufacturer FROM Win32_BIOS").FirstOrDefault();
+        DateTime? date = bios?["ReleaseDate"] is string d && d.Length >= 8 ? ManagementDateTimeConverter.ToDateTime(d) : null;
+        return new Bilan.BiosData(Str(bios?["SMBIOSBIOSVersion"]).Trim(), date, Str(bios?["Manufacturer"]).Trim());
+    }
+
     // ---------- Carte graphique ----------
 
     /// <summary>Cartes graphiques et pilotes par WMI seulement (rapide, sans nvidia-smi) : sert aussi au Bilan du PC.</summary>

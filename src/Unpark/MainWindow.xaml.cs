@@ -61,26 +61,29 @@ public partial class MainWindow : Window
             e.Cancel = true;
             return;
         }
-        // Opération en cours (nettoyage, application de réglages…) : ne pas couper le processus au milieu. Le nettoyage du cache de
-        // Windows Update, par exemple, arrête le service le temps de vider le dossier et le relance à la fin.
-        if (AppServices.Current.IsBusy && DriveOptimizationViewModel.Running is null)
+        // Opération en cours (application de réglages…) : ne pas couper le processus au milieu.
+        if (AppServices.Current.IsBusy)
         {
             AppServices.Current.Log.Info("Fermeture demandée pendant une opération en cours : refusée, Unpark attend la fin");
             Dialogs.Info("Une opération est en cours. Attends qu'elle se termine (quelques secondes), puis ferme Unpark.");
             e.Cancel = true;
             return;
         }
-        // Optimisation de lecteur en cours : prévenir avant de l'arrêter.
-        if (DriveOptimizationViewModel.Running is { } running)
+        // v1.8.0 : icône près de l'horloge active : la croix cache la fenêtre, Unpark reste près de l'horloge (« Quitter » dans son menu).
+        if (TrayIcon.Current is { } tray && !App.IsQuitting)
         {
-            if (!Dialogs.Confirm("Un entretien de lecteur est en cours.\n\nQuitter Unpark l'arrête (sans risque pour tes fichiers). Quitter quand même ?"))
-            {
-                e.Cancel = true;
-                return;
-            }
-            AppServices.Current.Log.Info("Fermeture d'Unpark pendant un entretien de lecteur : arrêt demandé");
-            running.Stop();
+            e.Cancel = true;
+            Hide();
+            tray.NoteHidden();
+            return;
         }
         base.OnClosing(e);
+    }
+
+    /// <summary>Fenêtre ouverte depuis l'icône, puis l'icône retirée : fermer la fenêtre ferme Unpark.</summary>
+    protected override void OnClosed(EventArgs e)
+    {
+        base.OnClosed(e);
+        if (TrayIcon.Current is null && !App.IsQuitting) Application.Current.Shutdown();
     }
 }

@@ -93,7 +93,7 @@ public static class NotDone
         new("Présenter ces réglages comme un gain de ping ou de FPS (carte réseau toujours active, USB toujours actifs)",
             "« Un ping plus stable, une souris plus réactive. »",
             "La carte réseau se réveille en quelques microsecondes, et le ping se compte en millisecondes : aucun gain mesurable. Couper la veille USB " +
-            "ne rend pas la souris plus rapide. Unpark propose ces deux réglages dans Réglages manuels → Garder actif, seulement pour éviter de rares " +
+            "ne rend pas la souris plus rapide. Unpark propose ces deux réglages dans Avancé → Garder actif, seulement pour éviter de rares " +
             "coupures liées à la veille."),
         new("SSD NVMe « toujours prêt »",
             "« Un SSD plus réactif. »",

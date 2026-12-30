@@ -2,17 +2,57 @@
 
 Les versions précédentes sont décrites dans les notes des releases GitHub (3vespa/unpark).
 
-## 1.7.1 (version de test, non publiée)
+## 1.8.0 (version de test, non publiée)
 
-### Réglages manuels → Services Windows plus clair
+Unpark devient le plus simple possible : **trois écrans** (Mon PC, Avant de jouer, J'ai un problème), puis Avancé et Paramètres. Cette version contient aussi la 1.7.1, qui n'a pas été publiée seule.
 
-- La page ne montre plus que les **éléments qui ne sont pas à la valeur de Windows** (services, Prefetch, maintenance automatique, délais d'arrêt…). S'il n'y en a aucun : une seule ligne « ✅ Tout est à la valeur de Windows ».
-- Chaque ligne a un **titre court** (ex. « Spouleur d'impression ») et **une seule phrase** : ce qui ne marche plus quand c'est changé. L'explication commune est affichée une seule fois, en haut de la page.
-- Un bouton **« Remettre par défaut »** par ligne, et **« Tout remettre par défaut »** en haut. Plus de bouton « Annuler » sur cette page.
-- Un élément remis par Unpark affiche simplement « Remis par Unpark ». Pour revenir en arrière, la page le dit en haut : « Tu avais coupé un service exprès ? Tu peux le recouper toi-même dans Services (services.msc). »
+### Nouveau menu
+
+- **Mon PC** remplace le Bilan et la page Réglages recommandés : c'est l'écran d'accueil.
+- **Avant de jouer** devient une page à part entière (avant, une fenêtre ouverte depuis le Bilan).
+- **J'ai un problème** regroupe le Diagnostic (stabilité et Test de latence), Réparer Windows, « Copier » / « Partager le rapport », « Mes rapports en ligne » et le lien vers le ticket Discord.
+- **Avancé** (ancienne page Réglages manuels) : Jeux, Alimentation (Mode frais, vrai arrêt du PC), Garder actif, Confidentialité, Applis Microsoft.
+- **Paramètres** : Tout annuler, point de restauration, mises à jour, icône près de l'horloge, journaux, « Ce qu'Unpark ne fait pas », à propos.
+- **Retirés** : les pages **Nettoyage**, **Démarrage** et **Entretien des lecteurs** (Windows le fait déjà), et la page Rapports (dans J'ai un problème). Mon PC ouvre directement Paramètres → Stockage quand le disque se remplit, et Paramètres → Applications → Démarrage quand des applis lourdes se lancent avec Windows. Si un autre outil a coupé l'optimisation planifiée des lecteurs, Mon PC propose de la remettre. Le code du Nettoyage (qui mettait Windows Update en pause) est supprimé.
+
+### Mon PC : tout ce qui compte, et « Tout corriger »
+
+- Fréquence de l'écran, XMP / EXPO, pilote graphique, pilote chipset, carte mère, cartes réseau, BIOS, emplacement des jeux, espace disque, applis lourdes au démarrage, alimentation (Équilibré + « Meilleures performances »), Mode Jeu, planification GPU, VRR, services changés par un autre outil, anciens réglages d'Unpark et applis retirées par une ancienne version.
+- Lignes triées : ❌ d'abord, puis ⚠️, ℹ️ ; les ✅ sont repliées dans « X points OK ».
+- **« Tout corriger »** : une liste à cocher de tout ce qui est sûr, puis un seul lot, avec le point de restauration et le récapitulatif habituels. La **confidentialité** et les **applis Microsoft** n'en font plus partie : ce ne sont pas des problèmes du PC, elles restent dans Avancé. Les valeurs de Windows sont proposées décochées.
+- Mon PC se relit quand on y revient après un changement ailleurs (Avancé, Tout annuler, Diagnostic).
+
+### Pilotes et BIOS
+
+- **Pilote chipset** (AMD ou Intel), **carte graphique** (NVIDIA, AMD, Intel), **carte mère** (marque et modèle), **cartes réseau** (Ethernet et Wi-Fi) et **BIOS** (version et date). Lecture seule, par WMI et le registre ; rien n'est envoyé.
+- Chaque ligne : version et date du pilote, ou « Aucun pilote » / « Pilote Microsoft de base ». ✅ récent, ⚠️ plus de 12 mois (2 ans pour le BIOS ; avant, 6 mois pour le pilote graphique), ❌ absent ou pilote de base.
+- Bouton **« Page officielle »**, vers une liste fermée de sites officiels en https (NVIDIA, AMD, Intel, Realtek, ASUS, MSI, Gigabyte, ASRock, Dell, HP, Lenovo, Acer) : page du modèle quand l'adresse est prévisible (ASUS, MSI, ASRock), recherche support avec le modèle pré-rempli (portables ASUS), sinon page support de la marque (Gigabyte, dont l'adresse dépend de la révision de la carte). Marque non reconnue : « Non reconnu ». Une adresse hors de la liste n'est jamais ouverte (un test le vérifie).
+- Sur **portable** : conseil de prendre les pilotes du site du fabricant du PC.
+- **BIOS** : « Mets à jour depuis le BIOS ou l'outil du fabricant, ne coupe jamais le courant pendant. Utile surtout pour la stabilité et la compatibilité (Ryzen notamment). », et sur PC fixe le bouton **« Redémarrer dans le BIOS »** (avant, une carte de Réglages manuels).
+- **Unpark n'installe, ne télécharge et ne redistribue jamais aucun pilote ni BIOS.**
+
+### Icône près de l'horloge et alertes (facultatives)
+
+- **Désactivée par défaut.** Au premier lancement, une question claire, avec « Non merci » par défaut. Elle se change dans Paramètres.
+- Un clic sur l'icône lance **Avant de jouer** ; clic droit : Avant de jouer, Ouvrir Mon PC, Quitter Unpark. Fermer la fenêtre la garde près de l'horloge.
+- Unpark démarre avec ta session par une tâche planifiée `\Unpark\Icone` (droits les plus élevés, donc sans fenêtre de contrôle de compte), créée seulement si tu l'acceptes, supprimée quand tu décoches et à la désinstallation. Environ 60 Mo de mémoire.
+- **Alerte** seulement quand un **vrai problème nouveau** apparaît dans Mon PC (écran repassé à une fréquence plus basse, XMP / EXPO désactivé, pilote graphique de base ou de plus de 2 ans, alimentation changée, disque presque plein, valeur de Windows changée par un autre outil), **une fois par jour au plus**, désactivable. La vérification attend si un jeu est ouvert (noms des programmes seulement, aucun processus ouvert). Un problème corrigé puis revenu est annoncé à nouveau.
+- **Une seule instance** d'Unpark : l'ouvrir une deuxième fois affiche la fenêtre déjà ouverte.
+
+### Site et aide
+
+- Accueil, aide (« Où sont passés Nettoyage et Démarrage ? », « Unpark met-il à jour mes pilotes et mon BIOS ? », « À quoi sert l'icône près de l'horloge ? »), guides, confidentialité (lecture des pilotes et icône, rien n'est envoyé) et README suivent les nouveaux écrans.
+
+
+### Services Windows changés par un autre outil : des lignes de Mon PC
+
+- Mon PC ne montre que les **éléments qui ne sont pas à la valeur de Windows** (services, Prefetch, maintenance automatique, délais d'arrêt…), une ligne chacun.
+- Chaque ligne a un **titre court** (ex. « Spouleur d'impression ») et **une seule phrase** : ce qui ne marche plus quand c'est changé. L'explication commune est affichée une seule fois.
+- Un bouton **« Remettre par défaut »** par ligne ; « Tout corriger » les propose aussi, **décochés** (un service coupé l'était peut-être exprès). Plus de bouton « Annuler ».
+- Un élément remis par Unpark affiche simplement « Remis par Unpark ». Pour revenir en arrière : « Tu avais coupé un service exprès ? Tu peux le recouper toi-même dans Services (services.msc). »
 - Textes corrigés : « Tout annuler » garde ces valeurs de Windows (c'est le cas depuis la 1.6.0) ; le Diagnostic ne dit plus le contraire.
 
-### Nouvel outil « Réparer Windows » (Réglages manuels)
+### Nouvel outil « Réparer Windows » (J'ai un problème)
 
 - Vérifie et répare Windows avec ses **outils officiels**, en administrateur :
   1. **Vérification rapide** de l'image de Windows (`DISM /CheckHealth`, quelques secondes) ;

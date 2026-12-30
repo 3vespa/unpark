@@ -22,15 +22,19 @@ public static class BilanAnalyzer
 
     /// <summary>Lignes affichées « Vérification… » pendant le scan, dans l'ordre de l'écran.</summary>
     public static IReadOnlyList<string> Titles { get; } =
-        [RefreshTitle, RamTitle, DriverTitle, GamesTitle, SpaceTitle, StartupTitle, GameModeTitle, HagsTitle, VrrTitle];
+        [RefreshTitle, RamTitle, DriverTitle, DriverChecks.ChipsetTitle, DriverChecks.BoardTitle, DriverChecks.NetworkTitle, DriverChecks.BiosTitle,
+            GamesTitle, SpaceTitle, StartupTitle, MyPcRules.PowerTitle, GameModeTitle, HagsTitle, VrrTitle];
 
     public const string NotVerifiable = "Non vérifiable";
 
     /// <summary>Seuil d'espace libre du disque système.</summary>
     public const double MinFreeShare = 0.15;
 
-    /// <summary>Âge (en mois) au-delà duquel le pilote graphique est signalé.</summary>
-    public const double DriverMaxMonths = 6;
+    /// <summary>Disque presque plein : seuil des notifications (v1.8.0).</summary>
+    public const double CriticalFreeShare = 0.10;
+
+    /// <summary>Âge (en mois) au-delà duquel le pilote graphique est signalé (v1.8.0 : 12 mois, comme les autres pilotes).</summary>
+    public const double DriverMaxMonths = DriverChecks.DriverMaxMonths;
 
     public const string LaptopDriverAdvice = "Sur portable, prends de préférence le pilote du site du fabricant du PC.";
 
@@ -40,6 +44,12 @@ public static class BilanAnalyzer
         checks.AddRange(RefreshRate(d.Displays));
         checks.Add(RamSpeed(d.Ram, d.Board, d.IsLaptop));
         checks.AddRange(Drivers(d.Gpus, d.IsLaptop, now));
+        // v1.8.0 : pilotes et BIOS (lecture seule, liens vers les pages officielles seulement).
+        checks.Add(DriverChecks.Chipset(d.SystemDrivers, d.Board, d.IsLaptop, now));
+        var machine = DriverChecks.Board(d.Board, d.IsLaptop);
+        checks.Add(machine);
+        checks.AddRange(DriverChecks.Network(d.NetworkAdapters, d.Board, d.IsLaptop, now));
+        checks.Add(DriverChecks.Bios(d.Bios, d.Board, d.IsLaptop, now));
         checks.Add(GamesOnHdd(d.Games, d.Disks));
         checks.Add(FreeSpace(d.Volumes, d.SystemDrive));
         checks.Add(Startup(d.Startup));
@@ -50,7 +60,7 @@ public static class BilanAnalyzer
     }
 
     /// <summary>« 3 points à regarder », « 1 point à regarder », « Ton PC est bien réglé ».</summary>
-    public static string Summary(IReadOnlyList<BilanCheck> checks) => Summary(checks.Count(c => c.Status == BilanStatus.Warn));
+    public static string Summary(IReadOnlyList<BilanCheck> checks) => Summary(checks.Count(c => c.Status is BilanStatus.Warn or BilanStatus.Bad));
 
     public static string Summary(int warn) =>
         warn switch
@@ -63,7 +73,9 @@ public static class BilanAnalyzer
     /// <summary>Ligne repliable qui regroupe les ✅ : « 1 point OK », « 6 points OK ».</summary>
     public static string OkSummary(int ok) => ok == 1 ? "1 point OK" : $"{ok} points OK";
 
-    public const string FooterText = "Le Bilan ne modifie rien. Pour aller plus loin : Diagnostic.";
+    public const string FooterText =
+        "Mon PC ne modifie rien sans ton clic. Unpark n'installe, ne télécharge et ne redistribue aucun pilote ni BIOS : les boutons ouvrent seulement la page officielle. " +
+        "Un souci (saccades, écrans bleus, plantages) ? Va dans « J'ai un problème ».";
 
     /// <summary>« 2 vérifications impossibles sur ce PC », ou null.</summary>
     public static string? UnknownSummary(IReadOnlyList<BilanCheck> checks)
@@ -96,6 +108,7 @@ public static class BilanAnalyzer
                 return new BilanCheck(title, BilanStatus.Warn, value,
                     $"Ton écran peut afficher {s.MaxHz} images par seconde, mais Windows est réglé à {s.CurrentHz} Hz.")
                 {
+                    NotifyKey = "ecran:" + s.Name,
                     HowTo = new BilanHowTo(
                         "Paramètres → Système → Affichage → Affichage avancé → « Choisir une fréquence d'actualisation » → prends la plus haute.",
                         HowToTarget.WindowsSettings, "Ouvrir les paramètres d'affichage", "ms-settings:display-advanced"),
@@ -105,6 +118,7 @@ public static class BilanAnalyzer
                 $"tu devras confirmer, sinon il revient tout seul à {s.CurrentHz} Hz après 15 secondes (par exemple si l'écran devient noir).")
             {
                 Fix = new RefreshRateFix(new RefreshRateAction(s.DeviceName, s.Name, s.Width, s.Height, s.CurrentHz, s.MaxHz)),
+                NotifyKey = "ecran:" + s.Name,
             };
         }).ToList();
     }
@@ -146,43 +160,16 @@ public static class BilanAnalyzer
         return new BilanCheck(RamTitle, BilanStatus.Warn, value, why)
         {
             HowTo = new BilanHowTo(steps, HowToTarget.Bios, BiosRestart.ButtonText),
+            NotifyKey = "xmp",
         };
     }
 
     // ---------- 3. Pilote graphique ----------
 
-    public static IReadOnlyList<BilanCheck> Drivers(IReadOnlyList<GpuData>? gpus, bool? isLaptop, DateTime now)
-    {
-        if (gpus is null || gpus.Count == 0) return [Unknown(DriverTitle, "Windows n'a pas donné la carte graphique.")];
-        var real = gpus.Where(g => !IsBasic(g.Name)).ToList();
-        if (real.Count == 0)
-            return [new BilanCheck(DriverTitle, BilanStatus.Warn, "Pilote de base de Windows",
-                "Windows utilise son pilote de base : les jeux tournent très mal. Installe le pilote du fabricant de ta carte graphique.")
-            {
-                HowTo = new BilanHowTo("Télécharge le pilote sur le site officiel du fabricant de ta carte graphique (NVIDIA, AMD ou Intel), ou du fabricant du PC pour un portable."),
-            }];
+    public static IReadOnlyList<BilanCheck> Drivers(IReadOnlyList<GpuData>? gpus, bool? isLaptop, DateTime now) =>
+        DriverChecks.Gpus(gpus, isLaptop, now);
 
-        return real.Select(g =>
-        {
-            var title = real.Count > 1 ? $"{DriverTitle} ({g.Name})" : DriverTitle;
-            if (g.DriverDate is not { } date) return Unknown(title, "Date du pilote illisible.") with { Value = $"{g.Name} — {g.DriverVersion}" };
-            var value = $"{g.Name} — {g.DriverVersion} du {date:dd/MM/yyyy}";
-            var months = (now - date).TotalDays / 30.44;
-            if (months <= DriverMaxMonths) return new BilanCheck(title, BilanStatus.Ok, value, "Pilote récent (moins de 6 mois).");
-            if (isLaptop == true)
-                return new BilanCheck(title, BilanStatus.Info, value, $"Pilote de plus de 6 mois. {LaptopDriverAdvice}");
-            var page = DriverPages.For(g.Name);
-            return new BilanCheck(title, BilanStatus.Warn, value, "Pilote de plus de 6 mois : une mise à jour corrige des bugs et améliore souvent les jeux récents.")
-            {
-                HowTo = page is { } p
-                    ? new BilanHowTo($"Ouvre la page officielle {p.Vendor}, télécharge le dernier pilote pour ta carte et installe-le. Unpark ne télécharge et n'installe rien.",
-                        HowToTarget.WebPage, $"Ouvrir la page {p.Vendor}", p.Url)
-                    : new BilanHowTo("Télécharge le dernier pilote sur le site officiel du fabricant de ta carte graphique."),
-            };
-        }).ToList();
-    }
-
-    private static bool IsBasic(string name) =>
+    internal static bool IsBasic(string name) =>
         name.Contains("Microsoft Basic", StringComparison.OrdinalIgnoreCase) || name.Contains("Remote Display", StringComparison.OrdinalIgnoreCase);
 
     // ---------- 4. Emplacement des jeux ----------
@@ -233,8 +220,11 @@ public static class BilanAnalyzer
         return new BilanCheck(title, BilanStatus.Warn, value,
             "Moins de 15 % libres sur le disque de Windows : Windows et les jeux ralentissent, et les mises à jour peuvent échouer.")
         {
-            HowTo = new BilanHowTo("La page Nettoyage d'Unpark supprime les fichiers temporaires sans risque. Tu peux aussi désinstaller les jeux auxquels tu ne joues plus.",
-                HowToTarget.UnparkCleanup, "Ouvrir Nettoyage"),
+            // v1.8.0 : plus de page Nettoyage dans Unpark, Windows le fait déjà (Assistant de stockage).
+            HowTo = new BilanHowTo("Paramètres → Système → Stockage : « Fichiers temporaires » supprime les fichiers inutiles sans risque, et l'Assistant de stockage " +
+                                   "peut le faire tout seul. Tu peux aussi désinstaller les jeux auxquels tu ne joues plus.",
+                HowToTarget.WindowsSettings, "Ouvrir le stockage", "ms-settings:storagesense"),
+            NotifyKey = share < CriticalFreeShare ? "espace" : null,
         };
     }
 
@@ -250,8 +240,9 @@ public static class BilanAnalyzer
             "Ces applis se lancent avec Windows et tournent en fond sans servir en jeu. Tu peux les désactiver au démarrage : " +
             "elles restent installées et tu peux toujours les ouvrir toi-même. Les lanceurs de jeux et Discord ne sont jamais signalés.")
         {
-            HowTo = new BilanHowTo("Dans la page Démarrage d'Unpark, désactive les applis dont tu n'as pas besoin dès l'allumage. « Tout annuler » sait les remettre.",
-                HowToTarget.UnparkStartup, "Ouvrir Démarrage"),
+            // v1.8.0 : plus de page Démarrage dans Unpark, Windows a la même liste.
+            HowTo = new BilanHowTo("Paramètres → Applications → Démarrage : désactive les applis dont tu n'as pas besoin dès l'allumage. Elles restent installées.",
+                HowToTarget.WindowsSettings, "Ouvrir les applis au démarrage", "ms-settings:startupapps"),
         };
     }
 

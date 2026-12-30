@@ -46,14 +46,13 @@ public class BiosRestartTests
     }
 
     [Fact]
-    public void Boutons_sur_le_Diagnostic_XMP_et_dans_Reglages()
+    public void Boutons_sur_le_Diagnostic_XMP_et_dans_Mon_PC()
     {
         var diagXaml = Read("Unpark", "Views", "DiagnosticView.xaml");
         Assert.Matches(@"Content=""\{Binding BiosButtonText\}"" Command=""\{Binding RestartToBiosCommand\}""[^>]*\s+Visibility=""\{Binding HasGuide,", diagXaml);
         Assert.Contains("private void RestartToBios() => BiosRestartFlow.Run();", Read("Unpark", "ViewModels", "DiagnosticViewModel.cs"));
-        var tweaks = Read("Unpark", "ViewModels", "TweaksViewModel.cs");
-        Assert.Contains("() => new BiosToolViewModel()", tweaks);
-        Assert.Contains("private void RestartToBios() => BiosRestartFlow.Run();", Read("Unpark", "ViewModels", "BiosToolViewModel.cs"));
-        Assert.Contains("vm:BiosToolViewModel", Read("Unpark", "App.xaml"));
+        // v1.8.0 : la carte BIOS des Réglages devient le bouton « Redémarrer dans le BIOS » de la ligne BIOS de Mon PC (PC fixe seulement).
+        Assert.False(File.Exists(Path.Combine(Src(), "Unpark", "ViewModels", "BiosToolViewModel.cs")));
+        Assert.Matches(@"case BilanLinkKind\.Bios:\s*BiosRestartFlow\.Run\(\);", Read("Unpark", "ViewModels", "MyPcViewModel.cs"));
     }
 }

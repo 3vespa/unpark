@@ -14,7 +14,7 @@ public sealed partial class HomeViewModel : PageViewModel
 {
     private static AppServices S => AppServices.Current;
 
-    public HomeViewModel() : base("Accueil", "\uE80F")
+    public HomeViewModel() : base("Paramètres", "\uE713")
     {
         IsAdmin = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
         _ = LoadWindowsVersionAsync();
@@ -60,6 +60,30 @@ public sealed partial class HomeViewModel : PageViewModel
             OnPropertyChanged();
         }
     }
+    /// <summary>Icône près de l'horloge (v1.8.0) : désactivée par défaut. Cochée : tâche planifiée à l'ouverture de session + icône.</summary>
+    public bool TrayIcon
+    {
+        get => S.Preferences.TrayIcon == true;
+        set
+        {
+            if (TrayIcon == value) return;
+            TrayControl.SetEnabled(value);
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Alertes de Mon PC (une par jour au plus, seulement les vrais problèmes nouveaux). Utile seulement avec l'icône.</summary>
+    public bool Notifications
+    {
+        get => S.Preferences.Notifications;
+        set
+        {
+            if (S.Preferences.Notifications == value) return;
+            S.Preferences.Notifications = value;
+            OnPropertyChanged();
+        }
+    }
+
     [ObservableProperty] private string _activeChangesText = "";
 
     private void Refresh()

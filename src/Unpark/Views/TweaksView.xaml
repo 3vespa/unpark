@@ -48,14 +48,13 @@
         </Style>
     </UserControl.Resources>
     <StackPanel>
-        <TextBlock Text="Réglages manuels" Style="{StaticResource TitleText}" />
+        <TextBlock Text="Avancé" Style="{StaticResource TitleText}" />
         <TextBlock Style="{StaticResource DimText}" Margin="0,8,0,0" TextWrapping="Wrap"
-                   Text="Tous les réglages d'Unpark, un par un, rangés par thème. Chaque réglage est sauvegardé avant d'être changé, relu après, et « Tout annuler » remet tout comme avant. Rien n'est désinstallé ici." />
+                   Text="Réglages facultatifs, un par un : aucun gain de FPS, du confort ou de la vie privée. Ce qui compte vraiment est dans Mon PC. Chaque réglage est sauvegardé avant d'être changé, relu après, et « Tout annuler » (Paramètres) remet tout comme avant. Rien n'est désinstallé ici." />
 
         <!-- Recherche et filtre -->
         <DockPanel Margin="0,20,0,0">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0"
-                        Visibility="{Binding ShowFilters, Converter={StaticResource BoolToVis}}">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
                 <RadioButton Content="Tous" Style="{StaticResource Chip}" GroupName="TweakFilter" IsChecked="{Binding FilterAll}" />
                 <RadioButton Content="Recommandés" Style="{StaticResource Chip}" GroupName="TweakFilter" IsChecked="{Binding FilterRecommended}" />
                 <RadioButton Content="Optionnels" Style="{StaticResource Chip}" GroupName="TweakFilter" IsChecked="{Binding FilterOptional}" />
@@ -117,14 +116,11 @@
                 </Button>
                 <Button DockPanel.Dock="Right" Content="Appliquer les recommandés" Style="{StaticResource AccentButton}" Command="{Binding ApplyRecommendedCommand}"
                         Visibility="{Binding CanApplyRecommended, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center" />
-                <Button DockPanel.Dock="Right" Content="Tout remettre par défaut" Style="{StaticResource AccentButton}" Command="{Binding RestoreAllCommand}"
-                        Visibility="{Binding CanRestoreAll, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center" Margin="12,0,0,0" />
                 <StackPanel>
                     <TextBlock Text="{Binding DetailTitle}" Style="{StaticResource SectionText}" />
                     <TextBlock Text="{Binding DetailSummary}" Style="{StaticResource DimText}" FontSize="12" TextWrapping="Wrap" />
                 </StackPanel>
             </DockPanel>
-            <ContentControl Content="{Binding Tool}" Focusable="False" Margin="0,24,0,0" Visibility="{Binding Tool, Converter={StaticResource NullToCollapsed}}" />
             <TextBlock Text="{Binding EmptyText}" Style="{StaticResource DimText}" Margin="0,24,0,0" Visibility="{Binding EmptyText, Converter={StaticResource NullToCollapsed}}" />
             <ItemsControl ItemsSource="{Binding Visible}" Margin="0,16,0,0">
                 <ItemsControl.ItemTemplate>

@@ -60,6 +60,13 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Contains(Unpark.Core.Tray.TrayAutostart.RemoveArg, StringComparer.OrdinalIgnoreCase))
+        {
+            // v1.8.0, lancé par le désinstalleur : ferme l'icône en cours (si elle tourne) et supprime sa tâche planifiée.
+            Shutdown(TrayControl.RemoveForUninstaller());
+            return;
+        }
+
         if (e.Args.Contains("--tray", StringComparer.OrdinalIgnoreCase))
         {
             // Lancement par la tâche du mode dynamique d'une ancienne version : ce mode n'existe plus, on se ferme sans rien afficher.
@@ -90,18 +97,106 @@ public partial class App : Application
             return;
         }
 
+        // v1.8.0 : une seule instance. Une autre déjà ouverte (souvent l'icône près de l'horloge) : elle affiche sa fenêtre, celle-ci se ferme.
+        var trayOnly = e.Args.Contains(Unpark.Core.Tray.TrayAutostart.Arg, StringComparer.OrdinalIgnoreCase);
+        if (!SingleInstance.TryAcquire(showOther: !trayOnly))
+        {
+            AppServices.Current.Log.Info(trayOnly ? "Icône : Unpark tourne déjà, rien à faire" : "Unpark tourne déjà : sa fenêtre est affichée");
+            Shutdown();
+            return;
+        }
+        SingleInstance.Listen(() => ShowPage(null), Quit);
+
         // v1.7.0 : ancien plan Unpark → plan Équilibré + « Meilleures performances » (une seule fois, noté dans le journal).
         AppServices.Current.MigratePowerPlans();
 
+        // v1.8.0 : icône près de l'horloge, si l'utilisateur l'a choisie (lancement par la tâche : icône seule, sans fenêtre).
+        if (AppServices.Current.Preferences.TrayIcon == true) TrayIcon.Start();
+        if (trayOnly)
+        {
+            if (TrayIcon.Current is null)
+            {
+                AppServices.Current.Log.Info("Lancé avec --icone, mais l'icône est désactivée : fermeture");
+                Shutdown();
+            }
+            else ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            return;
+        }
+
         try
         {
-            new MainWindow().Show();
+            var window = new MainWindow();
+            window.Show();
+            if (AppServices.Current.Preferences.TrayIcon is null)
+                window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, TrayControl.AskOnce);
         }
         catch (Exception ex)
         {
             AppServices.Current.Log.Error("Ouverture de la fenêtre impossible", ex);
             ShowError($"Unpark n'a pas pu s'ouvrir :\n\n{Innermost(ex).Message}\n\nLes détails sont dans le journal : %AppData%\\Unpark\\logs.");
             Shutdown(1);
+        }
+    }
+
+    /// <summary>Toute fermeture (Quitter, mise à jour, erreur) retire l'icône : sinon elle reste affichée jusqu'au passage de la souris.</summary>
+    protected override void OnExit(ExitEventArgs e)
+    {
+        try { TrayIcon.Stop(); } catch { /* fermeture quand même */ }
+        base.OnExit(e);
+    }
+
+    /// <summary>« Quitter Unpark » (menu de l'icône) : la fermeture de la fenêtre n'est plus détournée vers l'icône.</summary>
+    public static bool IsQuitting { get; private set; }
+
+    public static void Quit()
+    {
+        var app = Current;
+        if (app is null) return;
+        if (!app.Dispatcher.CheckAccess())
+        {
+            app.Dispatcher.BeginInvoke(Quit);
+            return;
+        }
+        if (ViewModels.RepairViewModel.Running is not null || AppServices.Current.IsBusy)
+        {
+            ShowPage(null);
+            Dialogs.Info("Une opération est en cours (réglage ou réparation de Windows). Attends la fin avant de quitter Unpark.");
+            return;
+        }
+        IsQuitting = true;
+        TrayIcon.Stop();
+        app.Shutdown();
+    }
+
+    /// <summary>
+    /// Affiche la fenêtre d'Unpark (la crée si Unpark tournait seulement près de l'horloge), au premier plan, sur la page demandée.
+    /// « Avant de jouer » lance sa vérification.
+    /// </summary>
+    public static void ShowPage(Type? page)
+    {
+        var app = Current;
+        if (app is null) return;
+        if (!app.Dispatcher.CheckAccess())
+        {
+            app.Dispatcher.BeginInvoke(() => ShowPage(page));
+            return;
+        }
+        try
+        {
+            if (app.MainWindow is not MainWindow window)
+            {
+                window = new MainWindow();
+                app.MainWindow = window;
+                app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            }
+            if (!window.IsVisible) window.Show();
+            if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+            window.Activate();
+            if (page is not null) AppServices.Current.Navigate(page);
+        }
+        catch (Exception ex)
+        {
+            AppServices.Current.Log.Error("Affichage de la fenêtre impossible", ex);
         }
     }
 

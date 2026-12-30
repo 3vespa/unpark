@@ -54,13 +54,14 @@ public class RefreshAfterChangeTests : IDisposable
         var card = Read("Unpark", "ViewModels", "SettingItemViewModel.cs");
         Assert.Matches(@"await SafetyFlow\.ApplyAsync\(Setting\);\s*await RefreshAsync\(\);", card);   // Gaming, réseau, Vrai arrêt, indexation
         Assert.Matches(@"await SafetyFlow\.RevertAsync\(Setting\);\s*await RefreshAsync\(\);", card);
-        // v1.5.0 : Optimiser et Réglages relisent chaque ligne après « Appliquer le mode Recommandé » / « Appliquer les recommandés ».
-        var optimize = Read("Unpark", "ViewModels", "OptimizeViewModel.cs");
-        Assert.Matches(@"await SafetyFlow\.ApplyManyAsync\([^;]*\);\s*await RefreshAsync\(\);", optimize);
+        // v1.8.0 : Mon PC relit tout après « Tout corriger », et au prochain affichage après un changement ailleurs.
+        var myPc = Read("Unpark", "ViewModels", "MyPcViewModel.cs");
+        Assert.Matches(@"await ApplyAsync\(chosen\);\s*await RunAsync\(\);", myPc);
+        Assert.Contains("S.StateChanged += () => _stale = true;", myPc);
         var tweaks = Read("Unpark", "ViewModels", "TweaksViewModel.cs");
         Assert.Matches(@"await SafetyFlow\.ApplyManyAsync\([^;]*\);\s*await RefreshAsync\(\);", tweaks);
         Assert.Contains("await Task.WhenAll(_all.Select(i => i.RefreshAsync()));", tweaks);
-        foreach (var page in new[] { "OptimizeViewModel.cs", "TweaksViewModel.cs", "DiagnosticViewModel.cs" })
+        foreach (var page in new[] { "MyPcViewModel.cs", "TweaksViewModel.cs", "DiagnosticViewModel.cs" })
             Assert.Contains("S.StateChanged +=", Read("Unpark", "ViewModels", page));
     }
 

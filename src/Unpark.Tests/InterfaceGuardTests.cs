@@ -34,7 +34,7 @@ public class InterfaceGuardTests
         [
             // v1.7.0 : plus de boutons de plan Unpark (installer, revenir, supprimer) sur la page Alimentation.
             "Rapport copié", "Résumé copié", "summaryText", "Tout est annulé",
-            "ResultText", "result.Message", "Envoi supprimé d'unpark.fr",
+            "result.Message", "Envoi supprimé d'unpark.fr", // v1.8.0 : plus de Nettoyage (« ResultText »)
         ];
         var calls = Files("*.cs")
             .Where(f => !f.EndsWith("Dialogs.cs"))
@@ -54,7 +54,7 @@ public class InterfaceGuardTests
     {
         // 11/12/2026 : « Dll was not found » à la fermeture après le nettoyage, sans pile dans le journal.
         var window = File.ReadAllText(Path.Combine(Ui(), "MainWindow.xaml.cs"));
-        Assert.Contains("if (AppServices.Current.IsBusy && DriveOptimizationViewModel.Running is null)", window);
+        Assert.Contains("if (AppServices.Current.IsBusy)", window); // v1.8.0 : plus d'entretien des lecteurs en fond
         Assert.Contains("e.Cancel = true;", window);
         var app = File.ReadAllText(Path.Combine(Ui(), "App.xaml.cs"));
         Assert.Contains("Détail de l'erreur fatale : {ex}", app);
@@ -68,9 +68,7 @@ public class InterfaceGuardTests
         Assert.Contains("failed.Count == 0 && restart.Length == 0 && skipped.Count == 0) Dialogs.Success(summaryText);", safety);
         Assert.Contains("else if (failed.Count == 0 && skipped.Count == 0) Dialogs.Info(summaryText);", safety);
         Assert.Contains("else Dialogs.Warn(summaryText);", safety);
-        var cleanup = File.ReadAllText(Path.Combine(Ui(), "ViewModels", "CleanupViewModel.cs"));
-        Assert.Contains("if (errors.Count == 0) Dialogs.Success(ResultText);", cleanup);
-        Assert.Contains("else Dialogs.Info(ResultText);", cleanup);
+        Assert.False(File.Exists(Path.Combine(Ui(), "ViewModels", "CleanupViewModel.cs"))); // v1.8.0 : Nettoyage supprimé
     }
 
     [Fact]
@@ -139,7 +137,8 @@ public class InterfaceGuardTests
     {
         var main = File.ReadAllText(Path.Combine(Ui(), "ViewModels", "MainViewModel.cs"));
         Assert.DoesNotMatch(@"new (Diagnostic|OneClick|PowerPlan|Gaming|Startup|Cleanup|Debloat|Info)ViewModel\(\)", main);
-        Assert.Contains("Page<DiagnosticViewModel>(", main);
+        Assert.Contains("Page<MyPcViewModel>(", main);
+        Assert.Contains("Page<ProblemViewModel>(", main);
     }
 }
 
@@ -245,7 +244,8 @@ public class IconGlyphTests
         Assert.Contains(@"<TextBlock Text=""{Binding Icon}"" FontFamily=""{StaticResource IconFont}""", File.ReadAllText(Path.Combine(Ui(), "Views", "TweaksView.xaml")));
         Assert.Contains(@"<TextBlock x:Name=""IconGlyph"" FontFamily=""{StaticResource IconFont}""", File.ReadAllText(Path.Combine(Ui(), "Views", "UnparkDialog.xaml")));
         var bound = Sources(Ui(), "*.xaml").SelectMany(f => Regex.Matches(File.ReadAllText(f), @"<TextBlock[^>]*Text=""\{Binding Icon\}""[^>]*>").Select(m => m.Value)).ToList();
-        Assert.Equal(2, bound.Count);
+        Assert.Contains(@"Text=""{Binding Icon}"" FontFamily=""{StaticResource IconFont}""", File.ReadAllText(Path.Combine(Ui(), "Views", "ProblemView.xaml"))); // v1.8.0
+        Assert.Equal(3, bound.Count);
         Assert.All(bound, e => Assert.Contains("{StaticResource IconFont}", e));
     }
 

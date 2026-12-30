@@ -26,6 +26,15 @@ public static class Dialogs
     public static bool Confirm(string message, bool danger = false) =>
         Show(message, danger ? DialogKind.Warning : DialogKind.Question, DialogButtons.YesNo, danger) == DialogChoice.Yes;
 
+    /// <summary>Boutons choisis par l'appelant (ex. « Non merci » par défaut, puis « Oui »).</summary>
+    public static DialogChoice Choose(string message, IReadOnlyList<Unpark.Core.Ui.DialogButton> buttons)
+    {
+        var app = Application.Current;
+        if (app is null) return DialogChoice.Cancel;
+        if (!app.Dispatcher.CheckAccess()) return app.Dispatcher.Invoke(() => Choose(message, buttons));
+        return ShowWindow(new UnparkDialog(message, DialogKind.Question, buttons, danger: false));
+    }
+
     /// <summary>Oui / Non / Annuler.</summary>
     public static DialogChoice Ask(string message) => Show(message, DialogKind.Question, DialogButtons.YesNoCancel);
 

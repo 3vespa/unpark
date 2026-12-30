@@ -163,22 +163,25 @@ public sealed class V170RecommendedOnlyTests : IDisposable
     // ---------- Interface ----------
 
     [Fact]
-    public void Page_Optimiser_seulement_le_mode_Recommande_et_les_anciens_reglages()
+    public void Mon_PC_tout_corriger_anciens_reglages_et_applis_du_Store()
     {
-        var view = Read("Unpark", "Views", "OptimizeView.xaml");
-        var vm = Read("Unpark", "ViewModels", "OptimizeViewModel.cs");
-        Assert.Contains("Content=\"Appliquer le mode Recommandé\"", view);
-        Assert.Contains("<Hyperlink Command=\"{Binding ToggleListCommand}\"", view);
-        Assert.Contains("Text=\"Anciens réglages d'Unpark\"", view);
-        Assert.Contains("Content=\"Remettre comme avant\" Command=\"{Binding RevertCommand}\"", view);
-        Assert.Contains("Content=\"Ouvrir dans le Store\" Command=\"{Binding OpenStoreCommand}\"", view);
-        Assert.Contains("Content=\"Tout annuler\" Command=\"{Binding RevertAllCommand}\"", view);
-        Assert.Contains("await SafetyFlow.RevertAllAsync();", vm);
-        Assert.DoesNotContain("Maximal", Regex.Replace(view, "<!--.*?-->", "", RegexOptions.Singleline));
-        foreach (var gone in new[] { "Views/MaximalChoiceDialog.xaml", "Views/OptimizeModesView.xaml", "Views/DebloatView.xaml", "ViewModels/DebloatViewModel.cs", "Services/MaximalFlow.cs" })
+        // v1.8.0 : la page Optimiser est remplacée par Mon PC (« Tout corriger »), « Tout annuler » est dans Paramètres.
+        foreach (var gone in new[] { "Views/OptimizeView.xaml", "ViewModels/OptimizeViewModel.cs", "Views/MaximalChoiceDialog.xaml", "Views/OptimizeModesView.xaml",
+                     "Views/DebloatView.xaml", "ViewModels/DebloatViewModel.cs", "Services/MaximalFlow.cs" })
             Assert.False(File.Exists(Path.Combine(Src(), "Unpark", gone)), gone);
         Assert.False(File.Exists(Path.Combine(Src(), "Unpark.Core", "Debloat", "AppCatalog.cs")));
+        var view = Read("Unpark", "Views", "MyPcView.xaml");
+        var vm = Read("Unpark", "ViewModels", "MyPcViewModel.cs");
+        Assert.Contains("Content=\"{Binding FixAllText}\"", view);
+        Assert.Contains("Command=\"{Binding FixAllCommand}\"", view);
+        Assert.Contains("LegacyFix => \"Remettre comme avant\"", vm);
+        Assert.Contains("case LegacyFix f when Setting(f.SettingId) is { } x: revert.Add(x);", vm);
+        Assert.Contains("BilanLinkKind.Store", Read("Unpark.Core", "Bilan", "MyPcRules.cs"));
+        Assert.Contains("Content=\"Tout annuler\" Command=\"{Binding RevertAllCommand}\"", Read("Unpark", "Views", "HomeView.xaml"));
+        Assert.Contains("SafetyFlow.RevertAllAsync()", Read("Unpark", "ViewModels", "HomeViewModel.cs"));
+        Assert.DoesNotContain("Maximal", Regex.Replace(view, "<!--.*?-->", "", RegexOptions.Singleline));
     }
+
 
     [Fact]
     public void Plus_aucune_desinstallation_d_appli_dans_le_code()

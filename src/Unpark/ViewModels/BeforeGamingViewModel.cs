@@ -14,12 +14,29 @@ public sealed record BeforeGamingSection(string Title, IReadOnlyList<IdleBlocker
 }
 
 /// <summary>
-/// « Avant de jouer » (bouton du Bilan) : en environ 4 secondes, ce qui tourne et peut gêner la partie. LECTURE SEULE : rien n'est fermé
+/// « Avant de jouer » (v1.8.0 : page du menu, et un clic depuis l'icône près de l'horloge) : en environ 4 secondes, ce qui tourne et peut gêner la partie. LECTURE SEULE : rien n'est fermé
 /// sans un clic sur « Fermer » (fermeture polie, comme ✕) ; « Mettre en pause » ouvre seulement la page officielle.
 /// Réutilise la vérification du repos du Diagnostic (IdleCheck, mode Avant de jouer).
 /// </summary>
-public sealed partial class BeforeGamingViewModel : ObservableObject
+public sealed partial class BeforeGamingViewModel : PageViewModel
 {
+    public BeforeGamingViewModel() : base("Avant de jouer", "\uE7FC") { }
+
+    /// <summary>Vérification à l'ouverture de la page, puis de nouveau si la dernière date de plus d'une minute.</summary>
+    public override void OnNavigatedTo()
+    {
+        if (IsChecking || _lastCheck is { } last && DateTime.Now - last < TimeSpan.FromMinutes(1)) return;
+        _ = RecheckAsync();
+    }
+
+    private DateTime? _lastCheck;
+
+    /// <summary>Rappel de Mon PC (« 2 points à regarder »), ou null si tout va bien ou si Mon PC n'a pas encore été lu.</summary>
+    [ObservableProperty] private string? _myPcReminder;
+
+    [RelayCommand]
+    private static void OpenMyPc() => S.Navigate(typeof(MyPcViewModel));
+
     private static AppServices S => AppServices.Current;
     /// <summary>« Windows utilise la RAM libre comme cache, c'est normal » (sous la RAM libre).</summary>
     public string MemoryNote => IdleCheck.RamCacheNote;
@@ -57,6 +74,8 @@ public sealed partial class BeforeGamingViewModel : ObservableObject
                 return (s, IdleCheck.Find(s, IdleMode.BeforeGaming));
             });
             Show(sample, blockers);
+            _lastCheck = DateTime.Now;
+            MyPcReminder = MyPcViewModel.LastAttention is > 0 and var n ? $"Mon PC : {Unpark.Core.Bilan.BilanAnalyzer.Summary(n)}." : null;
         }
         catch (Exception e)
         {

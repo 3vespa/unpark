@@ -8,6 +8,17 @@ public sealed class Preferences
 {
     /// <summary>Rechercher, télécharger et installer les mises à jour automatiquement (activé par défaut).</summary>
     public bool AutoUpdate { get; set; } = true;
+
+    /// <summary>v1.8.0 : icône près de l'horloge. null = pas encore demandé (question au premier lancement, « Non merci » par défaut).</summary>
+    public bool? TrayIcon { get; set; }
+
+    /// <summary>v1.8.0 : notification quand un vrai problème apparaît dans Mon PC (seulement avec l'icône, au plus une par jour).</summary>
+    public bool Notifications { get; set; } = true;
+
+    /// <summary>Mémoire des notifications : problèmes vus à la dernière vérification du jour.</summary>
+    public List<string> NotifySeenKeys { get; set; } = [];
+    public DateTime? LastNotifiedUtc { get; set; }
+    public DateTime? LastCheckUtc { get; set; }
 }
 
 public sealed class PreferencesStore
@@ -37,6 +48,51 @@ public sealed class PreferencesStore
                 Save();
             }
             _log.Info($"Préférence : mises à jour automatiques {(value ? "activées" : "désactivées")}");
+        }
+    }
+
+    public bool? TrayIcon
+    {
+        get { lock (_lock) return _value.TrayIcon; }
+        set
+        {
+            lock (_lock)
+            {
+                if (_value.TrayIcon == value) return;
+                _value.TrayIcon = value;
+                Save();
+            }
+            _log.Info($"Préférence : icône près de l'horloge {(value == true ? "activée" : "désactivée")}");
+        }
+    }
+
+    public bool Notifications
+    {
+        get { lock (_lock) return _value.Notifications; }
+        set
+        {
+            lock (_lock)
+            {
+                if (_value.Notifications == value) return;
+                _value.Notifications = value;
+                Save();
+            }
+            _log.Info($"Préférence : notifications {(value ? "activées" : "désactivées")}");
+        }
+    }
+
+    public Bilan.NotifyState NotifyState
+    {
+        get { lock (_lock) return new Bilan.NotifyState(_value.NotifySeenKeys.ToList(), _value.LastNotifiedUtc, _value.LastCheckUtc); }
+        set
+        {
+            lock (_lock)
+            {
+                _value.NotifySeenKeys = value.SeenKeys.ToList();
+                _value.LastNotifiedUtc = value.LastNotifiedUtc;
+                _value.LastCheckUtc = value.LastCheckUtc;
+                Save();
+            }
         }
     }
 

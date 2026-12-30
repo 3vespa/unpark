@@ -33,7 +33,7 @@ GUIDES = {
         "items": [
             ("nvidia-01-frequence", "Résolution et fréquence", "Affichage → Changer la résolution",
              "Résolution et fréquence maximales.",
-             "Mets la résolution et la fréquence maximales de ton écran. Le Bilan d'Unpark vérifie la fréquence pour toi.",
+             "Mets la résolution et la fréquence maximales de ton écran. Mon PC, dans Unpark, vérifie la fréquence pour toi.",
              "", ""),
             ("nvidia-02-plage-couleur", "Plage de couleurs", "Affichage → Changer la résolution → Utiliser les paramètres de couleur NVIDIA → Plage dynamique de sortie",
              "Complète.",
@@ -76,7 +76,7 @@ GUIDES = {
         "items": [
             ("amd-01-frequence", "Résolution et fréquence", "Windows → Paramètres → Système → Écran (résolution), puis Paramètres d'affichage avancés (fréquence)",
              "Résolution et fréquence maximales.",
-             "Mets la résolution et la fréquence maximales de ton écran. Le Bilan d'Unpark vérifie la fréquence pour toi.",
+             "Mets la résolution et la fréquence maximales de ton écran. Mon PC, dans Unpark, vérifie la fréquence pour toi.",
              "", ""),
             ("amd-02-freesync", "FreeSync", "AMD Software → Paramètres → Affichage → AMD FreeSync",
              "Désactivé (profil compétitif).",
@@ -116,7 +116,7 @@ GUIDES = {
              "Valorant, Vidéo → Général (client en anglais) : Display Mode sur Windowed Fullscreen.", "valorant-03-limite-fps"),
             ("valorant-02-resolution", "Résolution", "Vidéo (VIDEO) → Général (GENERAL) → Résolution (Resolution)",
              "Résolution et fréquence maximales.",
-             "Mets la résolution et la fréquence maximales de ton écran. Le Bilan d'Unpark vérifie la fréquence pour toi.",
+             "Mets la résolution et la fréquence maximales de ton écran. Mon PC, dans Unpark, vérifie la fréquence pour toi.",
              "", ""),
             ("valorant-03-limite-fps", "Limite de FPS", "Vidéo (VIDEO) → Général (GENERAL) → Limiter les FPS toujours (Limit Framerate Always), puis FPS max toujours (Max FPS Always)",
              "Activé, à une valeur stable que ton PC tient, au-dessus de la fréquence de l'écran (ex. 240 pour un écran 144 Hz).",

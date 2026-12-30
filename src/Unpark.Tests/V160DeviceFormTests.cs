@@ -98,9 +98,9 @@ public sealed class V160DeviceFormTests
         Assert.Contains("services changés par un autre outil", summary); // v1.7.0 : description courte
         Assert.Contains("n'en désactive aucun", summary);
         Assert.DoesNotContain("Réglages système modifiés", summary);
+        // v1.8.0 : plus de cartes « Outil » dans Avancé (Réparer Windows est dans « J'ai un problème », les services dans Mon PC).
         var tweaks = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "TweaksViewModel.cs"));
-        Assert.Contains("public const string ToolLabel = \"Outil\";", tweaks);
-        Assert.Contains("card.IsTool ? TweakCardViewModel.ToolLabel", tweaks);
+        Assert.DoesNotContain("ToolLabel", tweaks);
     }
 
     // ---------- Détection affichée ----------
@@ -145,7 +145,7 @@ public sealed class V160DeviceFormTests
         var info = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "InfoViewModel.cs"));
         Assert.Contains("\"Type de PC\"", info);
         Assert.Contains("form.Basis", info);
-        foreach (var vm in new[] { "OptimizeViewModel.cs", "TweaksViewModel.cs" })
+        foreach (var vm in new[] { "TweaksViewModel.cs" })
             Assert.Contains("device)", File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", vm)));
     }
 

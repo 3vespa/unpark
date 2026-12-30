@@ -159,7 +159,7 @@ Function ${un}WaitUnparkClosed
     ${If} ${Silent}
       Sleep 1000
     ${Else}
-      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Unpark est ouvert.$\r$\n$\r$\nFerme-le, puis clique sur Réessayer." IDRETRY retry
+      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Unpark est ouvert.$\r$\n$\r$\nFerme-le (icône près de l'horloge : clic droit → Quitter Unpark), puis clique sur Réessayer." IDRETRY retry
       Abort "Annulé : Unpark est encore ouvert."
       retry:
     ${EndIf}
@@ -223,6 +223,11 @@ Function un.onInit
 FunctionEnd
 
 Section "Uninstall"
+  ; v1.8.0 : ferme l'icône près de l'horloge et supprime sa tâche planifiée (\Unpark\Icone), avant d'attendre la fermeture d'Unpark.
+  ${If} ${FileExists} "$INSTDIR\Unpark.exe"
+    DetailPrint "Retrait de l'icône près de l'horloge…"
+    ExecWait '"$INSTDIR\Unpark.exe" --retirer-icone'
+  ${EndIf}
   Call un.WaitUnparkClosed
   StrCpy $R0 "non" ; « Tout annuler » fait ?
 

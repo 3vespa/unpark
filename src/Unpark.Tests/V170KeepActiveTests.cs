@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Unpark.Core.Backup;
+using Unpark.Core.Bilan;
 using Unpark.Core.Modes;
 using Unpark.Core.Network;
 using Unpark.Core.Power;
@@ -203,8 +204,9 @@ public sealed class V170KeepActiveTests : IDisposable
         Assert.DoesNotContain("télémétrie", SettingCatalog.Summary(SettingTheme.Privacy));
         Assert.Equal("Remet à la valeur de Windows les services changés par un autre outil. Unpark n'en désactive aucun.",
             SettingCatalog.Summary(SettingTheme.WindowsServices));
-        var tweaks = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "TweaksViewModel.cs"));
-        Assert.Contains("XMP / EXPO.\", \"\\uE950\"", tweaks); // carte BIOS : Component (puce), pas l'icône des Services
+        // v1.8.0 : la carte BIOS devient la ligne BIOS de Mon PC (bouton « Redémarrer dans le BIOS »).
+        Assert.Contains(new BilanLink(BiosRestart.ButtonText, BilanLinkKind.Bios),
+            DriverChecks.Bios(new BiosData("1.0", new DateTime(2020, 1, 1), "AMI"), new Unpark.Core.Diagnostics.BoardData("ASUSTeK COMPUTER INC.", "ROG STRIX B650-A", "ASUS", "System", "AuthenticAMD", "AMD Ryzen 7 7800X3D"), false, new DateTime(2026, 12, 30)).Links);
         Assert.Equal("\uE912", SettingCatalog.Icon(SettingTheme.WindowsServices));
     }
 }

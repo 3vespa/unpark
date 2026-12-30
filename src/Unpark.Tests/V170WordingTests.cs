@@ -24,15 +24,20 @@ public sealed class V170WordingTests
     ];
 
     [Fact]
-    public void Menus_Reglages_recommandes_et_Reglages_manuels()
+    public void Menus_de_la_v1_8_0_Mon_PC_Avant_de_jouer_J_ai_un_probleme()
     {
+        // v1.8.0 : trois écrans, puis « Avancé » et « Paramètres » plus petits en bas du menu.
         var menu = Read("src", "Unpark", "ViewModels", "MainViewModel.cs");
-        Assert.Contains("Page<OptimizeViewModel>(\"Réglages recommandés\"", menu);
-        Assert.Contains("Page<TweaksViewModel>(\"Réglages manuels\"", menu);
-        Assert.DoesNotContain("(\"Optimiser\"", menu);
-        Assert.Contains("Text=\"Réglages recommandés\"", Read("src", "Unpark", "Views", "OptimizeView.xaml"));
-        Assert.Contains("Text=\"Réglages manuels\"", Read("src", "Unpark", "Views", "TweaksView.xaml"));
+        Assert.Contains("Page<MyPcViewModel>(\"Mon PC\"", menu);
+        Assert.Contains("Page<BeforeGamingViewModel>(\"Avant de jouer\"", menu);
+        Assert.Contains("Page<ProblemViewModel>(\"J'ai un problème\"", menu);
+        Assert.Contains("Page<TweaksViewModel>(\"Avancé\", \"\\uE9E9\", secondary: true)", menu);
+        Assert.Contains("Page<HomeViewModel>(\"Paramètres\", \"\\uE713\", secondary: true)", menu);
+        foreach (var gone in new[] { "(\"Optimiser\"", "\"Réglages recommandés\"", "\"Réglages manuels\"", "\"Bilan\"", "\"Rapports\"" })
+            Assert.DoesNotContain(gone, menu);
+        Assert.Contains("Text=\"Avancé\"", Read("src", "Unpark", "Views", "TweaksView.xaml"));
     }
+
 
     [Fact]
     public void Plus_d_optimisation_dans_les_textes_d_Unpark_sauf_noms_de_Windows()
@@ -85,7 +90,7 @@ public sealed class V170WordingTests
     public void Avant_de_jouer_RAM_libre_cache_de_Windows_normal()
     {
         Assert.Contains("Windows utilise la RAM libre comme cache, c'est normal", IdleCheck.RamCacheNote);
-        Assert.Contains("MemoryNote", Read("src", "Unpark", "Views", "BeforeGamingDialog.xaml"));
+        Assert.Contains("MemoryNote", Read("src", "Unpark", "Views", "BeforeGamingView.xaml"));
         Assert.Contains("Windows utilise la RAM libre comme cache, c'est normal", Read("site", "index.html"));
     }
 }

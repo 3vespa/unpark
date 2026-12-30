@@ -59,14 +59,16 @@ public sealed partial class DiagCheckViewModel : ObservableObject
         MemoryIntegrityReenableAction => "Réactiver",
         RestoreDefaultAction d => d.Label ?? "Remettre par défaut",
         RevertLegacyAction => "Remettre comme avant",
-        OpenBilanAction => "Voir le Bilan",
+        OpenBilanAction => "Voir Mon PC",
         OpenRepairAction => "Réparer Windows",
         OpenWebPageAction w => w.Label,
         BufferbloatTestAction => _tested ? "Refaire le test" : "Tester",
         MousePollingTestAction => _tested ? "Refaire le test" : "Tester (3 s)",
         _ => _check.Fix switch
         {
-            DiagFix.DisplaySettings or DiagFix.GraphicsSettings or DiagFix.WindowsUpdate or DiagFix.NotificationSettings => "Ouvrir les paramètres",
+            DiagFix.DisplaySettings or DiagFix.GraphicsSettings or DiagFix.WindowsUpdate or DiagFix.NotificationSettings
+                or DiagFix.Startup or DiagFix.Cleanup => "Ouvrir les paramètres",
+            DiagFix.PowerPlan or DiagFix.Gaming => "Voir Mon PC",
             _ => "Corriger dans Unpark",
         },
     };
@@ -102,19 +104,19 @@ public sealed partial class DiagCheckViewModel : ObservableObject
             case MousePollingTestAction: _ = RunMousePollingAsync(); return;
             case RestoreDefaultAction d: _ = RestoreDefaultAsync(d); return;
             case RevertLegacyAction l: _ = RevertLegacyAsync(l); return;
-            case OpenBilanAction: AppServices.Current.Navigate(typeof(BilanViewModel)); return;
-            case OpenRepairAction: AppServices.Current.OpenTweaks(TweaksViewModel.RepairKey); return;
+            case OpenBilanAction: AppServices.Current.Navigate(typeof(MyPcViewModel)); return;
+            case OpenRepairAction: AppServices.Current.OpenProblem(ProblemViewModel.RepairKey); return;
             case OpenWebPageAction w: OpenWebPage(w.Url); return;
         }
         var s = AppServices.Current;
         switch (_check.Fix)
         {
-            // v1.5.0 : tout est sur la page Réglages, carte du thème concerné.
-            case DiagFix.PowerPlan: s.OpenTweaks(nameof(Unpark.Core.Modes.SettingTheme.Power)); break;
-            case DiagFix.Gaming: s.OpenTweaks(nameof(Unpark.Core.Modes.SettingTheme.Games)); break;
+            // v1.8.0 : alimentation et réglages de jeu dans Mon PC (« Corriger »), confidentialité dans Avancé ; démarrage et espace disque
+            // dans Paramètres de Windows (plus de pages Démarrage ni Nettoyage dans Unpark).
+            case DiagFix.PowerPlan or DiagFix.Gaming: s.Navigate(typeof(MyPcViewModel)); break;
             case DiagFix.Privacy: s.OpenTweaks(nameof(Unpark.Core.Modes.SettingTheme.Privacy)); break;
-            case DiagFix.Startup: s.OpenTweaks(TweaksViewModel.StartupKey); break;
-            case DiagFix.Cleanup: s.OpenTweaks(TweaksViewModel.CleanupKey); break;
+            case DiagFix.Startup: Open("ms-settings:startupapps"); break;
+            case DiagFix.Cleanup: Open("ms-settings:storagesense"); break;
             case DiagFix.DisplaySettings: Open("ms-settings:display-advanced"); break;
             case DiagFix.GraphicsSettings: Open("ms-settings:display-advancedgraphics"); break;
             case DiagFix.WindowsUpdate: Open("ms-settings:windowsupdate"); break;
@@ -131,7 +133,7 @@ public sealed partial class DiagCheckViewModel : ObservableObject
         if (!RefreshRateFlow.Run(r, out var previousHz)) return;
         Status = DiagStatus.Green;
         Value = $"{r.TargetHz} Hz (max {r.TargetHz} Hz) en {r.Width}×{r.Height}";
-        Explanation = $"Réglé à {r.TargetHz} Hz par Unpark. Pour revenir à {previousHz} Hz : Réglages recommandés → Tout annuler.";
+        Explanation = $"Réglé à {r.TargetHz} Hz par Unpark. Pour revenir à {previousHz} Hz : Paramètres → Tout annuler.";
         Action = null;
         _changed();
     }

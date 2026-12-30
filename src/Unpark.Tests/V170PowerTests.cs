@@ -204,14 +204,14 @@ public sealed class V170PowerTests : IDisposable
     public void Appli_passe_au_lancement_avant_la_fenetre_et_recommande_le_meme_reglage_partout()
     {
         var app = File.ReadAllText(Path.Combine(Src(), "Unpark", "App.xaml.cs"));
-        Assert.True(app.IndexOf("MigratePowerPlans()", StringComparison.Ordinal) is > 0 and var i && i < app.IndexOf("new MainWindow().Show()", StringComparison.Ordinal));
+        Assert.True(app.IndexOf("MigratePowerPlans()", StringComparison.Ordinal) is > 0 and var i && i < app.IndexOf("var window = new MainWindow();", StringComparison.Ordinal));
         // Jamais pendant la désinstallation : « Tout annuler » s'en charge (le passage vient après ce cas).
         Assert.True(app.IndexOf(App("UninstallRevertArg"), StringComparison.Ordinal) < app.IndexOf("MigratePowerPlans()", StringComparison.Ordinal));
         var services = File.ReadAllText(Path.Combine(Src(), "Unpark", "Services", "AppServices.cs"));
         Assert.Contains("RecommendedPowerAsync() => Task.FromResult<ISetting>(PowerMode)", services);
-        var page = File.ReadAllText(Path.Combine(Src(), "Unpark", "ViewModels", "PowerPlanViewModel.cs"));
-        Assert.DoesNotContain("InstallAsync", page);
-        Assert.DoesNotContain("SafetyFlow.ApplyAsync(plan", page);
+        // v1.8.0 : plus de page Alimentation, la ligne de Mon PC applique le même réglage (power.mode).
+        Assert.False(File.Exists(Path.Combine(Src(), "Unpark", "ViewModels", "PowerPlanViewModel.cs")));
+        Assert.Contains("MyPcRules.Power(", File.ReadAllText(Path.Combine(Src(), "Unpark", "Services", "MyPcScan.cs")));
     }
 
     private static string App(string arg) => $"e.Args.Contains({arg}";
