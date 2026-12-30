@@ -2,7 +2,7 @@
 
 Les versions précédentes sont décrites dans les notes des releases GitHub (3vespa/unpark).
 
-## 1.8.0 (version de test, non publiée)
+## 1.8.0 (publiée le 30/12/2026)
 
 Unpark devient le plus simple possible : **trois écrans** (Mon PC, Avant de jouer, J'ai un problème), puis Avancé et Paramètres. Cette version contient aussi la 1.7.1, qui n'a pas été publiée seule.
 
