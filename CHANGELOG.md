@@ -74,7 +74,7 @@ Unpark devient le plus simple possible : **trois écrans** (Mon PC, Avant de jou
   - Unpark refuse de se fermer ou de se mettre à jour pendant une réparation ;
   - **rien n'est envoyé** et aucune autre commande ne peut être lancée (liste fermée, un test le vérifie).
 - Le **Diagnostic** propose « Réparer Windows » sur les écrans bleus et quand beaucoup d'applis plantent.
-- **chkdsk refusé au lancement** (« Accès refusé », vu sur un PC où dism et sfc marchaient) : Unpark réessaie une fois après 2 secondes, note dans le journal ce qui peut bloquer chkdsk (code d'erreur, entrée « Image File Execution Options » posée par un autre outil, droits du fichier ; en lecture seule) et conseille de lancer « chkdsk C: /scan » soi-même dans le Terminal (administrateur).
+- **chkdsk bloqué par Windows** (« Accès refusé », vu sur un PC où chkdsk.exe est refusé même lancé à la main, alors que dism, sfc, fsutil et defrag marchent ; droits, signature, IFEO, AppLocker, ASR et protection contre les exploits normaux : sans doute le pilote d'un autre logiciel) : Unpark réessaie une fois après 2 secondes, puis marque l'étape **« Ignorée : Windows bloque chkdsk sur ce PC »** (en gris, pas en erreur) et termine le résumé, avec le conseil de réinstaller Windows en gardant ses fichiers si besoin. Le journal note ce qui peut bloquer chkdsk (en lecture seule).
 
 ## 1.7.0 (publiée le 28/12/2026)
 

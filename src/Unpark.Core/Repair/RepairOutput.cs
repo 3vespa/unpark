@@ -22,6 +22,11 @@ public enum RepairOutcome
     Stopped,
     /// <summary>Sortie illisible : le journal est à copier pour le support.</summary>
     Unknown,
+    /// <summary>
+    /// v1.8.0 : Windows refuse de lancer le programme sur ce PC (« Accès refusé », vu pour chkdsk.exe même lancé à la main, sans doute
+    /// un pilote d'un autre logiciel). Étape ignorée, pas une erreur : la suite et le résumé continuent.
+    /// </summary>
+    Blocked,
 }
 
 /// <summary>

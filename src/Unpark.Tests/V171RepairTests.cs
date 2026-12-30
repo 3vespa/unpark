@@ -124,13 +124,16 @@ public sealed class V171RepairTests
         public Action<string>? During { get; set; }
         public string? FollowUp { get; set; }
         public HashSet<string> Throw { get; } = [];
+        public HashSet<string> Denied { get; } = [];
 
         public Task<int> RunAsync(string program, string arguments, Func<byte[], string?> onOutput, bool answersQuestion)
         {
             Assert.Contains(program, RepairCommands.Programs);
             var call = $"{program} {arguments}";
             Calls.Add(call);
-            if (Throw.Contains(call)) throw new System.ComponentModel.Win32Exception("introuvable (simulé)");
+            if (Throw.Contains(call)) throw new System.ComponentModel.Win32Exception(2, "introuvable (simulé)");
+            if (Denied.Contains(call))
+                throw new InvalidOperationException("Windows refuse de lancer chkdsk.exe", new System.ComponentModel.Win32Exception(5, "Accès refusé."));
             var (text, code, encoding) = Script[call];
             var bytes = encoding.GetBytes(text);
             for (var i = 0; i < bytes.Length; i += 7)
@@ -264,15 +267,36 @@ public sealed class V171RepairTests
     }
 
     [Fact]
-    public async Task Chkdsk_refuse_au_lancement_conseil_de_le_lancer_soi_meme()
+    public async Task Chkdsk_bloque_par_Windows_etape_ignoree_pas_en_erreur_et_resume_termine()
+    {
+        var r = Healthy();
+        r.Denied.Add(Scan);
+        var log = new MemoryLog();
+        var flow = Flow(r, log);
+        var listener = new Listener();
+        await flow.RunAsync(listener);
+        var disk = flow.Steps.Last();
+        Assert.Equal(RepairOutcome.Blocked, disk.Outcome);
+        Assert.Equal("Ignorée : Windows bloque chkdsk sur ce PC", disk.Summary);
+        Assert.Contains(RepairTexts.Reinstall, RepairTexts.Advice(disk));
+        Assert.Equal([Check, Sfc, Scan], r.Calls);
+        Assert.Contains("end ChkdskScan Blocked", listener.Events);
+        Assert.Contains(": Ignorée : Windows bloque chkdsk sur ce PC", flow.LogText());
+        Assert.Contains(log.Lines, l => l.StartsWith("INFO [Réparer Windows] fin : ") && l.Contains("= Ignorée : Windows bloque chkdsk sur ce PC"));
+        Assert.DoesNotContain(log.Lines, l => l.StartsWith("ERROR"));
+        // Les autres étapes gardent leur résultat.
+        Assert.All(flow.Steps.Take(flow.Steps.Count - 1), s => Assert.NotEqual(RepairOutcome.Failed, s.Outcome));
+    }
+
+    [Fact]
+    public async Task Chkdsk_introuvable_reste_une_erreur_avec_conseil()
     {
         var r = Healthy();
         r.Throw.Add(Scan);
         var flow = Flow(r);
         await flow.RunAsync(new Listener());
         var disk = flow.Steps.Last();
-        Assert.Equal(("Vérification impossible", (int?)null), (disk.Summary, disk.ExitCode));
-        Assert.Contains("Terminal (administrateur)", RepairTexts.Advice(disk));
+        Assert.Equal((RepairOutcome.Failed, (int?)null), (disk.Outcome, disk.ExitCode));
         Assert.Contains("chkdsk C: /scan", RepairTexts.Advice(disk));
     }
 

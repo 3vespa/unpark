@@ -27,7 +27,7 @@ public sealed partial class RepairStepViewModel(RepairStep step) : ObservableObj
         RepairOutcome.Failed => "✖",
         RepairOutcome.NeedsRepair or RepairOutcome.PendingRestart or RepairOutcome.Unknown => "!",
         RepairOutcome.Running => "▶",
-        RepairOutcome.Skipped or RepairOutcome.Stopped => "–",
+        RepairOutcome.Skipped or RepairOutcome.Stopped or RepairOutcome.Blocked => "–",
         _ => "·",
     };
     partial void OnOutcomeChanged(RepairOutcome value) => OnPropertyChanged(nameof(Mark));
@@ -161,7 +161,10 @@ public sealed partial class RepairViewModel : PageViewModel, IRepairListener
     private string Summary()
     {
         var steps = _flow?.Steps ?? [];
-        if (steps.All(s => s.Outcome is RepairOutcome.NothingFound or RepairOutcome.Skipped)) return "Tout va bien : Windows n'a trouvé aucun problème.";
+        if (steps.All(s => s.Outcome is RepairOutcome.NothingFound or RepairOutcome.Skipped))
+            return "Tout va bien : Windows n'a trouvé aucun problème.";
+        if (steps.All(s => s.Outcome is RepairOutcome.NothingFound or RepairOutcome.Skipped or RepairOutcome.Blocked))
+            return "Windows n'a trouvé aucun problème. Le disque n'a pas été vérifié : Windows bloque chkdsk sur ce PC.";
         if (steps.Any(s => s.Outcome is RepairOutcome.Failed or RepairOutcome.NeedsRepair or RepairOutcome.Unknown or RepairOutcome.PendingRestart))
             return "Voir ce qu'il reste à faire sous chaque étape.";
         return steps.Any(s => s.Outcome == RepairOutcome.Stopped) ? "Arrêté avant la fin." : "Réparation terminée : redémarre le PC.";

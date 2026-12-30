@@ -200,6 +200,12 @@ public sealed class RepairFlow(IConsoleRunner runner, IActionLog log, int oemCod
             if (step.Outcome is RepairOutcome.NothingFound or RepairOutcome.Repaired) step.Percent = 100;
             listener.Output(step, ConsoleText.Lines(final));
         }
+        catch (Exception e) when (RepairBlock.IsChkdsk(step.Kind) && RepairBlock.IsAccessDenied(e))
+        {
+            step.Text += (step.Text.Length > 0 ? "\n" : "") + $"Windows refuse de lancer {command} sur ce PC (accès refusé) : étape ignorée. {e.Message}";
+            step.Outcome = RepairOutcome.Blocked;
+            log.Warn($"[Réparer Windows] {command} : bloqué par Windows sur ce PC, étape ignorée ({e.Message})");
+        }
         catch (Exception e)
         {
             step.Text += (step.Text.Length > 0 ? "\n" : "") + $"Impossible de lancer {command} : {e.Message}";
@@ -232,6 +238,19 @@ public sealed class RepairFlow(IConsoleRunner runner, IActionLog log, int oemCod
 }
 
 /// <summary>Résumés et conseils en langage simple.</summary>
+/// <summary>Lancement refusé par Windows (« Accès refusé », code 5), pour chkdsk seulement.</summary>
+internal static class RepairBlock
+{
+    public static bool IsChkdsk(RepairStepKind kind) => kind is RepairStepKind.ChkdskScan or RepairStepKind.ChkdskSchedule;
+
+    public static bool IsAccessDenied(Exception e)
+    {
+        for (Exception? x = e; x is not null; x = x.InnerException)
+            if (x is System.ComponentModel.Win32Exception { NativeErrorCode: 5 } || x is UnauthorizedAccessException) return true;
+        return false;
+    }
+}
+
 public static class RepairTexts
 {
     public const string Reinstall =
@@ -255,6 +274,7 @@ public static class RepairTexts
         RepairOutcome.NeedsRepair => "Problèmes trouvés : réparation à l'étape suivante",
         RepairOutcome.PendingRestart => "Une réparation attend un redémarrage",
         RepairOutcome.Skipped => "Pas nécessaire",
+        RepairOutcome.Blocked => "Ignorée : Windows bloque chkdsk sur ce PC",
         RepairOutcome.Stopped => "Pas lancée (arrêt demandé)",
         RepairOutcome.Unknown => "Résultat illisible",
         _ when s.Kind == RepairStepKind.ChkdskSchedule => "Réparation non programmée",
@@ -274,6 +294,9 @@ public static class RepairTexts
         (RepairStepKind.Sfc, RepairOutcome.Failed) => "Redémarre, puis relance Réparer Windows. Si ça échoue encore : " + Reinstall,
         (RepairStepKind.ChkdskScan, RepairOutcome.NeedsRepair) =>
             "Windows peut les réparer au prochain redémarrage (quelques minutes, écran noir avec un pourcentage, ne pas éteindre le PC).",
+        (_, RepairOutcome.Blocked) =>
+            "Windows refuse de lancer chkdsk sur ce PC, même à la main (souvent à cause du pilote d'un autre logiciel). Les autres étapes ne " +
+            "sont pas touchées. Pour remettre Windows en état sans chkdsk : " + Reinstall,
         (RepairStepKind.ChkdskScan, RepairOutcome.Failed) when s.ExitCode is null =>
             "Windows a refusé de lancer chkdsk (le disque n'a pas été vérifié). Essaie toi-même : clic droit sur Démarrer → Terminal (administrateur), " +
             "tape « chkdsk C: /scan ». S'il refuse aussi, un autre outil l'a sans doute bloqué : copie le journal et envoie-le sur le Discord.",
