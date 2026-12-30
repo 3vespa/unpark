@@ -162,10 +162,11 @@ public sealed class V180MyPcTests
         DeviceDriver D(string name, string version, DateTime d) => new(name, version, d, "Advanced Micro Devices, Inc.", @"PCI\VEN_1022&DEV_790B");
         var drivers = new[] { D("AMD SMBus", "5.12.0.38", date.AddMonths(-20)), D("AMD GPIO Controller", "2.2.0.130", date) };
         var withPackage = DriverChecks.Chipset(drivers, b, false, Now, new Unpark.Core.Hardware.AmdChipsetData(true, "6.10.17.152", false));
-        Assert.Equal($"AMD Chipset Software 6.10.17.152 — pilotes du {date:dd/MM/yyyy}", withPackage.Value);
+        Assert.Equal("AMD Chipset Software 6.10.17.152", withPackage.Value);
+        Assert.Equal(BilanStatus.Ok, withPackage.Status);
         Assert.DoesNotContain("2.2.0.130", withPackage.Value); // jamais la version d'un sous-pilote
         foreach (var package in new Unpark.Core.Hardware.AmdChipsetData?[] { null, new(false, null, false), new(true, null, false), new(true, " ", false) })
-            Assert.Equal($"Pilotes du {date:dd/MM/yyyy}", DriverChecks.Chipset(drivers, b, false, Now, package).Value);
+            Assert.Equal($"Pilotes AMD du {date:dd/MM/yyyy}", DriverChecks.Chipset(drivers, b, false, Now, package).Value);
         // Intel : inchangé (version du pilote le plus récent).
         var intel = Board("ASUSTeK COMPUTER INC.", "PRIME Z790-P", "GenuineIntel", "Intel(R) Core(TM) i7-14700K");
         Assert.StartsWith("Version 10.1.1.2 du ", DriverChecks.Chipset([new DeviceDriver("Intel SMBus", "10.1.1.2", date, "INTEL", @"PCI\VEN_8086&DEV_7A23")], intel, false, Now).Value);
@@ -198,7 +199,12 @@ public sealed class V180MyPcTests
         Assert.Equal(BilanStatus.Ok, ok.Status);
         Assert.Equal("Pilote chipset (AMD)", ok.Title);
         Assert.Equal(OfficialPages.AmdDrivers, Assert.Single(ok.Links).Uri);
-        Assert.Equal(BilanStatus.Warn, DriverChecks.Chipset([Amd(Now.AddMonths(-14))], b, false, Now).Status);
+        // Plus d'alerte d'âge : AMD garde d'anciennes dates de pilotes dans ses nouveaux paquets (cas réel : 8.11.26.148, pilotes du 09/09/2025).
+        var real = DriverChecks.Chipset([Amd(new DateTime(2025, 9, 9))], b, false, Now, new Unpark.Core.Hardware.AmdChipsetData(true, "8.11.26.148", false));
+        Assert.Equal((BilanStatus.Ok, "AMD Chipset Software 8.11.26.148"), (real.Status, real.Value));
+        Assert.Equal(OfficialPages.AmdDrivers, Assert.Single(real.Links).Uri);
+        Assert.Equal(BilanStatus.Ok, DriverChecks.Chipset([Amd(Now.AddYears(-4))], b, false, Now).Status);
+        Assert.Null(real.NotifyKey);
         var basic = DriverChecks.Chipset([Amd(Now.AddYears(-6), "(Standard system devices)")], b, false, Now);
         Assert.Equal((BilanStatus.Bad, DriverChecks.BaseDriverText), (basic.Status, basic.Value));
         var none = DriverChecks.Chipset([], b, false, Now);
@@ -209,6 +215,8 @@ public sealed class V180MyPcTests
     [Fact]
     public void Chipset_Intel_garde_la_date_la_plus_recente_et_ignore_les_dates_de_1968()
     {
+        Assert.Equal(BilanStatus.Ok, DriverChecks.Chipset([new DeviceDriver("Intel(R) SMBus", "10.1.1.2", Now.AddYears(-5), "INTEL", @"PCI\VEN_8086&DEV_7A23")],
+            Board("ASUSTeK COMPUTER INC.", "PRIME Z790-P", "GenuineIntel", "Intel(R) Core(TM) i7-14700K"), false, Now).Status); // pas d'alerte d'âge
         var b = Board("ASUSTeK COMPUTER INC.", "PRIME Z790-P", "GenuineIntel", "Intel(R) Core(TM) i7-14700K");
         DeviceDriver I(DateTime d) => new("Intel(R) SMBus", "10.1.1.2", d, "INTEL", @"PCI\VEN_8086&DEV_7A23");
         var c = DriverChecks.Chipset([I(new DateTime(1968, 7, 18)), I(Now.AddMonths(-20)), I(Now.AddMonths(-2))], b, false, Now);

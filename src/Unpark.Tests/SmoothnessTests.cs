@@ -228,7 +228,14 @@ public class SmoothnessTests : IDisposable
             .Concat(Directory.EnumerateFiles(Path.Combine(Src(), "Unpark"), "*.cs", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .Select(File.ReadAllText).ToList();
-        Assert.DoesNotContain(code, c => Regex.IsMatch(c, @"NtSetTimerResolution|timeBeginPeriod|PriorityClass\s*=|\.PriorityBoostEnabled\s*=|IFEO|Image File Execution Options"));
+        Assert.DoesNotContain(code, c => Regex.IsMatch(c, @"NtSetTimerResolution|timeBeginPeriod|PriorityClass\s*=|\.PriorityBoostEnabled\s*=|IFEO"));
+        // Image File Execution Options : seulement lu par Réparer Windows quand chkdsk refuse de démarrer (lecture seule, vérifié par
+        // V171RepairTests.Lancement_refuse_reessaye_une_fois_puis_releve_en_lecture_seule), jamais écrit nulle part.
+        var withIfeo = Directory.EnumerateFiles(Path.Combine(Src(), "Unpark.Core"), "*.cs", SearchOption.AllDirectories)
+            .Concat(Directory.EnumerateFiles(Path.Combine(Src(), "Unpark"), "*.cs", SearchOption.AllDirectories))
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && File.ReadAllText(f).Contains("Image File Execution Options"))
+            .Select(Path.GetFileName).ToList();
+        Assert.Equal(["ConsoleProcessRunner.cs"], withIfeo);
     }
 
     [Fact]

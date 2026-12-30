@@ -274,6 +274,9 @@ public static class RepairTexts
         (RepairStepKind.Sfc, RepairOutcome.Failed) => "Redémarre, puis relance Réparer Windows. Si ça échoue encore : " + Reinstall,
         (RepairStepKind.ChkdskScan, RepairOutcome.NeedsRepair) =>
             "Windows peut les réparer au prochain redémarrage (quelques minutes, écran noir avec un pourcentage, ne pas éteindre le PC).",
+        (RepairStepKind.ChkdskScan, RepairOutcome.Failed) when s.ExitCode is null =>
+            "Windows a refusé de lancer chkdsk (le disque n'a pas été vérifié). Essaie toi-même : clic droit sur Démarrer → Terminal (administrateur), " +
+            "tape « chkdsk C: /scan ». S'il refuse aussi, un autre outil l'a sans doute bloqué : copie le journal et envoie-le sur le Discord.",
         (RepairStepKind.ChkdskScan, RepairOutcome.Failed) =>
             "Le disque n'a pas pu être vérifié. Redémarre, puis relance. Si ça recommence, sauvegarde tes fichiers importants.",
         (RepairStepKind.ChkdskSchedule, RepairOutcome.Repaired) =>

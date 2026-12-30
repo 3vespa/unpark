@@ -264,6 +264,31 @@ public sealed class V171RepairTests
     }
 
     [Fact]
+    public async Task Chkdsk_refuse_au_lancement_conseil_de_le_lancer_soi_meme()
+    {
+        var r = Healthy();
+        r.Throw.Add(Scan);
+        var flow = Flow(r);
+        await flow.RunAsync(new Listener());
+        var disk = flow.Steps.Last();
+        Assert.Equal(("Vérification impossible", (int?)null), (disk.Summary, disk.ExitCode));
+        Assert.Contains("Terminal (administrateur)", RepairTexts.Advice(disk));
+        Assert.Contains("chkdsk C: /scan", RepairTexts.Advice(disk));
+    }
+
+    [Fact]
+    public void Lancement_refuse_reessaye_une_fois_puis_releve_en_lecture_seule()
+    {
+        var runner = File.ReadAllText(Path.Combine(Src(), "Unpark", "Services", "ConsoleProcessRunner.cs"));
+        Assert.Contains("when (attempt == 1)", runner);
+        Assert.Contains("Image File Execution Options", runner);
+        Assert.Contains("OpenSubKey(", runner);           // lecture seule
+        Assert.DoesNotContain("SetValue(", runner);
+        Assert.DoesNotContain("DeleteValue(", runner);
+        Assert.DoesNotContain("SetAccessControl(", runner);
+    }
+
+    [Fact]
     public void Disque_de_Windows_seulement_sous_forme_de_lettre()
     {
         Assert.Equal("D:", RepairCommands.SafeDrive("d:"));

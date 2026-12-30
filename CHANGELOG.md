@@ -26,6 +26,7 @@ Unpark devient le plus simple possible : **trois écrans** (Mon PC, Avant de jou
 
 - **Pilote chipset** (AMD ou Intel), **carte graphique** (NVIDIA, AMD, Intel), **carte mère** (marque et modèle), **cartes réseau** (Ethernet et Wi-Fi) et **BIOS** (version et date). Lecture seule, par WMI et le registre ; rien n'est envoyé.
 - Chaque ligne : version et date du pilote, ou « Aucun pilote » / « Pilote Microsoft de base ». ✅ récent, ⚠️ plus de 12 mois (2 ans pour le BIOS ; avant, 6 mois pour le pilote graphique), ❌ absent ou pilote de base.
+- **Pilote chipset (AMD et Intel) : pas d'alerte d'âge.** AMD garde d'anciennes dates de pilotes dans ses nouveaux paquets (AMD Chipset Software 8.11.26.148 contient des pilotes du 09/09/2025) : la date ne dit pas si le paquet est à jour. ✅ « AMD Chipset Software x.y » dès qu'il est installé, avec le lien officiel pour vérifier ; ❌ seulement si aucun pilote chipset du fabricant n'est installé.
 - Bouton **« Page officielle »**, vers une liste fermée de sites officiels en https (NVIDIA, AMD, Intel, Realtek, ASUS, MSI, Gigabyte, ASRock, Dell, HP, Lenovo, Acer) : page du modèle quand l'adresse est prévisible (ASUS, MSI, ASRock, et Gigabyte avec la révision de la carte lue dans Windows), toujours avec un bouton de secours (recherche support ASUS, sinon page support de la marque) si la page du modèle n'existe pas ; recherche support avec le modèle pré-rempli (portables ASUS) ; sinon page support de la marque (Gigabyte sans révision lisible). Marque non reconnue : « Non reconnu ». Une adresse hors de la liste n'est jamais ouverte (un test le vérifie).
 - Sur **portable** : conseil de prendre les pilotes du site du fabricant du PC.
 - **BIOS** : « Mets à jour depuis le BIOS ou l'outil du fabricant, ne coupe jamais le courant pendant. Utile surtout pour la stabilité et la compatibilité (Ryzen notamment). », et sur PC fixe le bouton **« Redémarrer dans le BIOS »** (avant, une carte de Réglages manuels).
@@ -73,6 +74,7 @@ Unpark devient le plus simple possible : **trois écrans** (Mon PC, Avant de jou
   - Unpark refuse de se fermer ou de se mettre à jour pendant une réparation ;
   - **rien n'est envoyé** et aucune autre commande ne peut être lancée (liste fermée, un test le vérifie).
 - Le **Diagnostic** propose « Réparer Windows » sur les écrans bleus et quand beaucoup d'applis plantent.
+- **chkdsk refusé au lancement** (« Accès refusé », vu sur un PC où dism et sfc marchaient) : Unpark réessaie une fois après 2 secondes, note dans le journal ce qui peut bloquer chkdsk (code d'erreur, entrée « Image File Execution Options » posée par un autre outil, droits du fichier ; en lecture seule) et conseille de lancer « chkdsk C: /scan » soi-même dans le Terminal (administrateur).
 
 ## 1.7.0 (publiée le 28/12/2026)
 

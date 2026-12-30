@@ -120,17 +120,21 @@ public static class DriverChecks
                 $"et des correctifs. {advice} {NoInstallNote}") { Links = links };
 
         var latest = fromVendor.Where(d => d.Date is { Year: >= 2005 }).MaxBy(d => d.Date) ?? fromVendor[0];
+        // v1.8.0 : aucune alerte d'âge pour le chipset. AMD (et Intel) gardent d'anciennes dates de pilotes dans leurs nouveaux paquets :
+        // la date ne dit pas si le paquet est à jour (vu avec AMD Chipset Software 8.11.26.148, pilotes du 09/09/2025). Installé = ✅,
+        // avec le lien officiel pour vérifier s'il y a plus récent.
         // AMD : chaque sous-pilote (SMBus, GPIO, PSP…) a sa propre version ; la version qui compte est celle du paquet « AMD Chipset Software ».
         var packageVersion = amd && amdPackage is { Installed: true, Version: { } pv } && pv.Trim().Length > 0 ? pv.Trim() : null;
-        if (latest.Date is not { Year: >= 2005 } date)
-            return new BilanCheck(title, BilanStatus.Ok, packageVersion is not null ? $"AMD Chipset Software {packageVersion}" : "Installé",
-                $"Pilote chipset {vendor} présent (date illisible).") { Links = links };
+        var date = latest.Date is { Year: >= 2005 } d0 ? d0 : (DateTime?)null;
         var value = amd
-            ? packageVersion is not null ? $"AMD Chipset Software {packageVersion} — pilotes du {date:dd/MM/yyyy}" : $"Pilotes du {date:dd/MM/yyyy}"
-            : $"Version {latest.Version} du {date:dd/MM/yyyy}";
-        return Months(now, date) <= DriverMaxMonths
-            ? new BilanCheck(title, BilanStatus.Ok, value, $"Pilote chipset {vendor} récent (moins de 12 mois).") { Links = links }
-            : new BilanCheck(title, BilanStatus.Warn, value, $"Pilote chipset {vendor} de plus de 12 mois. {advice} {NoInstallNote}") { Links = links };
+            ? packageVersion is not null ? $"AMD Chipset Software {packageVersion}"
+                : date is { } d1 ? $"Pilotes AMD du {d1:dd/MM/yyyy}" : "Pilotes AMD installés"
+            : date is { } d2 ? $"Version {latest.Version} du {d2:dd/MM/yyyy}" : $"Version {latest.Version}";
+        return new BilanCheck(title, BilanStatus.Ok, value,
+            $"Pilote chipset {vendor} installé. Pour savoir s'il existe une version plus récente, compare avec la page officielle " +
+            $"({(amd ? "la date des pilotes ne le dit pas : AMD garde d'anciennes dates dans ses nouveaux paquets" : "la date des fichiers d'Intel est souvent ancienne")})." +
+            (isLaptop == true ? " " + LaptopAdvice : ""))
+            { Links = links };
     }
 
     private static bool IsVendorProvider(string provider, bool amd) =>
