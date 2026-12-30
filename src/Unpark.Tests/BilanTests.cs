@@ -70,7 +70,7 @@ public class BilanTests
         Assert.Contains(@"<ItemsControl ItemsSource=""{Binding OkRows}"" ItemTemplate=""{StaticResource BilanRow}""" + "\n" + @"                      Visibility=""{Binding IsOkOpen, Converter={StaticResource BoolToVis}}"" />", view.Replace("\r\n", "\n"));
         Assert.Contains(@"Text=""{Binding FooterText}""", view);
         var vm = File.ReadAllText(Path.Combine(ui, "ViewModels", "MyPcViewModel.cs"));
-        Assert.Contains("foreach (var c in checks.Where(c => c.Status == BilanStatus.Ok)) OkRows.Add(", vm);
+        Assert.Contains("foreach (var c in checks.Where(MyPcRules.IsOkRow)", vm);
     }
 
     // ---------- 1. Taux de rafraîchissement ----------
@@ -368,6 +368,7 @@ public class BilanTests
         public IReadOnlyList<DeviceDriver> SystemDrivers() =>
             [new DeviceDriver("AMD SMBus", "5.12.0.38", Now.AddMonths(-2), "Advanced Micro Devices, Inc.", @"PCI\VEN_1022&DEV_790B")];
         public IReadOnlyList<Unpark.Core.Network.NetAdapterInfo> NetworkAdapters() => [];
+        public Unpark.Core.Hardware.AmdChipsetData AmdChipsetPackage() => new(true, "6.10.17.152", false);
     }
 
     [Fact]

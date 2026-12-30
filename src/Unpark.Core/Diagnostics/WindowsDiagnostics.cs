@@ -91,11 +91,11 @@ public sealed class WindowsDiagnostics(
 
     internal static BoardData ReadBoard()
     {
-        var board = Wmi(@"root\cimv2", "SELECT Manufacturer, Product FROM Win32_BaseBoard").FirstOrDefault();
+        var board = Wmi(@"root\cimv2", "SELECT Manufacturer, Product, Version FROM Win32_BaseBoard").FirstOrDefault();
         var system = Wmi(@"root\cimv2", "SELECT Manufacturer, Model FROM Win32_ComputerSystem").FirstOrDefault();
         var cpu = Wmi(@"root\cimv2", "SELECT Manufacturer, Name FROM Win32_Processor").FirstOrDefault();
         return new BoardData(Str(board?["Manufacturer"]).Trim(), Str(board?["Product"]).Trim(),
-            Str(system?["Manufacturer"]).Trim(), Str(system?["Model"]).Trim(), Str(cpu?["Manufacturer"]).Trim(), Str(cpu?["Name"]).Trim());
+            Str(system?["Manufacturer"]).Trim(), Str(system?["Model"]).Trim(), Str(cpu?["Manufacturer"]).Trim(), Str(cpu?["Name"]).Trim(), Str(board?["Version"]).Trim());
     }
 
     /// <summary>v1.8.0 (Mon PC) : version et date du BIOS (Win32_BIOS), lecture seule.</summary>

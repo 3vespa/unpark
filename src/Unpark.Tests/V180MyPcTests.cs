@@ -110,6 +110,81 @@ public sealed class V180MyPcTests
         Assert.Same(machine, OfficialPages.Network("MediaTek Wi-Fi 6E MT7922 (RZ616) 160MHz Wireless LAN Card", machine));
     }
 
+    // ---------- Retouches après le test du 30/12 : Gigabyte, page de secours, AMD Chipset Software, lignes « rien à faire » ----------
+
+    [Theory]
+    [InlineData("1.0", "10")]
+    [InlineData("1.1", "11")]
+    [InlineData("1.2", "12")]
+    [InlineData("1.x", "1x")]
+    [InlineData("Rev 1.0", "10")]
+    [InlineData("x.x", null)]
+    [InlineData("Default string", null)]
+    [InlineData("", null)]
+    public void Revision_Gigabyte_lue_dans_Windows_sans_deviner(string version, string? expected) => Assert.Equal(expected, OfficialPages.GigabyteRevision(version));
+
+    [Fact]
+    public void Gigabyte_lien_direct_avec_la_revision_sinon_page_support()
+    {
+        BoardData G(string product, string version) => Board("Gigabyte Technology Co., Ltd.", product) with { BoardVersion = version };
+        var v2 = OfficialPages.Board(G("A520M DS3H V2", "1.2"), false)!;
+        Assert.Equal((OfficialPageKind.Model, "https://www.gigabyte.com/Motherboard/A520M-DS3H-V2-rev-12/support"), (v2.Kind, v2.Url));
+        Assert.Equal("https://www.gigabyte.com/Motherboard/A520M-DS3H-rev-1x/support", OfficialPages.Board(G("A520M DS3H", "1.x"), false)!.Url);
+        Assert.Equal("https://www.gigabyte.com/Motherboard/Z390-AORUS-PRO-rev-10/support", OfficialPages.Board(G("Z390 AORUS PRO-CF", "1.0"), false)!.Url);
+        // Révision illisible : page support Gigabyte, et l'explication dit où trouver la révision.
+        Assert.Equal(OfficialPages.GigabyteSupport, OfficialPages.Board(G("A520M DS3H V2", "x.x"), false)!.Url);
+        Assert.Contains("révision", DriverChecks.Board(G("A520M DS3H V2", "x.x"), false).Explanation);
+        Assert.True(OfficialPages.IsOfficial(v2.Url));
+    }
+
+    [Fact]
+    public void Page_du_modele_toujours_avec_une_page_de_secours()
+    {
+        var asus = OfficialPages.BoardPages(Board("ASUSTeK COMPUTER INC.", "ROG STRIX B650-A GAMING WIFI"), false);
+        Assert.Equal([OfficialPageKind.Model, OfficialPageKind.Search], asus.Select(p => p.Kind));
+        Assert.Equal("https://www.asus.com/fr/searchresult?searchType=support&searchKey=ROG%20STRIX%20B650-A%20GAMING%20WIFI", asus[1].Url);
+        Assert.Equal("Recherche support ASUS", asus[1].ButtonText);
+        Assert.Equal(OfficialPages.MsiSupport, OfficialPages.BoardPages(Board("Micro-Star International Co., Ltd.", "MAG B550 TOMAHAWK (MS-7C91)"), false)[1].Url);
+        Assert.Equal(OfficialPages.AsrockSupport, OfficialPages.BoardPages(Board("ASRock", "B650M Pro RS"), false)[1].Url);
+        var gigabyte = OfficialPages.BoardPages(Board("Gigabyte Technology Co., Ltd.", "B550 AORUS ELITE") with { BoardVersion = "1.0" }, false);
+        Assert.Equal(OfficialPages.GigabyteSupport, gigabyte[1].Url);
+        // Pas de page du modèle : une seule page, pas de doublon.
+        Assert.Single(OfficialPages.BoardPages(Board("Gigabyte Technology Co., Ltd.", "B550 AORUS ELITE"), false));
+        Assert.All(new[] { asus, gigabyte }.SelectMany(p => p), p => Assert.True(OfficialPages.IsOfficial(p.Url), p.Url));
+        Assert.Equal(2, DriverChecks.Board(Board("ASUSTeK COMPUTER INC.", "ROG STRIX B650-A"), false).Links.Count);
+    }
+
+    [Fact]
+    public void Chipset_AMD_version_du_paquet_AMD_Chipset_Software_sinon_seulement_la_date()
+    {
+        var b = Board("ASUSTeK COMPUTER INC.", "ROG STRIX B650-A");
+        var date = Now.AddMonths(-3);
+        DeviceDriver D(string name, string version, DateTime d) => new(name, version, d, "Advanced Micro Devices, Inc.", @"PCI\VEN_1022&DEV_790B");
+        var drivers = new[] { D("AMD SMBus", "5.12.0.38", date.AddMonths(-20)), D("AMD GPIO Controller", "2.2.0.130", date) };
+        var withPackage = DriverChecks.Chipset(drivers, b, false, Now, new Unpark.Core.Hardware.AmdChipsetData(true, "6.10.17.152", false));
+        Assert.Equal($"AMD Chipset Software 6.10.17.152 — pilotes du {date:dd/MM/yyyy}", withPackage.Value);
+        Assert.DoesNotContain("2.2.0.130", withPackage.Value); // jamais la version d'un sous-pilote
+        foreach (var package in new Unpark.Core.Hardware.AmdChipsetData?[] { null, new(false, null, false), new(true, null, false), new(true, " ", false) })
+            Assert.Equal($"Pilotes du {date:dd/MM/yyyy}", DriverChecks.Chipset(drivers, b, false, Now, package).Value);
+        // Intel : inchangé (version du pilote le plus récent).
+        var intel = Board("ASUSTeK COMPUTER INC.", "PRIME Z790-P", "GenuineIntel", "Intel(R) Core(TM) i7-14700K");
+        Assert.StartsWith("Version 10.1.1.2 du ", DriverChecks.Chipset([new DeviceDriver("Intel SMBus", "10.1.1.2", date, "INTEL", @"PCI\VEN_8086&DEV_7A23")], intel, false, Now).Value);
+    }
+
+    [Fact]
+    public void Lignes_info_rien_a_faire_rangees_avec_les_points_OK()
+    {
+        var hags = BilanAnalyzer.Hags(HagsState.Off, [new GpuData("NVIDIA GeForce GTX 1660 SUPER", "1", Now, null, false)]);
+        Assert.Equal(BilanStatus.Info, hags.Status);
+        Assert.True(MyPcRules.IsOkRow(hags));
+        Assert.True(MyPcRules.IsOkRow(DriverChecks.Board(Board("ASUSTeK COMPUTER INC.", "ROG STRIX B650-A"), false)));
+        Assert.True(MyPcRules.IsOkRow(BilanAnalyzer.GamesOnHdd([], [])));
+        // ℹ️ avec une action possible : restent en haut.
+        Assert.False(MyPcRules.IsOkRow(BilanAnalyzer.Hags(HagsState.NotSet, [new GpuData("NVIDIA GeForce RTX 4070", "1", Now, null, false)])));
+        Assert.False(MyPcRules.IsOkRow(BilanAnalyzer.Vrr(false)));
+        Assert.False(MyPcRules.IsOkRow(MyPcRules.RemovedApps([("Paint 3D", "ms-windows-store://pdp/?PFN=x")])!));
+    }
+
     // ---------- Lignes pilotes et BIOS ----------
 
     private static DeviceDriver Amd(DateTime? date, string provider = "Advanced Micro Devices, Inc.") =>
@@ -184,7 +259,7 @@ public sealed class V180MyPcTests
         Assert.All(new[] { recent, old }, c =>
         {
             Assert.Contains(DriverChecks.BiosWarning, c.Explanation);
-            Assert.Equal([BilanLinkKind.WebPage, BilanLinkKind.Bios], c.Links.Select(l => l.Kind));
+            Assert.Equal([BilanLinkKind.WebPage, BilanLinkKind.WebPage, BilanLinkKind.Bios], c.Links.Select(l => l.Kind)); // page du modèle, recherche, BIOS
         });
         // Portable : pas de redémarrage dans le BIOS depuis Unpark (outil du fabricant).
         Assert.DoesNotContain(DriverChecks.Bios(new BiosData("1", Now, "AMI"), b, true, Now).Links, l => l.Kind == BilanLinkKind.Bios);

@@ -33,10 +33,11 @@ public static class BilanScanner
         var bios = Read("BIOS", source.Bios);
         var system = Read("pilotes du système", source.SystemDrivers);
         var network = Read("cartes réseau", source.NetworkAdapters);
-        await Task.WhenAll(displays, ram, board, gpus, disks, volumes, systemDrive, games, laptop, startup, gameMode, hags, vrr, bios, system, network);
+        var amdPackage = Read("paquet AMD Chipset Software", source.AmdChipsetPackage);
+        await Task.WhenAll(displays, ram, board, gpus, disks, volumes, systemDrive, games, laptop, startup, gameMode, hags, vrr, bios, system, network, amdPackage);
 
         return new BilanData(displays.Result, ram.Result, board.Result, gpus.Result, disks.Result, volumes.Result, systemDrive.Result,
-            games.Result, laptop.Result, startup.Result, gameMode.Result, hags.Result, vrr.Result, bios.Result, system.Result, network.Result);
+            games.Result, laptop.Result, startup.Result, gameMode.Result, hags.Result, vrr.Result, bios.Result, system.Result, network.Result, amdPackage.Result);
     }
 
     /// <summary>

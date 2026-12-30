@@ -99,4 +99,8 @@ public static class MyPcRules
     public static bool IsSafeForFixAll(BilanFix? fix) => fix is SettingFix or SettingsFix or LegacyFix or DefaultFix;
 
     public static bool CheckedByDefault(BilanFix fix) => fix is not DefaultFix;
+
+    /// <summary>Ligne rangée dans « X points OK » : ✅, ou ℹ️ qui ne demande rien (sans correction ni action).</summary>
+    public static bool IsOkRow(BilanCheck c) =>
+        c.Status == BilanStatus.Ok || (c.Status == BilanStatus.Info && c.NothingToDo && c.Fix is null && c.HowTo is null);
 }

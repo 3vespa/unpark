@@ -45,7 +45,7 @@ public static class BilanAnalyzer
         checks.Add(RamSpeed(d.Ram, d.Board, d.IsLaptop));
         checks.AddRange(Drivers(d.Gpus, d.IsLaptop, now));
         // v1.8.0 : pilotes et BIOS (lecture seule, liens vers les pages officielles seulement).
-        checks.Add(DriverChecks.Chipset(d.SystemDrivers, d.Board, d.IsLaptop, now));
+        checks.Add(DriverChecks.Chipset(d.SystemDrivers, d.Board, d.IsLaptop, now, d.AmdChipsetPackage));
         var machine = DriverChecks.Board(d.Board, d.IsLaptop);
         checks.Add(machine);
         checks.AddRange(DriverChecks.Network(d.NetworkAdapters, d.Board, d.IsLaptop, now));
@@ -148,7 +148,7 @@ public static class BilanAnalyzer
 
         if (isLaptop == true)
             return new(RamTitle, BilanStatus.Info, value,
-                "Sur un portable, le BIOS ne propose en général pas XMP / EXPO : la mémoire reste à cette vitesse, c'est normal.");
+                "Sur un portable, le BIOS ne propose en général pas XMP / EXPO : la mémoire reste à cette vitesse, c'est normal.") { NothingToDo = true };
 
         var why = rated > configured + 100
             ? $"Tes barrettes sont prévues pour {rated} MT/s mais tournent à {configured} : le profil XMP (Intel) ou EXPO (AMD) est sans doute désactivé dans le BIOS."
@@ -179,7 +179,7 @@ public static class BilanAnalyzer
         if (games is null) return Unknown(GamesTitle, "Les bibliothèques de jeux n'ont pas pu être lues.");
         if (games.Count == 0)
             return new(GamesTitle, BilanStatus.Info, "Aucune bibliothèque trouvée",
-                "Unpark n'a trouvé aucune bibliothèque Steam, Riot, Epic, Battle.net, EA, Ubisoft ou Xbox sur ce PC.");
+                "Unpark n'a trouvé aucune bibliothèque Steam, Riot, Epic, Battle.net, EA, Ubisoft ou Xbox sur ce PC.") { NothingToDo = true };
         if (disks is null || disks.Count == 0) return Unknown(GamesTitle, "Windows n'a pas donné le type des disques.");
 
         var located = games
@@ -274,7 +274,7 @@ public static class BilanAnalyzer
                 $"Windows décide selon ta carte et son pilote, et l'active en général. Ta {rtx.Name} en a besoin pour DLSS Frame Generation : " +
                 "« Corriger » l'active à coup sûr (annulable) ; il faut redémarrer le PC ensuite.") { Fix = fix };
         return new(HagsTitle, BilanStatus.Info, value,
-            "Effet quasi nul en FPS sur ta carte : elle sert surtout à la génération d'images (DLSS Frame Generation des RTX 40/50). Rien à faire.");
+            "Effet quasi nul en FPS sur ta carte : elle sert surtout à la génération d'images (DLSS Frame Generation des RTX 40/50). Rien à faire.") { NothingToDo = true };
     }
 
     public static BilanCheck Vrr(bool? on) => on switch

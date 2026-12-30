@@ -93,7 +93,10 @@ public static class DriverChecks
     /// (on garde le plus récent : les fichiers INF d'Intel portent souvent une date très ancienne, le pilote Management Engine une vraie date).
     /// Seulement des pilotes de Microsoft = « pilote Microsoft de base ».
     /// </summary>
-    public static BilanCheck Chipset(IReadOnlyList<DeviceDriver>? drivers, BoardData? board, bool? isLaptop, DateTime now)
+    /// <param name="amdPackage">Paquet « AMD Chipset Software » (programmes installés) : sa version est affichée, pas celle d'un sous-pilote.
+    /// Illisible ou absent : seulement la date du pilote le plus récent.</param>
+    public static BilanCheck Chipset(IReadOnlyList<DeviceDriver>? drivers, BoardData? board, bool? isLaptop, DateTime now,
+        Unpark.Core.Hardware.AmdChipsetData? amdPackage = null)
     {
         if (drivers is null) return Unknown(ChipsetTitle, "Les pilotes du système n'ont pas pu être lus.");
         if (IsAmdPlatform(board) is not { } amd) return Unknown(ChipsetTitle, "Windows n'a pas donné le fabricant du processeur.");
@@ -117,9 +120,14 @@ public static class DriverChecks
                 $"et des correctifs. {advice} {NoInstallNote}") { Links = links };
 
         var latest = fromVendor.Where(d => d.Date is { Year: >= 2005 }).MaxBy(d => d.Date) ?? fromVendor[0];
+        // AMD : chaque sous-pilote (SMBus, GPIO, PSP…) a sa propre version ; la version qui compte est celle du paquet « AMD Chipset Software ».
+        var packageVersion = amd && amdPackage is { Installed: true, Version: { } pv } && pv.Trim().Length > 0 ? pv.Trim() : null;
         if (latest.Date is not { Year: >= 2005 } date)
-            return new BilanCheck(title, BilanStatus.Ok, $"Installé — version {latest.Version}", $"Pilote chipset {vendor} présent (date illisible).") { Links = links };
-        var value = $"Version {latest.Version} du {date:dd/MM/yyyy}";
+            return new BilanCheck(title, BilanStatus.Ok, packageVersion is not null ? $"AMD Chipset Software {packageVersion}" : "Installé",
+                $"Pilote chipset {vendor} présent (date illisible).") { Links = links };
+        var value = amd
+            ? packageVersion is not null ? $"AMD Chipset Software {packageVersion} — pilotes du {date:dd/MM/yyyy}" : $"Pilotes du {date:dd/MM/yyyy}"
+            : $"Version {latest.Version} du {date:dd/MM/yyyy}";
         return Months(now, date) <= DriverMaxMonths
             ? new BilanCheck(title, BilanStatus.Ok, value, $"Pilote chipset {vendor} récent (moins de 12 mois).") { Links = links }
             : new BilanCheck(title, BilanStatus.Warn, value, $"Pilote chipset {vendor} de plus de 12 mois. {advice} {NoInstallNote}") { Links = links };
@@ -140,17 +148,18 @@ public static class DriverChecks
         var brand = OfficialPages.Brand(manufacturer);
         var shown = $"{brand ?? manufacturer.Trim()} {(OfficialPages.IsPlaceholder(model) ? "" : model.Trim())}".Trim();
         if (shown.Length == 0) return Unknown(title, "Windows n'a pas donné la marque ni le modèle.");
-        var page = OfficialPages.Board(board, laptop);
+        var pages = OfficialPages.BoardPages(board, laptop);
         if (brand is null)
             return new BilanCheck(title, BilanStatus.Info, $"{shown} ({NotRecognized})",
-                "Marque non reconnue par Unpark : cherche le modèle sur le site support du fabricant pour le BIOS et les pilotes.");
-        var why = page?.Kind switch
+                "Marque non reconnue par Unpark : cherche le modèle sur le site support du fabricant pour le BIOS et les pilotes.") { NothingToDo = true };
+        var why = pages.FirstOrDefault()?.Kind switch
         {
-            OfficialPageKind.Model => "Page support du modèle : BIOS, pilotes et manuel.",
+            OfficialPageKind.Model => $"Page support du modèle : BIOS, pilotes et manuel. Si elle ne correspond pas à ta carte, « {pages.ElementAtOrDefault(1)?.ButtonText ?? "la page support"} » permet de la chercher.",
             OfficialPageKind.Search => $"Recherche support {brand} avec ton modèle déjà rempli : BIOS, pilotes et manuel.",
+            _ when brand == "Gigabyte" => $"L'adresse de la page Gigabyte dépend de la révision de la carte, que Windows ne donne pas ici (elle est écrite sur la carte, ex. « REV 1.0 ») : sur la page support Gigabyte, cherche « {shown} » et choisis ta révision.",
             _ => $"Modèle non reconnu dans l'adresse : sur la page support {brand}, cherche « {shown} ».",
         };
-        return new BilanCheck(title, BilanStatus.Info, shown, why) { Links = Page(page) };
+        return new BilanCheck(title, BilanStatus.Info, shown, why) { Links = pages.Select(p => new BilanLink(p.ButtonText, BilanLinkKind.WebPage, p.Url)).ToList(), NothingToDo = true };
     }
 
     // ---------- Cartes réseau ----------
@@ -186,8 +195,8 @@ public static class DriverChecks
     public static BilanCheck Bios(BiosData? bios, BoardData? board, bool? isLaptop, DateTime now)
     {
         if (bios is null) return Unknown(BiosTitle, "Windows n'a pas donné la version du BIOS.");
-        var page = board is null ? null : OfficialPages.Board(board, isLaptop == true);
-        var links = new List<BilanLink>(Page(page));
+        IReadOnlyList<OfficialPage> pages = board is null ? [] : OfficialPages.BoardPages(board, isLaptop == true);
+        var links = pages.Select(p => new BilanLink(p.ButtonText, BilanLinkKind.WebPage, p.Url)).ToList();
         if (isLaptop != true) links.Add(new BilanLink(BiosRestart.ButtonText, BilanLinkKind.Bios));
         var version = bios.Version.Trim().Length > 0 ? bios.Version.Trim() : "?";
         if (bios.Date is not { } date)

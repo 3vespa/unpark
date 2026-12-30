@@ -11,7 +11,8 @@ public sealed record DisplayData(string Name, int Width, int Height, int Current
 
 /// <summary>Fabricant de la carte mère et du PC (Win32_BaseBoard, Win32_ComputerSystem) et du processeur, pour le guide XMP / EXPO.</summary>
 /// <param name="CpuName">Nom complet du processeur (Win32_Processor.Name), pour la limite de vitesse de RAM de la plateforme.</param>
-public sealed record BoardData(string BoardManufacturer, string BoardProduct, string SystemManufacturer, string SystemModel, string CpuManufacturer, string CpuName = "");
+/// <param name="BoardVersion">v1.8.0 : révision de la carte (Win32_BaseBoard.Version, ex. « 1.0 », « 1.x », souvent « x.x » ou « Default string »).</param>
+public sealed record BoardData(string BoardManufacturer, string BoardProduct, string SystemManufacturer, string SystemModel, string CpuManufacturer, string CpuName = "", string BoardVersion = "");
 
 /// <param name="PcieGenMax">Génération maximale possible avec ce système (carte ET carte mère/processeur), selon nvidia-smi.</param>
 /// <param name="PcieWidthMax">Largeur annoncée par nvidia-smi : pas fiable comme maximum de la carte (voir GpuPcie).</param>

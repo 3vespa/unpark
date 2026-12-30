@@ -244,11 +244,11 @@ public sealed partial class MyPcViewModel : PageViewModel
             S.Log.Info("Mon PC : début (lecture seule)");
             var checks = await MyPcScan.RunAsync(S);
             Rows.Clear();
-            // ❌ d'abord, puis ⚠️, puis le reste ; les ✅ sont repliés.
-            foreach (var c in checks.Where(c => c.Status != BilanStatus.Ok)
+            // ❌ d'abord, puis ⚠️, puis le reste ; les ✅ et les ℹ️ « rien à faire » sont repliés dans les points OK.
+            foreach (var c in checks.Where(c => !MyPcRules.IsOkRow(c))
                          .OrderBy(c => c.Status switch { BilanStatus.Bad => 0, BilanStatus.Warn => 1, BilanStatus.Info => 2, _ => 3 }))
                 Rows.Add(new MyPcRowViewModel(this, c));
-            foreach (var c in checks.Where(c => c.Status == BilanStatus.Ok)) OkRows.Add(new MyPcRowViewModel(this, c));
+            foreach (var c in checks.Where(MyPcRules.IsOkRow).OrderBy(c => c.Status == BilanStatus.Ok ? 0 : 1)) OkRows.Add(new MyPcRowViewModel(this, c));
             HasDefaults = checks.Any(c => c.Fix is DefaultFix);
             Recount();
             UnknownSummary = BilanAnalyzer.UnknownSummary(checks);

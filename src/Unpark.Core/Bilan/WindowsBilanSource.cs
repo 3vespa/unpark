@@ -43,4 +43,5 @@ public sealed class WindowsBilanSource(IRegistry registry, StartupService startu
     public BiosData Bios() => WindowsDiagnostics.ReadBios();
     public IReadOnlyList<DeviceDriver> SystemDrivers() => Bilan.SystemDrivers.Read(registry);
     public IReadOnlyList<Unpark.Core.Network.NetAdapterInfo> NetworkAdapters() => network.Adapters();
+    public Unpark.Core.Hardware.AmdChipsetData AmdChipsetPackage() => Unpark.Core.Hardware.AmdChipset.Read(registry);
 }

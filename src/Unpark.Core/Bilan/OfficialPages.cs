@@ -8,7 +8,12 @@ public enum OfficialPageKind { Model, Search, BrandHome }
 public sealed record OfficialPage(string Brand, string Url, OfficialPageKind Kind)
 {
     /// <summary>Texte du bouton : « Page officielle ASUS », « Page support MSI »…</summary>
-    public string ButtonText => Kind == OfficialPageKind.Model ? $"Page officielle {Brand}" : $"Page support {Brand}";
+    public string ButtonText => Kind switch
+    {
+        OfficialPageKind.Model => $"Page officielle {Brand}",
+        OfficialPageKind.Search => $"Recherche support {Brand}",
+        _ => $"Page support {Brand}",
+    };
 }
 
 /// <summary>
@@ -114,8 +119,44 @@ public static class OfficialPages
                 return new(brand, $"https://www.msi.com/Motherboard/{msi}/support", OfficialPageKind.Model);
             case "ASRock" when known && !isLaptop && AsrockPlatform(board) is { } platform:
                 return new(brand, $"https://www.asrock.com/mb/{platform}/{Uri.EscapeDataString(clean)}/index.asp", OfficialPageKind.Model);
+            case "Gigabyte" when known && !isLaptop && GigabyteModel(clean) is { } gigabyte && GigabyteRevision(board.BoardVersion) is { } rev:
+                return new(brand, $"https://www.gigabyte.com/Motherboard/{gigabyte}-rev-{rev}/support", OfficialPageKind.Model);
         }
         return BrandHome(brand) is { } home ? new(brand, home, OfficialPageKind.BrandHome) : null;
+    }
+
+    /// <summary>
+    /// Pages à proposer pour la carte mère ou le PC : la page du modèle, puis une page de secours (recherche support ASUS, sinon page support
+    /// de la marque) au cas où la page du modèle n'existe pas. Les sites des fabricants refusent les vérifications automatiques (protection
+    /// contre les robots) : Unpark ne peut pas savoir à l'avance si la page existe, et il n'envoie rien sans ton clic.
+    /// </summary>
+    public static IReadOnlyList<OfficialPage> BoardPages(BoardData board, bool isLaptop)
+    {
+        if (Board(board, isLaptop) is not { } page) return [];
+        if (page.Kind != OfficialPageKind.Model) return [page];
+        var (_, model) = Machine(board, isLaptop);
+        OfficialPage? fallback = page.Brand == "ASUS"
+            ? new(page.Brand, $"https://www.asus.com/fr/searchresult?searchType=support&searchKey={Uri.EscapeDataString(model.Trim())}", OfficialPageKind.Search)
+            : BrandHome(page.Brand) is { } home ? new(page.Brand, home, OfficialPageKind.BrandHome) : null;
+        return fallback is null ? [page] : [page, fallback];
+    }
+
+    /// <summary>« B550 AORUS ELITE » → « B550-AORUS-ELITE » ; « Z390 AORUS PRO-CF » → « Z390-AORUS-PRO » (suffixe d'usine « -CF » retiré).</summary>
+    public static string? GigabyteModel(string product)
+    {
+        var name = System.Text.RegularExpressions.Regex.Replace(product.Trim(), @"-CF$", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim();
+        if (name.Length == 0 || !System.Text.RegularExpressions.Regex.IsMatch(name, @"^[A-Za-z0-9 \-\+]+$")) return null;
+        return System.Text.RegularExpressions.Regex.Replace(name, @"\s+", "-");
+    }
+
+    /// <summary>
+    /// Révision Gigabyte d'après Win32_BaseBoard.Version : « 1.0 » → « 10 », « 1.1 » → « 11 », « 1.x » → « 1x » (adresses « …-rev-10 »).
+    /// « x.x », « Default string » ou vide → null : la page dépend de la révision (A520M DS3H V2 : rev-10, rev-11 et rev-12), on ne devine pas.
+    /// </summary>
+    public static string? GigabyteRevision(string version)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(version.Trim(), @"^(?:rev\.?\s*)?([1-9])\.([0-9xX])$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return m.Success ? m.Groups[1].Value + m.Groups[2].Value.ToLowerInvariant() : null;
     }
 
     /// <summary>« MAG B550 TOMAHAWK (MS-7C91) » → « MAG-B550-TOMAHAWK » ; un simple « MS-7C91 » (carte d'un fabricant de PC) → null.</summary>

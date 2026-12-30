@@ -53,6 +53,8 @@ public sealed record BilanCheck(string Title, BilanStatus Status, string Value, 
     /// v1.8.0 : clé stable du problème pour les notifications (« ecran », « xmp », « pilote-graphique »…), null si la ligne n'en déclenche jamais.
     /// </summary>
     public string? NotifyKey { get; init; }
+    /// <summary>v1.8.0 : ligne ℹ️ qui ne demande rien (simple information) : rangée avec les points OK, pas en haut de Mon PC.</summary>
+    public bool NothingToDo { get; init; }
 }
 
 /// <summary>Appli lancée avec Windows (seulement les activées), pour la ligne « Applis au démarrage ».</summary>
@@ -77,7 +79,8 @@ public sealed record BilanData(
     bool? VariableRefreshRate,
     BiosData? Bios = null,
     IReadOnlyList<DeviceDriver>? SystemDrivers = null,
-    IReadOnlyList<Unpark.Core.Network.NetAdapterInfo>? NetworkAdapters = null);
+    IReadOnlyList<Unpark.Core.Network.NetAdapterInfo>? NetworkAdapters = null,
+    Unpark.Core.Hardware.AmdChipsetData? AmdChipsetPackage = null);
 
 /// <summary>BIOS (Win32_BIOS) : version, date de sortie, éditeur (AMI, Phoenix…).</summary>
 public sealed record BiosData(string Version, DateTime? Date, string Vendor);
@@ -115,4 +118,6 @@ public interface IBilanSource
     IReadOnlyList<DeviceDriver> SystemDrivers();
     /// <summary>v1.8.0 : cartes réseau physiques (Ethernet et Wi-Fi) et leur pilote.</summary>
     IReadOnlyList<Unpark.Core.Network.NetAdapterInfo> NetworkAdapters();
+    /// <summary>Paquet « AMD Chipset Software » des programmes installés (sa version est celle du paquet, pas d'un sous-pilote).</summary>
+    Unpark.Core.Hardware.AmdChipsetData AmdChipsetPackage();
 }
