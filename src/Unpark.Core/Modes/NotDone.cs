@@ -46,7 +46,7 @@ public static class NotDone
             "Aucun gain mesuré en jeu, parfois moins de 1 % low (le processeur boost moins), et plus de chauffe au repos. Windows réveille déjà les cœurs à temps."),
         new("Les « BIOS optimisés » (dizaines d'options coupées)",
             "« Un BIOS réglé pour le jeu, prêt à flasher. »",
-            "Pas de gain mesuré, parfois des pertes, et des fonctions de sécurité désactivées (TPM, Démarrage sécurisé, virtualisation…) dont les anti-triche ont besoin. Un vrai gain dans le BIOS, c'est XMP / EXPO : le Diagnostic le vérifie."),
+            "Pas de gain mesuré, parfois des pertes, et des fonctions de sécurité désactivées (TPM, Démarrage sécurisé, virtualisation…) dont les anti-triche ont besoin. Un vrai gain dans le BIOS, c'est XMP / EXPO : Mon PC le vérifie."),
         new("Nagle, TcpAckFrequency, TCPNoDelay",
             "« Moins de ping. »",
             "Ces clés ne touchent que le TCP. Les jeux en ligne utilisent l'UDP, et ceux qui utilisent le TCP coupent déjà Nagle eux-mêmes."),
